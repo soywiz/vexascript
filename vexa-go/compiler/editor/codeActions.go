@@ -35,7 +35,7 @@ func (d *ActionDiagnostic) UnmarshalJSON(input []byte) error {
 }
 
 func (d *Document) quickFix(title string, edits ...Edit) CodeAction {
-	return CodeAction{Title: title, Kind: "quickfix", Edit: WorkspaceEdit{Changes: map[string][]Edit{d.URI: edits}}}
+	return CodeAction{Title: title, Kind: CodeActionKindQuickFix, Edit: WorkspaceEdit{Changes: map[string][]Edit{d.URI: edits}}}
 }
 
 func sourceOffsetRange(source []uint16, start, end int) Range {

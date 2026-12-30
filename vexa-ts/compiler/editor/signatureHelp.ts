@@ -1,18 +1,10 @@
-import { ArrowFunctionExpression, CallExpression, ExportStatement, FunctionExpression, Identifier, ImportStatement, MemberExpression, NewExpression } from "compiler/syntax/ast";
-import type { AnnotationApplication, AnnotationStatement, Expr, FunctionStatement, Node, Program, Statement } from "compiler/syntax/ast";
-import { TokenType } from "compiler/lexer/tokenizer";
+import { ExportStatement, Identifier, ImportStatement, MemberExpression } from "compiler/syntax/ast";
+import type { Expr, FunctionStatement, Program, Statement } from "compiler/syntax/ast";
 import type { Analysis } from "compiler/analysis/Analysis";
 import { type AnalysisType, declaredParameterType, FunctionType, typeToString, UnionType } from "compiler/analysis/types";
 
-import { declarationIndexForStatements } from "compiler/analysis/declarationIndex";
-import { programAnnotationApplications } from "compiler/syntax/annotations";
-import { bindingNameText } from "compiler/syntax/bindingPatterns";
 import { findMatchingTypeDelimiter, findTopLevelTypeCharacter, parseFunctionTypeAnnotation, splitTopLevelDelimitedTypeText, splitTopLevelTypeText } from "compiler/analysis/typeNames";
 import type { SignatureHelp, SignatureInformation } from "vscode-languageserver/node.js";
-import {
-  getEcmaScriptRuntimeProgram,
-  getVexaScriptRuntimeProgram
-} from "compiler/runtime/ecmascriptDeclarations";
 import {
   resolveCallableSignatures,
   resolveConstructorSignature,
@@ -25,177 +17,15 @@ import {
 import { formatParameterLabel } from "./functionTypeDisplay";
 import { uriToFilePath } from "./importFixes";
 import { getNodeModuleTypings } from "compiler/modulegraph/packageTypes";
-import { findBestMatch } from "./nodeSearch";
 import { resolveCursorTarget, type CursorTarget } from "./navigation";
-import { comparePosition, containsPosition, nodeRange, rangeSize, type NodeRange, type Position } from "./ranges";
 import { collectAmbientFunctionStatements, findAmbientModuleReceiverCandidates } from "./crossFileContext";
 import { detectAmbientExportEqualsName, findAmbientNamespaceBody } from "compiler/modulegraph/ambientTypes";
-import { findBaseConstructorInvocation } from "./baseConstructorInvocation";
-
-interface InvocationContext {
-  callee: Expr;
-  arguments: Expr[];
-  range: NodeRange;
-  activeParameter: number;
-  isNewExpression: boolean;
-  isBaseConstructor: boolean;
-}
-
-interface AnnotationInvocationContext {
-  annotation: AnnotationApplication;
-  range: NodeRange;
-  activeParameter: number;
-}
-
-function argumentIndexAtPosition(argumentsList: Expr[], position: Position): number {
-  if (argumentsList.length === 0) {
-    return 0;
-  }
-
-  let active = 0;
-  for (let i = 0; i < argumentsList.length; i += 1) {
-    const argument = argumentsList[i]!;
-    const argStart = argument.firstToken
-      ? {
-          line: argument.firstToken.range.start.line,
-          character: argument.firstToken.range.start.column
-        }
-      : undefined;
-    const argEnd = argument.lastToken
-      ? {
-          line: argument.lastToken.range.end.line,
-          character: argument.lastToken.range.end.column
-        }
-      : undefined;
-
-    if (argStart && comparePosition(position, argStart) < 0) {
-      return i;
-    }
-
-    if (argEnd && comparePosition(position, argEnd) <= 0) {
-      return i;
-    }
-
-    active = i + 1;
-  }
-
-  return active;
-}
-
-function invocationContextForNode(
-  position: Position,
-  callee: Expr,
-  argumentsList: Expr[],
-  node: Node,
-  isNewExpression: boolean
-): InvocationContext | null {
-  const range = nodeRange(node);
-  if (!range || !containsPosition(range, position)) {
-    return null;
-  }
-
-  if (callee.lastToken) {
-    const calleeEnd: Position = {
-      line: callee.lastToken.range.end.line,
-      character: callee.lastToken.range.end.column
-    };
-    if (comparePosition(position, calleeEnd) <= 0) {
-      return null;
-    }
-  }
-
-  for (const argument of argumentsList) {
-    if (!(argument instanceof ArrowFunctionExpression) && !(argument instanceof FunctionExpression)) {
-      continue;
-    }
-    const bodyRange = nodeRange(argument.body);
-    if (bodyRange && containsPosition(bodyRange, position)) {
-      return null;
-    }
-  }
-
-  const closeToken = node.lastToken as {
-    type?: TokenType;
-    value?: string;
-    range: {
-      start: { line: number; column: number };
-      end: { line: number; column: number };
-    };
-  } | undefined;
-  if (closeToken?.type === TokenType.SYMBOL && closeToken.value === ")") {
-    const closeParenEnd: Position = {
-      line: closeToken.range.end.line,
-      character: closeToken.range.end.column
-    };
-    if (comparePosition(position, closeParenEnd) >= 0) {
-      return null;
-    }
-  }
-
-  return {
-    callee,
-    arguments: argumentsList,
-    range,
-    activeParameter: argumentIndexAtPosition(argumentsList, position),
-    isNewExpression,
-    isBaseConstructor: false
-  };
-}
-
-function findInvocationContext(program: Program, line: number, character: number): InvocationContext | null {
-  const position: Position = { line, character };
-  const ordinary = findBestMatch(program, (node) => {
-    if (!(node instanceof CallExpression) && !(node instanceof NewExpression)) {
-      return null;
-    }
-    const callLike = node as CallExpression | NewExpression;
-    const context = invocationContextForNode(
-      position,
-      callLike.callee,
-      callLike.args ?? [],
-      node,
-      node instanceof NewExpression
-    );
-    return context ? { size: rangeSize(context.range), value: context } : null;
-  });
-  const base = findBaseConstructorInvocation(program, position, "arguments");
-  if (!base) return ordinary;
-  const baseContext: InvocationContext = {
-    callee: base.callee,
-    arguments: base.arguments,
-    range: base.range,
-    activeParameter: base.activeParameter,
-    isNewExpression: false,
-    isBaseConstructor: true
-  };
-  return !ordinary || rangeSize(base.range) <= rangeSize(ordinary.range) ? baseContext : ordinary;
-}
-
-function findAnnotationInvocationContext(program: Program, line: number, character: number): AnnotationInvocationContext | null {
-  const position: Position = { line, character };
-  let best: AnnotationInvocationContext | null = null;
-  for (const annotation of programAnnotationApplications(program)) {
-    const range = nodeRange(annotation);
-    if (!range || !containsPosition(range, position)) {
-      continue;
-    }
-    const candidate: AnnotationInvocationContext = {
-      annotation,
-      range,
-      activeParameter: argumentIndexAtPosition(annotation.args, position)
-    };
-    if (!best || rangeSize(candidate.range) <= rangeSize(best.range)) {
-      best = candidate;
-    }
-  }
-  return best;
-}
+import { annotationDeclaration, annotationParameterLabels } from "./annotationNavigation";
+import { argumentParameterIndex, findInvocationContext, type InvocationContext } from "./invocationContext";
 
 export function hasSignatureHelpContext(program: Program, line: number, character: number): boolean {
-  return findAnnotationInvocationContext(program, line, character) !== null
-    || findInvocationContext(program, line, character) !== null;
+  return findInvocationContext(program, line, character) !== null;
 }
-
 
 function toFunctionType(type: AnalysisType | undefined): FunctionType | null {
   if (!type || !(type instanceof FunctionType)) {
@@ -387,29 +217,11 @@ function bestActiveSignature(signatures: SignatureInformation[], activeParameter
   return signatures.length - 1;
 }
 
-function signatureParameterIsVariadic(parameter: { label: string | [number, number] } | undefined): boolean {
-  if (!parameter) {
-    return false;
-  }
-  if (typeof parameter.label !== "string") {
-    return false;
-  }
-  return parameter.label.trimStart().startsWith("...");
-}
-
-function activeParameterForSignature(signature: SignatureInformation | undefined, requestedActiveParameter: number): number {
-  const parameterCount = signature?.parameters?.length ?? 0;
-  if (parameterCount === 0) {
-    return 0;
-  }
-  if (requestedActiveParameter < parameterCount) {
-    return requestedActiveParameter;
-  }
-  const lastParameter = signature?.parameters?.[parameterCount - 1];
-  if (signatureParameterIsVariadic(lastParameter)) {
-    return parameterCount - 1;
-  }
-  return parameterCount - 1;
+function activeParameterForSignature(signature: SignatureInformation, context: InvocationContext): number {
+  const names = (signature.parameters ?? []).map(({ label }) =>
+    typeof label === "string" ? label.split(":", 1)[0]!.replace(/^(?:\.\.\.|const |var )/u, "").replace(/\?$/u, "") : ""
+  );
+  return Math.min(argumentParameterIndex(context, names), Math.max(0, names.length - 1));
 }
 
 function parseDisplayFunctionSignatureText(
@@ -479,12 +291,12 @@ async function buildSignaturesFromSymbol(
   program: Program,
   options: ClassResolverOptions
 ): Promise<SignatureInformation[]> {
-  if (context.isNewExpression || context.isBaseConstructor) {
+  if (context.kind === "new" || context.kind === "base") {
     const constructorSignature = await resolveConstructorSignature(context.callee, analysis, program, options);
     if (constructorSignature) {
       const parameters = constructorSignature.parameters.map((p) => ({ label: formatParameterLabel(p) }));
       const invocation = `${constructorSignature.className}(${parameters.map((p) => p.label).join(", ")})`;
-      const label = context.isBaseConstructor
+      const label = context.kind === "base"
         ? `${invocation}: ${constructorSignature.className}`
         : `new ${invocation}`;
       return [{ label, parameters }];
@@ -627,50 +439,11 @@ async function buildSignaturesFromSymbol(
   return [{ label, parameters }];
 }
 
-function findAnnotationDeclaration(program: Program, name: string): AnnotationStatement | null {
-  for (const statement of declarationIndexForStatements(program.body).annotations) {
-    if (statement.name.name === name) {
-      return statement;
-    }
-  }
-  for (const statement of declarationIndexForStatements(getVexaScriptRuntimeProgram().body).annotations) {
-    if (statement.name.name === name) {
-      return statement;
-    }
-  }
-  for (const statement of declarationIndexForStatements(getEcmaScriptRuntimeProgram().body).annotations) {
-    if (statement.name.name === name) {
-      return statement;
-    }
-  }
-  return null;
-}
-
-function annotationParameterLabel(parameter: AnnotationStatement["parameters"][number]): string {
-  const name = bindingNameText(parameter.name);
-  const prefix = parameter.accessModifier === "public" && parameter.isReadonly === true
-    ? "const "
-    : parameter.accessModifier === "public"
-      ? "var "
-      : "";
-  return `${prefix}${name}: ${parameter.typeAnnotation?.name ?? "unknown"}`;
-}
-
-function buildAnnotationSignature(
-  program: Program,
-  context: AnnotationInvocationContext
-): SignatureInformation | null {
-  const declaration = findAnnotationDeclaration(program, context.annotation.name.name);
-  if (!declaration) {
-    return null;
-  }
-  const parameters = declaration.parameters.map((parameter) => ({
-    label: annotationParameterLabel(parameter)
-  }));
-  return {
-    label: `${declaration.name.name}(${parameters.map((parameter) => parameter.label).join(", ")})`,
-    parameters
-  };
+function buildAnnotationSignature(program: Program, name: string): SignatureInformation[] {
+  const declaration = annotationDeclaration(program, name);
+  if (!declaration) return [];
+  const labels = annotationParameterLabels(declaration);
+  return [{ label: `${name}(${labels.join(", ")})`, parameters: labels.map(label => ({ label })) }];
 }
 
 export async function createSignatureHelp(
@@ -680,24 +453,11 @@ export async function createSignatureHelp(
   character: number,
   options: ClassResolverOptions = {}
 ): Promise<SignatureHelp | null> {
-  const annotationContext = findAnnotationInvocationContext(program, line, character);
-  if (annotationContext) {
-    const signature = buildAnnotationSignature(program, annotationContext);
-    if (!signature) {
-      return null;
-    }
-    return {
-      signatures: [signature],
-      activeSignature: 0,
-      activeParameter: annotationContext.activeParameter
-    };
-  }
   const context = findInvocationContext(program, line, character);
-  if (!context) {
-    return null;
-  }
-
-  const candidates = await buildSignaturesFromSymbol(context, analysis, program, options);
+  if (!context) return null;
+  const candidates = context.kind === "annotation" && context.callee instanceof Identifier
+    ? buildAnnotationSignature(program, context.callee.name)
+    : await buildSignaturesFromSymbol(context, analysis, program, options);
   // Several union alternatives can inherit the same method.
   const labels = new Set<string>();
   const signatures = candidates.filter(({ label }) => {
@@ -722,6 +482,6 @@ export async function createSignatureHelp(
   return {
     signatures,
     activeSignature,
-    activeParameter: activeParameterForSignature(signatures[activeSignature], context.activeParameter)
+    activeParameter: activeParameterForSignature(signatures[activeSignature]!, context)
   };
 }

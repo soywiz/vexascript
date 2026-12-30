@@ -11,7 +11,7 @@ func EquivalentBundleExports(left, right map[string]ImportedType, leftExtensions
 		checked, exists := right[name]
 		if !exists || prepared.Type != checked.Type || prepared.Function != checked.Function || prepared.Class != checked.Class ||
 			!sameBundleMember(prepared.member, checked.member, nil) || !slices.Equal(prepared.Overloads, checked.Overloads) ||
-			!sameBundleClass(prepared.classInfo, checked.classInfo) {
+			!sameBundleShapes(prepared.resultShape, checked.resultShape, nil) || !sameBundleClass(prepared.classInfo, checked.classInfo) {
 			return false
 		}
 	}
@@ -61,22 +61,26 @@ func sameBundleMember(left, right typeMember, compared map[bundleMemberCompariso
 		!sameBundleMemberScope(left.instance, right.instance) {
 		return false
 	}
-	if left.shape == right.shape {
+	return sameBundleShapes(left.shape, right.shape, compared)
+}
+
+func sameBundleShapes(left, right *typeShape, compared map[bundleMemberComparison]bool) bool {
+	if left == right {
 		return true
 	}
-	if left.shape == nil || right.shape == nil || len(left.shape.fields) != len(right.shape.fields) {
+	if left == nil || right == nil || len(left.fields) != len(right.fields) {
 		return false
 	}
 	if compared == nil {
 		compared = make(map[bundleMemberComparison]bool)
 	}
-	pair := bundleMemberComparison{left.shape, right.shape}
+	pair := bundleMemberComparison{left, right}
 	if compared[pair] {
 		return true
 	}
 	compared[pair] = true
-	for index, field := range left.shape.fields {
-		other := right.shape.fields[index]
+	for index, field := range left.fields {
+		other := right.fields[index]
 		if field.name != other.name || field.optional != other.optional || field.readonly != other.readonly ||
 			!sameBundleMember(field.member, other.member, compared) {
 			return false

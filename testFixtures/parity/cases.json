@@ -1413,7 +1413,7 @@
   {"name":"transpilation-supports-mixing-positional-and-named-call-arguments","args":["bundle","input.vx","--platform","node","--out","checked.mjs"],"files":{"checked.mjs":"transpilation-supports-mixing-positional-and-named-call-arguments.mjs.expected"}, "setup": [
     {"source":"transpilation/supports-mixing-positional-and-named-call-arguments.vx","destination":"input.vx"}
   ]},
-  {"name":"transpilation-reorders-named-constructor-arguments-for-new-expressions","args":["bundle","input.vx","--platform","node","--out","checked.mjs"],"files":{"checked.mjs":"transpilation-reorders-named-constructor-arguments-for-new-expressions.mjs.expected"}, "setup": [
+  {"name":"transpilation-reorders-named-constructor-arguments-for-new-expressions","args":["bundle","input.vx","--platform","node","--out","checked.mjs"],"files":{"checked.mjs":"transpilation-reorders-named-constructor-arguments-for-new-expressions.mjs.expected"}, "execute":{"file":"checked.mjs","expected":"named-constructors.run.expected"}, "setup": [
     {"source":"transpilation/reorders-named-constructor-arguments-for-new-expressions.vx","destination":"input.vx"}
   ]},
   {"name":"transpilation-transpiles-embedded-xml-jsx-to-the-default-react-runtime","args":["bundle","input.vx","--platform","node","--out","checked.mjs"],"files":{"checked.mjs":"transpilation-transpiles-embedded-xml-jsx-to-the-default-react-runtime.mjs.expected"}, "setup": [
@@ -1596,6 +1596,7 @@
   {"name": "override-modifiers-bundle", "args": ["bundle", "main.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "override-modifiers/main.vx", "destination": "main.vx"}
   ], "stderrExpected": "override-modifiers-bundle.stderr.expected", "files": {"checked.mjs": "override-modifiers-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "override-modifiers-bundle.run.expected"}},
+  {"name": "constructor-fields", "args": ["bundle", "constructor-fields/main.vx", "--platform", "node", "--out", "checked.mjs"], "setup": ["constructor-fields"], "execute": {"file": "checked.mjs", "expected": "constructor-fields.run.expected"}},
   {"name": "write-targets-bundle", "args": ["bundle", "valid.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "write-targets/valid.vx", "destination": "valid.vx"}
   ], "files": {"checked.mjs": "write-targets-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "write-targets-bundle.run.expected"}},

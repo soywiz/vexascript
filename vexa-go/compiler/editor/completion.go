@@ -48,14 +48,14 @@ func (w Workspace) CompletionsWithSession(d *Document, position Position, trigge
 	if items := w.annotationCompletions(d, position); items != nil {
 		return items
 	}
-	if members, handled := w.completeMembers(d, position); handled {
+	if members, handled := w.buildMemberAccessCompletions(d, position); handled {
 		if session != nil && len(members) > 0 && trigger != " " {
 			session.remember(d, position, members)
 		}
 		return members
 	}
 	offset := byteOffset(d.Source, position)
-	if literals := w.objectCompletions(d, position, offset); literals != nil {
+	if literals := w.buildContextualObjectLiteralCompletionItems(d, position, offset); literals != nil {
 		return literals
 	}
 	if trigger == "," || trigger == " " {
@@ -77,9 +77,9 @@ func (w Workspace) CompletionsWithSession(d *Document, position Position, trigge
 			return keywordCompletions()
 		}
 	}
-	literalItems, quoted := d.literalCompletions(position)
+	literalItems, quoted := d.buildLiteralCompletionItems(position)
 	if quoted && len(literalItems) != 0 {
 		return literalItems
 	}
-	return w.visibleCompletions(d, position, prefix, offset, literalItems)
+	return w.buildVisibleSymbolCompletionItems(d, position, prefix, offset, literalItems)
 }

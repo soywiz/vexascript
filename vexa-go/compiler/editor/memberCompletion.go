@@ -2,13 +2,12 @@ package editor
 
 import (
 	"encoding/json"
-	"slices"
 	"strings"
 
 	"github.com/soywiz/vexascript/vexa-go/compiler/syntax"
 )
 
-func (w Workspace) completeMembers(d *Document, position Position) ([]CompletionItem, bool) {
+func (w Workspace) buildMemberAccessCompletions(d *Document, position Position) ([]CompletionItem, bool) {
 	offset := byteOffset(d.Source, position)
 	start := completionPrefixStart(d.Source, offset)
 	delimiterWidth := 0
@@ -25,14 +24,7 @@ func (w Workspace) completeMembers(d *Document, position Position) ([]Completion
 	propertyStart := Position{position.Line, position.Character - identifierColumns(source[start:offset])}
 	propertyEnd := position
 	propertyEnd.Character += identifierColumns(source[offset:completionPrefixEnd(source, offset)])
-	missingName := start == offset && (d.Program == nil || d.Analysis == nil || propertyEnd == position)
-	if missingName || (prefix == "#" && propertyEnd == position) {
-		// A lone # is an incomplete private name. Replace it for parsing,
-		// then filter the original candidates using the typed prefix.
-		const placeholder = "__vexa_completion__"
-		edited := Apply(d.Source, Edit{Range: Range{propertyStart, position}, NewText: placeholder})
-		d = OpenWithImports(d.URI, edited, w.openProgram)
-	}
+	d = w.recoverSourceForMemberAccessCompletion(d, propertyStart, position, propertyEnd, prefix)
 	results := make([]CompletionItem, 0)
 	if d.Program == nil || d.Analysis == nil {
 		return results, true
@@ -97,16 +89,7 @@ func (w Workspace) completeMembers(d *Document, position Position) ([]Completion
 		}
 		return results, true
 	}
-	var extensions []CompletionItem
-	accept := d.Analysis.ExtensionFilter(receiver)
-	for _, member := range d.Analysis.ExtensionMembers(accept) {
-		extensions = append(extensions, extensionCompletionItem(member))
-	}
-	extensions = append(extensions, w.extensionAutoImportCompletions(d, accept, prefix, extensions)...)
-	slices.SortStableFunc(extensions, func(left, right CompletionItem) int {
-		return strings.Compare(strings.ToLower(left.Label), strings.ToLower(right.Label))
-	})
-	for _, item := range extensions {
+	for _, item := range w.buildExtensionMemberCompletionItems(d, receiver, prefix) {
 		add(item)
 	}
 	for _, member := range d.Analysis.ClassMembers(receiver) {

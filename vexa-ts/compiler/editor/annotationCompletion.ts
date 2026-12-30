@@ -1,21 +1,14 @@
 import type { Program } from "compiler/syntax/ast";
 import { decoratorContextTarget, FunctionType, NamedType, type AnalysisType } from "compiler/analysis/types";
 import type { AnalysisSymbol } from "compiler/analysis/model";
-import { declarationIndexForStatements } from "compiler/analysis/declarationIndex";
-import { getEcmaScriptRuntimeProgram, getVexaScriptRuntimeProgram } from "compiler/runtime/ecmascriptDeclarations";
+import { declaredAnnotations } from "./annotationNavigation";
 import type { CompletionItem } from "vscode-languageserver/node.js";
 import { CompletionCommand, CompletionItemInsertTextFormat, CompletionItemKind } from "./completionModel";
 
 function collectAvailableAnnotations(program: Program) {
   const byName = new Map<string, import("compiler/syntax/ast").AnnotationStatement>();
-  for (const statement of declarationIndexForStatements(getVexaScriptRuntimeProgram().body).annotations) {
-    byName.set(statement.name.name, statement);
-  }
-  for (const statement of declarationIndexForStatements(getEcmaScriptRuntimeProgram().body).annotations) {
-    byName.set(statement.name.name, statement);
-  }
-  for (const statement of declarationIndexForStatements(program.body).annotations) {
-    byName.set(statement.name.name, statement);
+  for (const statement of declaredAnnotations(program)) {
+    if (!byName.has(statement.name.name)) byName.set(statement.name.name, statement);
   }
   return [...byName.values()].sort((left, right) => left.name.name.localeCompare(right.name.name));
 }

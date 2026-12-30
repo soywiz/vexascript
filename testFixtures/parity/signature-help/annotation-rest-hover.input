@@ -1,0 +1,3 @@
+annotation Tags(...paths: string[])
+@Ta^^^gs("one", "two")
+fun demo() {}

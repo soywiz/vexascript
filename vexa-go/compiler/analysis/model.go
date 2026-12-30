@@ -6,12 +6,13 @@ import (
 )
 
 type ImportedType struct {
-	Type      string
-	Function  bool
-	Class     bool
-	classInfo *classMembers
-	member    typeMember
-	Overloads []Overload
+	Type        string
+	Function    bool
+	Class       bool
+	classInfo   *classMembers
+	resultShape *typeShape
+	member      typeMember
+	Overloads   []Overload
 }
 
 type Options struct {
@@ -38,6 +39,7 @@ type Options struct {
 type Binding struct {
 	// Keep primitive literals for contextual checks without narrowing the displayed type.
 	constantLiteral  syntax.Node
+	resultShape      *typeShape
 	Name             *syntax.Identifier
 	Declaration      syntax.Node
 	Type             string

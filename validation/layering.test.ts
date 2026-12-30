@@ -152,6 +152,25 @@ describe("layering", () => {
     expect(ts.filter(name => !tsOnly.has(name))).toEqual(go.filter(name => !goOnly.has(name)));
   });
 
+  it("pairs the shared editor modules across backends", async () => {
+    const tsOnly = new Set([
+      "ambientDisplay", "assignVariableFixes", "classResolverMemberShapes", "classResolverTypeNames",
+      "completionContext", "crossFileAmbientNavigation", "crossFileImplicitReceiver",
+      "crossFileMemberDefinitionSources", "crossFileTypeDiagnostics", "crossFileTypeResolution",
+      "declarationResolver", "deprecatedDiagnostics", "diagnosticCodes", "importedDeclarations",
+      "importedMemberCompletion", "memberCompletionAnalyzedReceiver", "memberCompletionBindingTypes",
+      "memberCompletionObjectMembers", "memberCompletionPathTypes", "memberCompletionTargetPaths",
+      "memberCompletionTypeMembers", "memberCompletionTypeNames", "memberDiagnostics",
+      "nodeModulesTypings"
+    ]);
+    const goOnly = new Set([
+      "abstractActions", "runtimeNavigation"
+    ]);
+    const ts = await modules("ts", "editor");
+    const go = await modules("go", "editor");
+    expect(ts.filter(name => !tsOnly.has(name))).toEqual(go.filter(name => !goOnly.has(name)));
+  });
+
   async function modules(backend: string, directory: string, transport?: string) {
     return (await readdir(`vexa-${backend}/compiler/${directory}`))
       .filter(name => name.endsWith("." + backend) && !name.endsWith(".test.ts") && !name.endsWith("_test.go"))

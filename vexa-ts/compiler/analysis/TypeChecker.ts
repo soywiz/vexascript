@@ -165,8 +165,8 @@ import {
 import { canAccessClassMember, checkNullableMemberAccess, validateKnownMemberAccess } from "./memberDiagnostics";
 import { isCallableOverloadMatch, collectInterfaceCallableOverloads, selectBestConstructorOverload } from "./overloads";
 import {
-  validateCallArguments, validateNamedCallArguments, validateExplicitTypeArgumentArity,
-  validatePrimaryBaseConstructorCall
+  validateCallArguments, validateExplicitTypeArgumentArity,
+  validateBaseConstructorCall
 } from "./callDiagnostics";
 
 export interface TypeCheckerWorkMetrics {
@@ -1775,7 +1775,8 @@ export class TypeChecker {
     );
     try {
       if (this.validateTypes) checkPrimaryConstructor(this, statement);
-      if (statement.extendsType && !this.visitBaseFactory(statement, scope)) {
+      const factory = statement.extendsType && this.visitBaseFactory(statement, scope);
+      if (statement.extendsType && !factory) {
         this.resolveTypeAnnotation(statement.extendsType, classScope);
       }
       for (const implementedType of statement.implementsTypes ?? []) {
@@ -1801,7 +1802,7 @@ export class TypeChecker {
           }
         }
       }
-      validatePrimaryBaseConstructorCall(this, statement, classScope);
+      if (!factory) validateBaseConstructorCall(this, statement, classScope);
       for (const candidate of statement.classDelegates ?? []) {
         const classDelegate = candidate as ClassDelegate;
         const expectedDelegateType = this.resolveTypeAnnotation(classDelegate.typeAnnotation, classScope);
@@ -4263,14 +4264,10 @@ export class TypeChecker {
             : call.callee;
           if (this.validateTypes) {
             this.validateFunctionTypeArgumentConstraints(bestCallableType, instantiatedCalleeType, constraintDiagnosticNode);
-            if (hasNamedArguments) {
-              validateNamedCallArguments(this, call, instantiatedCalleeType, argumentTypes);
-            } else {
-              const validationArgumentTypes = contextualArgumentTypes === argumentTypes
-                ? inferenceArgumentTypes
-                : contextualArgumentTypes;
-              validateCallArguments(this, call, instantiatedCalleeType, validationArgumentTypes);
-            }
+            const validationArgumentTypes = hasNamedArguments
+              ? argumentTypes
+              : contextualArgumentTypes === argumentTypes ? inferenceArgumentTypes : contextualArgumentTypes;
+            validateCallArguments(this, call, instantiatedCalleeType, validationArgumentTypes);
           }
           this.evolveArrayElementTypeFromMutation(call, scope, contextualArgumentTypes);
           const assertionEffect = this.assertionEffectForCall(call, instantiatedCalleeType, scope);
@@ -9009,11 +9006,7 @@ export class TypeChecker {
     argumentTypes: AnalysisType[]
   ): number {
     const baseline = this.issues.length;
-    if (call.args.some((argument) => argument instanceof NamedArgument)) {
-      validateNamedCallArguments(this, call, calleeType, argumentTypes);
-    } else {
-      validateCallArguments(this, call, calleeType, argumentTypes);
-    }
+    validateCallArguments(this, call, calleeType, argumentTypes);
     let count = this.issues.length - baseline;
     this.issues.length = baseline;
     if (!this.satisfiesFunctionTypeArgumentConstraints(genericType, calleeType)) {
@@ -9246,9 +9239,13 @@ export class TypeChecker {
     if (classStatement.name.name === "Promise" && !explicitTypeParameterNames.has("T")) {
       this.trackPromiseResolver(newExpression);
     }
-    const argumentTypes = this.withTypeParametersResult<AnalysisType[]>(typeParameterNames, (): AnalysisType[] =>
+    const sourceTypes = this.withTypeParametersResult<AnalysisType[]>(typeParameterNames, (): AnalysisType[] =>
       this.visitConstructorArgumentsWithContext(newExpression, scope, constructorType)
     );
+    const args = newExpression.args ?? [];
+    const argumentTypes = args.some(argument => argument instanceof NamedArgument)
+      ? reorderNamedArgumentTypes(args, sourceTypes, constructorType)
+      : sourceTypes;
 
     const typeParameterSet = new Set(typeParameterNames);
     if (expectedType) {
@@ -9504,11 +9501,12 @@ export class TypeChecker {
     scope: Scope,
     constructorType: FunctionType
   ): AnalysisType[] {
-    const args: Expr[] = newExpression instanceof NewExpression
-      ? (newExpression as NewExpression).args ?? []
-      : (newExpression as CallExpression).args ?? [];
-    return args.map((argument, index): AnalysisType => {
-      const expectedParameterType = constructorType.parameters[index]?.type;
+    let position = 0;
+    return (newExpression.args ?? []).map((argument): AnalysisType => {
+      const parameter = argument instanceof NamedArgument
+        ? constructorType.parameters.find(candidate => candidate.name === argument.name.name)
+        : constructorType.parameters[position++];
+      const expectedParameterType = parameter?.type;
       const contextualExpectedType = expectedParameterType
         ? this.contextualTypeForExpressionArgument(argument, expectedParameterType)
         : null;

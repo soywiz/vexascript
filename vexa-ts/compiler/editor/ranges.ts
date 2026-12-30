@@ -137,3 +137,11 @@ export function positionToOffset(text: string, position: Position): number {
   }
   return Math.min(text.length, lineStart + position.character);
 }
+
+export function rangeAtOffset(text: string, offset: number): Range {
+  const position = offsetToPosition(text, offset);
+  return {
+    start: position,
+    end: position
+  };
+}

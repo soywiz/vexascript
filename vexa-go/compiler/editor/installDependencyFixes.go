@@ -50,7 +50,7 @@ func (d *Document) DependencyActions(diagnostics []ActionDiagnostic) []CodeActio
 		}
 		seen[target] = true
 		title := fmt.Sprintf("Run 'npm install' for '%s'", name)
-		action := CodeAction{Title: title, Kind: "quickfix", Command: &CodeActionCommand{
+		action := CodeAction{Title: title, Kind: CodeActionKindQuickFix, Command: &CodeActionCommand{
 			Title: title, Command: InstallDependenciesCommand, Arguments: []DependencyInstallTarget{target},
 		}}
 		action.Diagnostics = append(action.Diagnostics, diagnostics[diagnostic].wire)

@@ -143,7 +143,7 @@ func (r *Result) ExportTypes(program *syntax.Program) map[string]ImportedType {
 			if symbol := r.Bindings[name]; symbol != nil {
 				imported := ImportedType{
 					Type: symbol.Type, Function: symbol.Kind == "function", Class: symbol.Kind == "class",
-					Overloads: r.overloads[symbol], member: symbol.member,
+					Overloads: r.overloads[symbol], member: symbol.member, resultShape: symbol.resultShape,
 				}
 				if info, ok := r.classes[symbol.Type]; imported.Class && ok {
 					imported.classInfo = &info

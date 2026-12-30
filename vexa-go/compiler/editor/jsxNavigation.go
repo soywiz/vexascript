@@ -103,3 +103,18 @@ func (d *Document) openingJSXReference(position Position) (Position, Range, bool
 	}, nil)
 	return opening, closing, found
 }
+
+func (d *Document) resolveJsxDefinition(position Position) *Location {
+	property, _ := d.intrinsicJSXTagAt(position)
+	if property.Declaration == nil {
+		property, _ = d.jsxAttributeAt(position)
+	}
+	if property.Declaration == nil {
+		return nil
+	}
+	uri := d.URI
+	if property.SourcePath != "" {
+		uri = URI(property.SourcePath)
+	}
+	return &Location{uri, LSPRange(property.Declaration)}
+}

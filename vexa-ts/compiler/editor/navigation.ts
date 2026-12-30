@@ -7,7 +7,7 @@ import { formatCallType } from "compiler/analysis/types";
 import { declarationIndexForStatements } from "compiler/analysis/declarationIndex";
 import { documentationIdentifier, findDocumentationParameterReference } from "./documentationNavigation";
 import { readDocumentationForSymbol, readDocumentationFromNamedNode } from "./documentation";
-import { annotationReferenceAt, annotationHoverValue } from "./annotationNavigation";
+import { annotationReferenceAt, annotationLabel } from "./annotationNavigation";
 
 function parameterHoverValue(parameter: FunctionParameter, referenceName: string): string {
   const typeLabel = parameter.typeAnnotation?.name ?? "unknown";
@@ -327,7 +327,7 @@ export function createHover(
   }
   if (target.kind === "annotation") {
     return {
-      contents: createTypescriptHoverContents(annotationHoverValue(target.reference.declaration)),
+      contents: createTypescriptHoverContents(annotationLabel(target.reference.declaration)),
       range: target.reference.referenceRange
     };
   }

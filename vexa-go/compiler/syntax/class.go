@@ -22,6 +22,7 @@ type Class struct {
 	Delegates            []*ClassDelegate    `json:"classDelegates,omitempty"`
 	PrimaryParameters    []*PrimaryParameter `json:"primaryConstructorParameters,omitempty"`
 	InitBlocks           []*ClassInitBlock   `json:"initBlocks,omitempty"`
+	ExtendsArgumentsEnd  lexer.Position      `json:"-"`
 	ExtendsArguments     []Node              `json:"extendsArguments,omitempty"`
 	Comments             []lexer.Comment     `json:"-"`
 	TypeScript           bool                `json:"-"`
@@ -210,6 +211,11 @@ func (p *parser) modifiers() modifiers {
 	return result
 }
 
+func (p *parser) baseConstructorArguments(class *Class) {
+	class.ExtendsArguments = p.callArguments()
+	class.ExtendsArgumentsEnd = p.previousEnd()
+}
+
 func (p *parser) classStatement(declared bool) *Class {
 	return p.classLike(declared, ClassStatement)
 }
@@ -233,7 +239,7 @@ func (p *parser) classLike(declared bool, kind Kind) *Class {
 	if p.take(":") {
 		class.ExtendsType = p.typeAnnotation()
 		if p.take("(") {
-			class.ExtendsArguments = p.callArguments()
+			p.baseConstructorArguments(class)
 		}
 		p.classDelegate(class, class.ExtendsType)
 		for p.take(",") {
@@ -251,7 +257,7 @@ func (p *parser) classLike(declared bool, kind Kind) *Class {
 			}
 			class.ExtendsType = parent
 			if p.take("(") {
-				class.ExtendsArguments = p.callArguments()
+				p.baseConstructorArguments(class)
 			}
 			continue
 		}

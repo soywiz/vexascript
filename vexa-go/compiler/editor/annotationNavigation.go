@@ -25,22 +25,11 @@ func declaredAnnotations(program *syntax.Program) []*syntax.AnnotationStatement 
 
 func (d *Document) annotationApplicationAt(position Position) *syntax.AnnotationApplication {
 	var selected *syntax.AnnotationApplication
-	syntax.WalkNodes(d.Program, func(node syntax.Node) bool {
-		if !LSPRange(node).contains(position) {
-			return false
+	d.walkAtWithAnnotations(position, func(node syntax.Node) {
+		if app, ok := node.(*syntax.AnnotationApplication); ok {
+			selected = app
 		}
-		if annotated, ok := node.(interface{ Metadata() *syntax.Base }); ok {
-			if metadata := annotated.Metadata().AnnotationMetadata; metadata != nil {
-				for _, annotation := range metadata.Annotations {
-					location := LSPRange(annotation)
-					if location.contains(position) && (selected == nil || rangeSize(location) <= rangeSize(LSPRange(selected))) {
-						selected = annotation
-					}
-				}
-			}
-		}
-		return true
-	}, nil)
+	})
 	return selected
 }
 
@@ -55,7 +44,7 @@ func (d *Document) annotationDeclaration(name string) *syntax.AnnotationStatemen
 	return nil
 }
 
-func (d *Document) annotationAt(position Position) (*syntax.AnnotationStatement, *syntax.Identifier) {
+func (d *Document) annotationReferenceAt(position Position) (*syntax.AnnotationStatement, *syntax.Identifier) {
 	if application := d.annotationApplicationAt(position); application != nil && LSPRange(application.Name).contains(position) {
 		return d.annotationDeclaration(application.Name.Name), application.Name
 	}
@@ -66,7 +55,7 @@ func (d *Document) annotationDefinition(position Position) *Location {
 	if declaration, _ := d.localAnnotationAt(position); declaration != nil {
 		return &Location{d.URI, LSPRange(declaration.Name)}
 	}
-	if declaration, _ := d.annotationAt(position); declaration != nil {
+	if declaration, _ := d.annotationReferenceAt(position); declaration != nil {
 		return runtimeLocation(analysis.RuntimeDeclarationLocation{
 			FileName: "vexascript.d.vx", Range: declaration.Name.Range,
 		})
@@ -117,7 +106,9 @@ func annotationParameterLabels(annotation *syntax.AnnotationStatement) []string 
 		if parameter.TypeAnnotation != nil {
 			valueType = parameter.TypeAnnotation.Name
 		}
-		if parameter.AccessModifier == "public" {
+		if parameter.Rest {
+			name = "..." + name
+		} else if parameter.AccessModifier == "public" {
 			if parameter.Readonly {
 				name = "const " + name
 			} else {

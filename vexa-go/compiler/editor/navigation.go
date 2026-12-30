@@ -47,7 +47,7 @@ func (w Workspace) localHover(d *Document, p Position) *Hover {
 	if hover, _ := d.contextualObjectProperty(p); hover != nil {
 		return hover
 	}
-	if declaration, name := d.annotationAt(p); declaration != nil {
+	if declaration, name := d.annotationReferenceAt(p); declaration != nil {
 		return markdownHover(annotationLabel(declaration), "", LSPRange(name))
 	}
 	binding, id := d.bindingAt(p)

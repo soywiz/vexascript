@@ -11,7 +11,7 @@ import { type Program } from "compiler/syntax/ast";
 import { Analysis } from "compiler/analysis/Analysis";
 import type { AutoImportSuggestion } from "./importFixes";
 import { buildAutoImportCompletionItems, identifierPrefixAtPosition, resolveAutoImportSuggestions } from "./importCompletion";
-import { buildNamedArgumentCompletionItems, inferExpectedTypeForPosition } from "./argumentCompletion";
+import { argumentCompletions } from "./argumentCompletion";
 import { KEYWORD_COMPLETIONS, withCallSnippet } from "./completionModel";
 import type { CompletionRequestOptions } from "./completionModel";
 import { createAnalysisSession, editorParserOptions, type AnalysisSession } from "./analysisSession";
@@ -151,14 +151,6 @@ export async function createCompletionItemsForPosition(
     return [];
   }
 
-  const expectedTypeName = await inferExpectedTypeForPosition(
-    ast,
-    resolvedAnalysis,
-    line,
-    character,
-    options
-  );
-
   const items: CompletionItem[] = [];
   const seenLabels = new Set<string>();
   for (const item of buildAssignmentLiteralCompletionItems(
@@ -195,7 +187,7 @@ export async function createCompletionItemsForPosition(
   // Named-argument suggestions (`url:`) are offered alongside the in-scope
   // symbols whenever the cursor is inside a call's argument list, ranked above
   // ordinary symbols so they surface first.
-  const namedArgumentItems = await buildNamedArgumentCompletionItems(
+  const { items: namedArgumentItems, expectedTypeName } = await argumentCompletions(
     ast,
     resolvedAnalysis,
     line,

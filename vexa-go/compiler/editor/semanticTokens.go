@@ -1,7 +1,6 @@
 package editor
 
 import (
-	"regexp"
 	"strings"
 
 	"github.com/soywiz/vexascript/vexa-go/compiler/lexer"
@@ -300,7 +299,7 @@ func (d *Document) semanticKinds(tokens []lexer.Token, resolved bool) (map[lexer
 		case *syntax.Member:
 			if id, ok := n.Property.(*syntax.Identifier); ok && !n.Computed {
 				mark(id, semanticProperty)
-				if resolved && d.Analysis != nil && hasDeprecatedTag(d.Analysis.MemberDeclaration(n)) {
+				if resolved && d.Analysis != nil && hasDeprecatedResolvedDocumentation(d.Analysis.MemberDeclaration(n)) {
 					deprecated[id.Range] = true
 				}
 			}
@@ -323,19 +322,6 @@ func (d *Document) semanticKinds(tokens []lexer.Token, resolved bool) (map[lexer
 		}
 	})
 	return kinds, deprecated
-}
-
-var deprecatedTag = regexp.MustCompile(`@deprecated\b`)
-
-func hasDeprecatedTag(declaration syntax.Node) bool {
-	var comments []lexer.Comment
-	switch node := declaration.(type) {
-	case *syntax.Method:
-		comments = node.Comments
-	case *syntax.InterfaceMethod:
-		comments = node.Comments
-	}
-	return deprecatedTag.MatchString(readDocumentation(comments))
 }
 
 func markClosingJSX(tag string, preceding []lexer.Token, kinds map[lexer.Range]semanticKind) {

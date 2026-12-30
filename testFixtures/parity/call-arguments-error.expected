@@ -91,4 +91,13 @@
 @WORK@/call-diagnostics/invalid.vx:20:11 - error MYL2000: Nested type mismatch: expression '10' is 'number' but expected 'string'
 20 store.set(10)
              ~~
+@WORK@/call-diagnostics/invalid.vx:23:32 - error MYL2008: Argument 1 of type 'number' is not assignable to parameter 'value' of type 'string'
+23 class Invalid extends Required(123) {}
+                                  ~~~
+@WORK@/call-diagnostics/invalid.vx:23:32 - error MYL2000: Nested type mismatch: expression '123' is 'number' but expected 'string'
+23 class Invalid extends Required(123) {}
+                                  ~~~
+@WORK@/call-diagnostics/invalid.vx:24:21 - error MYL2005: Expected at least 1 argument(s), but got 0
+24 class Empty extends Required() {}
+                       ~~~~~~~~
 Compilation failed for @WORK@/call-diagnostics/invalid.vx

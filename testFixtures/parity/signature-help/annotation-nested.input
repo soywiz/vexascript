@@ -1,0 +1,4 @@
+annotation Label(val name: string)
+fun choose(a: string, b: string): string => a
+@Label(choose("one", ^^^"two"))
+fun demo() {}

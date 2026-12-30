@@ -1,0 +1,3 @@
+annotation Label(val name: string)
+@Label("home")^^^
+fun demo() {}

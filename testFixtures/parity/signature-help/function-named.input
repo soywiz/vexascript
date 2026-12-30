@@ -1,0 +1,2 @@
+fun choose(a: string, b: string): string => a
+val message = choose(b: ^^^"one", a: "two")

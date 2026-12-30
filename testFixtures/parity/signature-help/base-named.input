@@ -1,0 +1,2 @@
+class Base(val width: number, val height: number)
+class Widget extends Base(height: ^^^30, width: 10) {}

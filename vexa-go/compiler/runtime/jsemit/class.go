@@ -228,7 +228,7 @@ func (e emitter) classInitializers(node *syntax.Class) []string {
 func (e emitter) primaryConstructor(node *syntax.Class, init []string, decorations classDecorators) string {
 	var body []string
 	if e.analysis.RuntimeBaseName(node) != "" {
-		body = append(body, "super("+e.arguments(node.ExtendsArguments)+");")
+		body = append(body, "super("+e.callArguments(node.ExtendsType, node.ExtendsArguments)+");")
 	}
 	var parameters []string
 	for _, param := range node.PrimaryParameters {

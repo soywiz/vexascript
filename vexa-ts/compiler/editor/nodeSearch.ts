@@ -1,5 +1,5 @@
-import type { Node } from "compiler/syntax/ast";
-import { walkAst } from "compiler/syntax/traversal";
+import { FunctionStatement, type Identifier, type Node, type Program } from "compiler/syntax/ast";
+import { findNode, walkAst } from "compiler/syntax/traversal";
 import { containsPosition, nodeRange, rangeContains, rangeSize, type NodeRange, type Position } from "./ranges";
 
 export type NodeSearchPreference = "smallest" | "largest";
@@ -136,5 +136,16 @@ export function findNodeContainingRange<T extends Node>(
       return { size: rangeSize(range), value: node };
     },
     preference
+  );
+}
+
+export function findFunctionDeclarationByNameNode(
+  program: Program,
+  nameNode: Identifier
+): FunctionStatement | null {
+  return findNode(
+    program,
+    (node): node is FunctionStatement =>
+      node instanceof FunctionStatement && node.name === nameNode
   );
 }

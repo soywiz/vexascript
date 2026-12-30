@@ -70,7 +70,7 @@ func (d *Document) CallActions(diagnostics []ActionDiagnostic) []CodeAction {
 			edits := d.signatureMatchingCall(source, function, call)
 			if len(edits) > 0 {
 				action := d.quickFix("Change signature of '"+function.Name.Name+"' to match this call", edits...)
-				action.Kind = "refactor.rewrite"
+				action.Kind = CodeActionKindRefactorRewrite
 				add(action)
 			}
 		}

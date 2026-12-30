@@ -22,9 +22,9 @@ type Diagnostic struct {
 
 func IssueDiagnostics(items []Diagnostic, issues []analysis.Issue) []Diagnostic {
 	for _, issue := range issues {
-		severity := 1
+		severity := DiagnosticSeverityError
 		if issue.Warning {
-			severity = 2
+			severity = DiagnosticSeverityWarning
 		}
 		span := issue.Range
 		if issue.EditorRange != nil {
@@ -43,7 +43,7 @@ func CollectDiagnosticsFromSession(doc *Document) []Diagnostic {
 	if doc != nil {
 		if doc.Program != nil {
 			for _, recovered := range doc.Program.RecoveredErrors {
-				items = append(items, Diagnostic{Range: FromSourceRange(recovered.Token.Range), Severity: 1, Source: "vexa-ls",
+				items = append(items, Diagnostic{Range: FromSourceRange(recovered.Token.Range), Severity: DiagnosticSeverityError, Source: "vexa-ls",
 					Code: "MYL1000", Message: recovered.Message})
 			}
 		}
@@ -51,12 +51,12 @@ func CollectDiagnosticsFromSession(doc *Document) []Diagnostic {
 			items = IssueDiagnostics(items, doc.Analysis.Issues)
 			for _, identifier := range doc.Analysis.UnusedImports() {
 				items = append(items, Diagnostic{
-					Range: LSPRange(identifier), Severity: 4, Source: "vexa-ls", Code: "MYL3002",
-					Message: fmt.Sprintf("Imported symbol '%s' is never used.", identifier.Name), Tags: []int{1},
+					Range: LSPRange(identifier), Severity: DiagnosticSeverityHint, Source: "vexa-ls", Code: "MYL3002",
+					Message: fmt.Sprintf("Imported symbol '%s' is never used.", identifier.Name), Tags: []int{DiagnosticTagUnnecessary},
 				})
 			}
 		} else if issue, ok := compiler.ParseIssue(doc.ParseError); ok {
-			items = append(items, Diagnostic{Range: FromSourceRange(issue.Range), Severity: 1, Source: "vexa-ls",
+			items = append(items, Diagnostic{Range: FromSourceRange(issue.Range), Severity: DiagnosticSeverityError, Source: "vexa-ls",
 				Code: issue.Code, Message: issue.Message})
 		}
 		if doc.Program != nil && strings.Contains(doc.Source, "any") {
@@ -81,7 +81,7 @@ func CollectDiagnosticsFromSession(doc *Document) []Diagnostic {
 					}
 					items = append(items, Diagnostic{
 						Range:    FromSourceRange(token.Range),
-						Severity: 2, Source: "vexa-ls", Code: "MYL3001", Message: "VexaScript: avoid 'any' when possible.",
+						Severity: DiagnosticSeverityWarning, Source: "vexa-ls", Code: "MYL3001", Message: "VexaScript: avoid 'any' when possible.",
 					})
 				}
 			})

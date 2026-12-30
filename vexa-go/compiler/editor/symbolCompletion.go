@@ -38,7 +38,7 @@ type rankedCompletion struct {
 	distance  int
 }
 
-func (symbol symbolCompletion) receiverPriority() int {
+func (symbol symbolCompletion) symbolReceiverPriority() int {
 	if symbol.Label == "this" {
 		return 2
 	}
@@ -48,7 +48,7 @@ func (symbol symbolCompletion) receiverPriority() int {
 	return 1
 }
 
-func (w Workspace) visibleCompletions(d *Document, position Position, prefix string, offset int, items []CompletionItem) []CompletionItem {
+func (w Workspace) buildVisibleSymbolCompletionItems(d *Document, position Position, prefix string, offset int, items []CompletionItem) []CompletionItem {
 	arguments, expected := w.argumentCompletions(d, position)
 	seen := make(map[string]bool)
 	for _, item := range items {
@@ -61,32 +61,10 @@ func (w Workspace) visibleCompletions(d *Document, position Position, prefix str
 		}
 	}
 	if binding, id := d.bindingAt(position); binding == nil || binding.Name != id {
-		ranked := make([]rankedCompletion, 0)
-		for _, symbol := range d.lexicalCompletions(offset) {
-			if !seen[symbol.Label] {
-				seen[symbol.Label] = true
-				ranked = append(ranked, rankedCompletion{symbol, prefixRelevance(symbol.Label, prefix), completionRelevance(symbol.Type, expected), len(ranked)})
-			}
-		}
-		slices.SortFunc(ranked, func(a, b rankedCompletion) int {
-			if a.prefix != b.prefix {
-				return cmp.Compare(a.prefix, b.prefix)
-			}
-			if a.relevance != b.relevance {
-				return cmp.Compare(b.relevance, a.relevance)
-			}
-			if order := cmp.Compare(a.receiverPriority(), b.receiverPriority()); order != 0 {
-				return order
-			}
-			// Members of one receiver have the same lexical distance.
-			if a.receiverPriority() == 0 {
-				return cmp.Compare(a.Label, b.Label)
-			}
-			return cmp.Compare(a.distance, b.distance)
-		})
+		ranked := d.rankVisibleSymbols(prefix, expected, offset, seen)
 		for i, symbol := range ranked {
 			item := symbol.CompletionItem
-			if symbol.receiverPriority() == 0 {
+			if symbol.symbolReceiverPriority() == 0 {
 				item.SortText = fmt.Sprintf("1-%d-%d-0-%s", symbol.prefix, symbol.relevance, item.Label)
 			} else {
 				item.SortText = fmt.Sprintf("1-%d-%d-%04d-%04d-%s", symbol.prefix, symbol.relevance, symbol.distance, i, item.Label)
@@ -96,7 +74,7 @@ func (w Workspace) visibleCompletions(d *Document, position Position, prefix str
 			}
 			items = append(items, item)
 		}
-		items = append(items, w.autoImportCompletions(d, prefix, seen)...)
+		items = append(items, w.buildAutoImportCompletionItems(d, prefix, seen)...)
 	}
 	return appendRankedKeywords(items, seen)
 }
@@ -132,42 +110,6 @@ func (d *Document) lexicalCompletions(offset int) []symbolCompletion {
 		}
 	}
 	return symbols
-}
-
-func (w Workspace) autoImportCompletions(doc *Document, prefix string, visible map[string]bool) []CompletionItem {
-	path, ok := FilePath(doc.URI)
-	if !ok || prefix == "" {
-		return nil
-	}
-	imported, paths := doc.importedNamesAndPaths()
-	candidates := w.importCandidates(path, paths, func(name string) bool {
-		return strings.HasPrefix(name, prefix) && !visible[name] && !imported[name]
-	})
-	names := make([]string, 0, len(candidates))
-	for name := range candidates {
-		names = append(names, name)
-	}
-	slices.Sort(names)
-	var items []CompletionItem
-	for _, name := range names {
-		for _, candidate := range candidates[name] {
-			item := CompletionItem{
-				Label: name, Kind: 6, Detail: "Auto import from " + candidate.path,
-				SortText: "8-" + name, AdditionalTextEdits: []Edit{doc.importEdit(candidate)},
-			}
-			switch candidate.kind {
-			case 5:
-				item.Kind = 7
-			case 11:
-				item.Kind = 8
-			case 12:
-				item.Kind = 3
-				addCompletionCall(&item)
-			}
-			items = append(items, item)
-		}
-	}
-	return items
 }
 
 func (d *Document) bindingCompletion(binding analysis.Binding) symbolCompletion {
@@ -253,7 +195,7 @@ func (d *Document) bindingCompletion(binding analysis.Binding) symbolCompletion 
 	}
 }
 
-func prefixRelevance(label, prefix string) int {
+func symbolPrefixPriority(label, prefix string) int {
 	switch {
 	case strings.HasPrefix(label, prefix):
 		return 0
@@ -264,7 +206,7 @@ func prefixRelevance(label, prefix string) int {
 	}
 }
 
-func completionRelevance(actual, expected string) int {
+func symbolTypeRelevance(actual, expected string) int {
 	if expected == "" || expected == "unknown" {
 		return 0
 	}
@@ -278,57 +220,29 @@ func completionRelevance(actual, expected string) int {
 	return 0
 }
 
-func (w Workspace) argumentCompletions(d *Document, position Position) ([]CompletionItem, string) {
-	call, binding := d.callAt(position)
-	var labels []string
-	var arguments []syntax.Node
-	if constructor := d.constructorAt(position); constructor != nil &&
-		(call == nil || constructor.Range.Start.Offset > call.Range.Start.Offset) {
-		arguments = constructor.Args
-		if class := w.resolveConstructor(d, constructor.Callee); class != nil {
-			labels = constructorParameterLabels(class)
-		} else if signature := d.Analysis.RuntimeConstructorSignature(constructor.Callee); signature != nil {
-			labels = signature.Parameters
-		}
-	} else if base, name := d.baseConstructorAt(position); base != nil && call == nil {
-		arguments = base.ExtendsArguments
-		hierarchy := newMethodHierarchy(w, d)
-		if owner := hierarchy.resolveType(hierarchy.path, name, false); owner != nil {
-			class := hierarchy.document(owner.path).classDeclarations()[owner.name]
-			if class != nil {
-				labels = constructorParameterLabels(class)
-			}
-		}
-	} else if call != nil {
-		arguments = call.Args
-		if binding != nil {
-			switch declaration := binding.Declaration.(type) {
-			case *syntax.Function:
-				labels = d.parameterLabels(declaration.Parameters, signatureParameters)
-			case *syntax.Method:
-				labels = d.parameterLabels(declaration.Parameters, signatureParameters)
-			case *syntax.Class:
-				labels = constructorParameterLabels(declaration)
-			}
+func (d *Document) rankVisibleSymbols(prefix, expected string, offset int, seen map[string]bool) []rankedCompletion {
+	ranked := make([]rankedCompletion, 0)
+	for _, symbol := range d.lexicalCompletions(offset) {
+		if !seen[symbol.Label] {
+			seen[symbol.Label] = true
+			ranked = append(ranked, rankedCompletion{symbol, symbolPrefixPriority(symbol.Label, prefix), symbolTypeRelevance(symbol.Type, expected), len(ranked)})
 		}
 	}
-	if len(labels) == 0 {
-		return nil, ""
-	}
-	active := d.activeArgument(arguments, position)
-	items := make([]CompletionItem, 0, len(labels))
-	var expected string
-	for i, label := range labels {
-		name, valueType, typed := strings.Cut(label, ": ")
-		name = strings.TrimSuffix(name, "?")
-		if !typed || name == "" || symbolPrefix.FindString(name) != name {
-			continue
+	slices.SortFunc(ranked, func(a, b rankedCompletion) int {
+		if a.prefix != b.prefix {
+			return cmp.Compare(a.prefix, b.prefix)
 		}
-		if i == active && i < len(arguments) && LSPRange(arguments[i]).contains(position) {
-			expected = valueType
+		if a.relevance != b.relevance {
+			return cmp.Compare(b.relevance, a.relevance)
 		}
-		items = append(items, CompletionItem{Label: name + ":", Kind: 5,
-			FilterText: name, Detail: "Named argument: " + valueType, InsertText: name + ": ", SortText: "0-" + name})
-	}
-	return items, expected
+		if order := cmp.Compare(a.symbolReceiverPriority(), b.symbolReceiverPriority()); order != 0 {
+			return order
+		}
+		// Members of one receiver have the same lexical distance.
+		if a.symbolReceiverPriority() == 0 {
+			return cmp.Compare(a.Label, b.Label)
+		}
+		return cmp.Compare(a.distance, b.distance)
+	})
+	return ranked
 }

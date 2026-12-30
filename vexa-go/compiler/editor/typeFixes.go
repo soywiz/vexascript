@@ -135,7 +135,7 @@ func fieldTypeAction(uri, class string, name, annotation *syntax.Identifier, sou
 	}
 	return CodeAction{
 		Title:   fmt.Sprintf("Change type of '%s.%s: %s' to '%s'", class, name.Name, targetType, sourceType),
-		Kind:    "quickfix",
+		Kind:    CodeActionKindQuickFix,
 		Edit:    WorkspaceEdit{Changes: map[string][]Edit{uri: {edit}}},
 		Command: &CodeActionCommand{Title: "Refresh diagnostics", Command: RefreshDiagnosticsCommand},
 	}

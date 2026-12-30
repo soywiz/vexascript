@@ -18,7 +18,9 @@ type returnContract struct {
 }
 
 type returnInference struct {
-	values []string
+	values      []string
+	resultShape *typeShape
+	hasValue    bool
 }
 
 // Methods on a receiver have their own namespace. Infer the body once
@@ -210,7 +212,18 @@ func (contract returnContract) required() bool {
 
 func (r *Result) checkReturn(statement *syntax.Expression, actual string, contract returnContract) {
 	if inference := contract.inferred; inference != nil {
-		inference.values = append(inference.values, r.returnValueType(statement.Expression, actual, ""))
+		name := r.returnValueType(statement.Expression, actual, "")
+		inference.values = append(inference.values, name)
+		// Preserve field declaration scopes for a single inferred object result.
+		// Other return paths may be nullish guards. Distinct values need the full union.
+		if name != "undefined" && name != "null" && name != "never" {
+			if inference.hasValue {
+				inference.resultShape = nil
+			} else {
+				inference.resultShape = r.typeMembers[statement.Expression].shape
+			}
+			inference.hasValue = true
+		}
 	}
 	r.checkReturnValue(statement, statement.Expression, actual, contract)
 }

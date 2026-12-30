@@ -14,8 +14,26 @@ const __vexaModules = {
   constructor(x, y) { this.x = x; this.y = y; }
   }
   const p = new Point(1, 2);
+  class Pair {
+  constructor(title, count) { this.title = title; this.count = count; }
+  }
+  class Derived extends Pair {
+  constructor() { super("base", 21); }
+  }
+  class Forward extends Pair {
+  constructor(count) { super(...((...$$args) => [$$args[1], $$args[0]])(count, "forward")); this.count = count; }
+  }
+  const pair = new Pair("implicit", 22);
+  const explicit = new Pair("explicit", 23);
+  console.log(p.x, p.y, new Derived().title, new Derived().count, new Forward(24).count);
+  console.log(pair.title, pair.count, explicit.title, explicit.count);
   exports.Point = Point;
   exports.p = p;
+  exports.Pair = Pair;
+  exports.Derived = Derived;
+  exports.Forward = Forward;
+  exports.pair = pair;
+  exports.explicit = explicit;
 }
 };
 const __vexaCache = Object.create(null);
@@ -62,4 +80,9 @@ async function __vexaAwaitModule(moduleId) {
 const __vexaEntry = await __vexaAwaitModule("__vexa_entry__");
 const __vexa_export_Point = __vexaEntry["Point"];
 const __vexa_export_p = __vexaEntry["p"];
-export { __vexa_export_Point as Point, __vexa_export_p as p };
+const __vexa_export_Pair = __vexaEntry["Pair"];
+const __vexa_export_Derived = __vexaEntry["Derived"];
+const __vexa_export_Forward = __vexaEntry["Forward"];
+const __vexa_export_pair = __vexaEntry["pair"];
+const __vexa_export_explicit = __vexaEntry["explicit"];
+export { __vexa_export_Point as Point, __vexa_export_p as p, __vexa_export_Pair as Pair, __vexa_export_Derived as Derived, __vexa_export_Forward as Forward, __vexa_export_pair as pair, __vexa_export_explicit as explicit };

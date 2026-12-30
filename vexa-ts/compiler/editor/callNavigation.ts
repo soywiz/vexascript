@@ -255,8 +255,7 @@ export async function resolveBaseConstructorCall(
   if (!ast || !analysis) return null;
   const invocation = findBaseConstructorInvocation(
     ast,
-    { line: context.line, character },
-    "callee"
+    { line: context.line, character }
   );
   if (!invocation) return null;
   const signature = await resolveConstructorSignature(invocation.callee, analysis, ast, {

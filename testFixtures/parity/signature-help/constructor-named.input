@@ -1,0 +1,2 @@
+class Size(val width: number, val height: number)
+val item = Size(height: 32, width: ^^^48)

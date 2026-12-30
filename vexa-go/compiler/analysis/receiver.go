@@ -150,6 +150,9 @@ func (r *Result) call(node *syntax.Call, s *scope, expected typeMember) string {
 			if binding := r.Bindings[callee]; binding != nil {
 				if binding.Kind == "function" || binding.Kind == "class" || binding.Kind == "method" {
 					valueType = binding.Type
+					if binding.resultShape != nil {
+						r.typeMembers[node] = typeMember{name: valueType, scope: s, shape: binding.resultShape}
+					}
 					r.ImplicitConstructors[node] = binding.Kind == "class"
 					if binding.Kind == "class" {
 						r.checkAbstractConstruction(callee)

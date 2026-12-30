@@ -51,6 +51,7 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 			}
 			binding := r.bind(s, name, node, kind, valueType)
 			binding.member = imported.member
+			binding.resultShape = imported.resultShape
 			if len(imported.Overloads) > 0 {
 				r.bindOverloadImport(binding, imported.Overloads)
 			}
@@ -191,6 +192,9 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 		r.callableBody(node.Body, node.Name, node.ReturnType, local, node.Async || node.Sync, node.Generator, node.Declared || node.MissingBody)
 		if inferredResult != nil {
 			*inferredResult = local.returns.inferred.result(node.Async || node.Sync)
+			if binding := r.Bindings[node.Name]; binding != nil && !node.Async && !node.Sync {
+				binding.resultShape = local.returns.inferred.resultShape
+			}
 		}
 		if inference := local.returns.yield; inference != nil {
 			inference.update()

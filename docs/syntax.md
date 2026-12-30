@@ -1636,6 +1636,13 @@ as in `class User(id: int) extends Entity`, is checked as a zero-argument base
 call and is therefore an error. The invocation may be omitted only when every
 base-constructor parameter is optional or defaulted.
 
+Named arguments also work in base invocations. Given `class Pair<T>(val title: string, val count: T)`,
+`class Derived extends Pair<number>(count: 21, title: "base") {}` passes `"base"`
+as `title` and `21` as `count`. Argument expressions run in source order. The
+compiler matches each value to its declared parameter before calling `super`.
+An explicit `extends Pair<number>()` supplies zero arguments even if the derived
+class omits its own primary parameter list. Both required parameters are missing.
+
 ### Base class factories
 
 A function call in `extends` can select a constructor. When a VexaScript

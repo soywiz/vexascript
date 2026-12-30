@@ -1,0 +1,4 @@
+import { run } from "./check"
+import { Header, Identifier } from "./ast"
+val id = Identifier("field")
+console.log(run(Header(id)) === id)

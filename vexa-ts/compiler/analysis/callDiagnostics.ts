@@ -1,9 +1,9 @@
 import {
   CallExpression, ClassStatement, MemberExpression, NamedArgument, NewExpression, SpreadExpression
 } from "compiler/syntax/ast";
-import type { Node } from "compiler/syntax/ast";
+import type { Expr, Node } from "compiler/syntax/ast";
 import { AnalysisSymbol, Scope } from "./model";
-import { type AnalysisType, FunctionType, NamedType, UNKNOWN_TYPE, isUnknownType, typeToString } from "./types";
+import { type AnalysisType, FunctionType, NamedType, namedType, UNKNOWN_TYPE, isUnknownType, typeToString } from "./types";
 import { iterableElement } from "./iteration";
 import { expectedTypeForFunctionParameter } from "./callParameters";
 import type { TypeChecker } from "./TypeChecker";
@@ -35,6 +35,10 @@ export function validateCallArguments(
       ? call
       : call.callee;
   const args = call.args ?? [];
+  if (args.some(argument => argument instanceof NamedArgument)) {
+    validateNamedCallArguments(checker, args, diagnosticNode, calleeType, argumentTypes);
+    return;
+  }
   const lastParameter = calleeType.parameters[calleeType.parameters.length - 1];
   const restParameter = lastParameter?.rest ? lastParameter : undefined;
   const fixedParameters = restParameter ? calleeType.parameters.slice(0, -1) : calleeType.parameters;
@@ -103,9 +107,10 @@ export function validateCallArguments(
  * duplicate assignments, missing required parameters and per-argument type
  * mismatches.
  */
-export function validateNamedCallArguments(
+function validateNamedCallArguments(
   checker: TypeChecker,
-  call: CallExpression,
+  args: Expr[],
+  diagnosticNode: Node,
   calleeType: FunctionType,
   argumentTypes: AnalysisType[]
 ): void {
@@ -117,8 +122,8 @@ export function validateNamedCallArguments(
   const provided = new Set<number>();
   let positionalIndex = 0;
 
-  for (let index = 0; index < call.args.length; index += 1) {
-    const argument = call.args[index]!;
+  for (let index = 0; index < args.length; index += 1) {
+    const argument = args[index]!;
     const argumentType = argumentTypes[index] ?? UNKNOWN_TYPE;
     let parameterIndex: number;
     let parameter: (typeof parameters)[number] | undefined;
@@ -175,9 +180,6 @@ export function validateNamedCallArguments(
     checker.reportNestedMismatchContext(effectiveArgumentType, expectedType, valueNode);
   }
 
-  const diagnosticNode = call.callee instanceof MemberExpression
-    ? (call.callee as MemberExpression).property
-    : call;
   for (let index = 0; index < parameters.length; index += 1) {
     const parameter = parameters[index]!;
     if (parameter.optional || parameter.rest || provided.has(index)) {
@@ -190,21 +192,8 @@ export function validateNamedCallArguments(
   }
 }
 
-export function validatePrimaryBaseConstructorCall(checker: TypeChecker, statement: ClassStatement, scope: Scope): void {
-  if (
-    statement.primaryConstructorParameters === undefined ||
-    !statement.extendsType
-  ) {
-    return;
-  }
-  const resolvedBaseType = checker.typeFromTypeNameLoose(statement.extendsType.name);
-  if (!(resolvedBaseType instanceof NamedType)) {
-    return;
-  }
-  const baseClass = checker.classStatementsByName.get(resolvedBaseType.name);
-  if (!baseClass) {
-    return;
-  }
+export function validateBaseConstructorCall(checker: TypeChecker, statement: ClassStatement, scope: Scope): void {
+  if (!statement.extendsType || (!statement.primaryConstructorParameters && !statement.extendsArguments)) return;
   const parameterSymbols = new Map<string, AnalysisSymbol>();
   for (const parameter of statement.primaryConstructorParameters ?? []) {
     const parameterType = checker.resolveTypeAnnotation(parameter.typeAnnotation, scope)
@@ -223,14 +212,23 @@ export function validatePrimaryBaseConstructorCall(checker: TypeChecker, stateme
     ));
   }
   const constructorScope = new Scope(statement, parameterSymbols, [], scope.parent ?? scope);
-  const substitutions = checker.typeParameterSubstitutions(baseClass.typeParameters, resolvedBaseType);
-  const constructorType = checker.substituteTypeParameters(
-    checker.constructorFunctionType(baseClass, constructorScope),
-    substitutions
-  ) as FunctionType;
-  const call = new NewExpression(statement.extendsType, statement.extendsArguments ?? []);
-  const argumentTypes = checker.visitConstructorArgumentsWithContext(call, constructorScope, constructorType);
-  if (checker.validateTypes) {
-    validateCallArguments(checker, call, constructorType, argumentTypes);
+  const name = statement.extendsType.name;
+  const resolvedBaseType = checker.classStatementsByName.has(name) ? namedType(name) : checker.typeFromTypeNameLoose(name);
+  if (resolvedBaseType instanceof NamedType) {
+    const baseClass = checker.classStatementsByName.get(resolvedBaseType.name);
+    if (baseClass) {
+      const substitutions = checker.typeParameterSubstitutions(baseClass.typeParameters, resolvedBaseType);
+      const constructorType = checker.substituteTypeParameters(
+        checker.constructorFunctionType(baseClass, constructorScope),
+        substitutions
+      ) as FunctionType;
+      const call = new NewExpression(statement.extendsType, statement.extendsArguments ?? []);
+      const argumentTypes = checker.visitConstructorArgumentsWithContext(call, constructorScope, constructorType);
+      if (checker.validateTypes) {
+        validateCallArguments(checker, call, constructorType, argumentTypes);
+      }
+      return;
+    }
   }
+  for (const argument of statement.extendsArguments ?? []) checker.visitExpression(argument, constructorScope);
 }

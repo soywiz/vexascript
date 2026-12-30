@@ -1,2 +1,9 @@
 class Point(val x: number, val y: number)
 val p = new Point(y: 2, x: 1)
+class Pair<T>(val title: string, val count: T)
+class Derived extends Pair<number>(count: 21, title: "base") {}
+class Forward(count: number) : Pair<number>(count: count, title: "forward")
+val pair = Pair(count: 22, title: "implicit")
+val explicit = new Pair(count: 23, title: "explicit")
+console.log(p.x, p.y, Derived().title, Derived().count, Forward(24).count)
+console.log(pair.title, pair.count, explicit.title, explicit.count)

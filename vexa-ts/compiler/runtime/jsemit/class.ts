@@ -1,5 +1,6 @@
 import { operatorRuntimeName } from "compiler/syntax/operator";
 import { annotatedName } from "./annotations";
+import { callArguments } from "./callArguments";
 import { block } from "./control";
 import { classDecorators, type ClassDecorators, legacyDecorators } from "./decorators";
 import { functionParameterBindingNames, withVariableDelegateShadows } from "./delegates";
@@ -97,8 +98,8 @@ function primaryConstructor(
   parameters: ClassPrimaryConstructorParameter[] | undefined,
   members: Array<ClassFieldMember | ClassMethodMember>,
   initBlocks: readonly ClassInitBlock[] = [],
-  baseArguments: readonly Expr[] | undefined = undefined,
-  hasBaseClass = false,
+  baseArguments?: Expr[],
+  baseClass?: Identifier,
   decorations?: ClassDecorators
 ): string | null {
   if ((!parameters || parameters.length === 0) && baseArguments === undefined) {
@@ -121,8 +122,8 @@ function primaryConstructor(
     .join(", ");
   const assignments: string[] = [];
 
-  if (hasBaseClass) {
-    assignments.push(`super(${(baseArguments ?? []).map((argument) => emitListElement(e, argument)).join(", ")});`);
+  if (baseClass) {
+    assignments.push(`super(${callArguments(e, baseClass, baseArguments ?? []).join(", ")});`);
   }
 
   for (const parameter of primaryParameters) {
@@ -304,7 +305,7 @@ export function classWithName(e: Emitter, classLike: ClassStatement | ClassExpre
     members,
     initBlocks,
     factory ? undefined : classLike.extendsArguments,
-    runtimeBaseName !== null,
+    runtimeBaseName === null ? undefined : new Identifier(runtimeBaseName),
     decorations
   );
   const initStatements = (): string => initBlocks.flatMap((block) =>

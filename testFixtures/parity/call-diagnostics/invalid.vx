@@ -19,3 +19,6 @@ class Store<T> {
 val store = new Store<string>()
 store.set(10)
 store.set("okay")
+class Required(val value: string)
+class Invalid extends Required(123) {}
+class Empty extends Required() {}

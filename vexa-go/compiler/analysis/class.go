@@ -359,18 +359,7 @@ func (r *Result) analyzeClass(class *syntax.Class, s *scope) {
 		r.bind(ctor, parameter.Name, parameter, "parameter", typeName(parameter.TypeAnnotation, inferred))
 	}
 	if !factory {
-		for _, argument := range class.ExtendsArguments {
-			r.expression(argument, ctor)
-		}
-	}
-	if !factory && !r.skipTypeChecks && class.ExtendsType != nil && (class.PrimaryParameters != nil || len(class.ExtendsArguments) > 0) {
-		base, arguments := typeReference(class.ExtendsType.Name)
-		if parent, origin := ctor.classType(base); parent != nil {
-			if parameters, known := classConstructorParameters(parent); known {
-				origin = specializeClass(parent, origin, arguments, ctor)
-				r.validateCallArguments(class.ExtendsArguments, class.ExtendsType, parameters, origin, ctor)
-			}
-		}
+		r.validateBaseConstructorCall(class, ctor)
 	}
 
 	local := s.child()

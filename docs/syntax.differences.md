@@ -557,6 +557,11 @@ VexaScript uses this interpretation when the callee resolves to a function
 and the derived class omits its primary parameter list. For a base class
 like `Entity`, `extends Entity(id)` still passes `id` to `super` on construction.
 
+VexaScript accepts named arguments here too. Given a base constructor with
+parameters `title` and `count`, `extends Pair(count: 21, title: "base")`
+corresponds to calling `super("base", 21)` inside a TypeScript constructor.
+Expressions with side effects still run in the order written.
+
 The arguments are type-checked against the base constructor and execute before
 derived property initialization. If the base constructor has required
 parameters, a class with a primary constructor must include `extends Base(...)`

@@ -25,4 +25,13 @@
 {"id":34,"result":null}
 {"id":36,"result":{"activeParameter":0,"activeSignature":0,"signatures":[{"label":"new Rectangle(width: int, height: int)","parameters":[{"label":"width: int"},{"label":"height: int"}]}]}}
 {"id":37,"result":{"activeParameter":0,"activeSignature":0,"signatures":[{"label":"new Demo2(x: number, y: number)","parameters":[{"label":"x: number"},{"label":"y: number"}]}]}}
+{"id":38,"result":{"activeParameter":0,"activeSignature":0,"signatures":[{"label":"Tags(...paths: string[])","parameters":[{"label":"...paths: string[]"}]}]}}
+{"id":39,"result":{"activeParameter":1,"activeSignature":0,"signatures":[{"label":"Span(const start: number, const end: number)","parameters":[{"label":"const start: number"},{"label":"const end: number"}]}]}}
+{"id":40,"result":{"activeParameter":1,"activeSignature":0,"signatures":[{"label":"choose(a: string, b: string): string","parameters":[{"label":"a: string"},{"label":"b: string"}]}]}}
+{"id":41,"result":null}
+{"id":42,"result":{"activeParameter":1,"activeSignature":0,"signatures":[{"label":"choose(a: string, b: string): string","parameters":[{"label":"a: string"},{"label":"b: string"}]}]}}
+{"id":43,"result":{"activeParameter":0,"activeSignature":0,"signatures":[{"label":"Size(width: number, height: number): Size","parameters":[{"label":"width: number"},{"label":"height: number"}]}]}}
+{"id":44,"result":{"contents":{"kind":"markdown","value":"```typescript\nannotation Tags(...paths: string[])\n```"},"range":{"start":{"line":1,"character":1},"end":{"line":1,"character":5}}}}
+{"id":45,"result":{"activeParameter":1,"activeSignature":0,"signatures":[{"label":"choose(a: string, b: string): string","parameters":[{"label":"a: string"},{"label":"b: string"}]}]}}
+{"id":46,"result":{"activeParameter":1,"activeSignature":0,"signatures":[{"label":"Base(width: number, height: number): Base","parameters":[{"label":"width: number"},{"label":"height: number"}]}]}}
 {"id":100,"result":null}

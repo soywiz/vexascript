@@ -372,6 +372,10 @@ zero-argument call. If the base constructor has required parameters,
 `extends Base` is an error and `extends Base(arguments...)` is required. Omit
 the invocation only when every base parameter is optional or defaulted.
 
+Match named constructor arguments by parameter name in `C(...)`, `new C(...)`
+and `extends C(...)`. Preserve source evaluation order. Check explicit base
+calls even when the derived class has no primary parameter list.
+
 For a function returning a class, write `class Child extends chooseBase() {}`.
 Omit the primary parameter list. The factory runs once at class definition.
 Pass instance arguments to `new Child(...)`.
