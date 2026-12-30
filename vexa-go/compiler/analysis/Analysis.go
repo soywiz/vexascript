@@ -15,6 +15,7 @@ func (r *Result) BundleDiagnostics() *Result {
 		CrossFileIssues:         r.CrossFileIssues,
 		integerDivisionWarnings: r.integerDivisionWarnings,
 		ImportedExtensions:      r.ImportedExtensions,
+		ReexportedExtensions:    r.ReexportedExtensions,
 		ExportedExtensions:      r.ExportedExtensions,
 	}
 }
@@ -51,6 +52,7 @@ func Analyze(program *syntax.Program, options Options) *Result {
 		ExtensionCalls:       make(map[*syntax.Call]ExtensionCall),
 		extensionMembers:     make(map[*syntax.Member]Extension),
 		ExportedExtensions:   make(map[string][]*Extension),
+		ReexportedExtensions: options.ReexportedExtensions,
 		extensions:           make(map[string][]*Extension),
 		ReceiverLambdas:      make(map[*syntax.Arrow]ReceiverLambda),
 		ReceiverLabels:       make(map[*syntax.ReceiverLabel]*syntax.Arrow),

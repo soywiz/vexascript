@@ -7,6 +7,13 @@ import (
 	"github.com/soywiz/vexascript/vexa-go/compiler/syntax"
 )
 
+func (w Workspace) PrepareRename(doc *Document, position Position) *RenamePreparation {
+	if _, local := w.reexportAt(doc, position); local != nil {
+		return &RenamePreparation{Range: LSPRange(local), Placeholder: local.Name}
+	}
+	return doc.PrepareRename(position)
+}
+
 func (w Workspace) Rename(doc *Document, position Position, newName string) (*WorkspaceEdit, error) {
 	tokens, err := lexer.Tokenize(newName, lexer.Options{})
 	if err != nil || len(tokens) != 2 || tokens[0].Kind != lexer.Identifier || tokens[0].Value.String() != newName {

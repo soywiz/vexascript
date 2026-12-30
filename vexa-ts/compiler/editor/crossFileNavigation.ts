@@ -26,6 +26,7 @@ import {
   getSessionForFilePath,
   readTextDocument,
   resolveCanonicalSymbol,
+  resolveReexportAt,
   type ResolveContext
 } from "./crossFileContext";
 import {
@@ -713,6 +714,8 @@ async function resolveMemberDefinitionAcrossFiles(context: ResolveContext): Prom
 }
 
 export async function resolveDefinitionAcrossFiles(context: ResolveContext): Promise<Location | null> {
+  const forwarded = await resolveReexportAt(context);
+  if (forwarded) return { uri: pathToUri(forwarded.target.filePath), range: forwarded.target.range };
   const operator = context.session.analysis?.getOperatorSymbolAt(context.line, context.character);
   const operatorDefinition = operator && resolveImportedOperatorDefinition(context, operator.symbol.node);
   if (operatorDefinition) return operatorDefinition;

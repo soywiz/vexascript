@@ -27,6 +27,12 @@ func (e emitter) exportCode(decl *syntax.Export) string {
 		names := make([]string, 0, len(*decl.Specifiers))
 		for _, specifier := range *decl.Specifiers {
 			local := specifier.LocalName()
+			if decl.From != nil && !specifier.TypeOnly {
+				if extensions := e.analysis.ReexportedExtensions[specifier]; len(extensions) > 0 {
+					names = append(names, extensionRuntimeNames(extensions)...)
+					continue
+				}
+			}
 			if local != specifier.Exported.Name {
 				local += " as " + specifier.Exported.Name
 			}
@@ -87,6 +93,13 @@ func (e emitter) commonJSExport(decl *syntax.Export) (string, []string) {
 		for _, specifier := range *decl.Specifiers {
 			if !specifier.TypeOnly {
 				name := specifier.Exported.Name
+				if decl.From != nil && len(e.analysis.ReexportedExtensions[specifier]) > 0 {
+					for _, runtimeName := range extensionRuntimeNames(e.analysis.ReexportedExtensions[specifier]) {
+						names = append(names, runtimeName)
+						lines = append(lines, "exports."+runtimeName+" = "+prefix+runtimeName+";")
+					}
+					continue
+				}
 				names = append(names, name)
 				lines = append(lines, "exports."+name+" = "+prefix+specifier.LocalName()+";")
 			}

@@ -18,6 +18,7 @@ type Options struct {
 	Globals                []string
 	Imports                map[string]ImportedType
 	Extensions             []Extension
+	ReexportedExtensions   map[*syntax.ExportBinding][]*Extension
 	Types                  map[string]TypeImport
 	TypeModules            func(string) TypeImport
 	AmbientDeclarations    []syntax.Node
@@ -112,6 +113,7 @@ type Result struct {
 	ExtensionCalls          map[*syntax.Call]ExtensionCall
 	extensionMembers        map[*syntax.Member]Extension
 	ImportedExtensions      map[string][]*Extension
+	ReexportedExtensions    map[*syntax.ExportBinding][]*Extension
 	ExportedExtensions      map[string][]*Extension
 	extensions              map[string][]*Extension
 	ReceiverLambdas         map[*syntax.Arrow]ReceiverLambda

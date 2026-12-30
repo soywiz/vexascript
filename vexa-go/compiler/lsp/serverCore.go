@@ -442,7 +442,7 @@ func (s *server) request(request jsonrpc.Request) jsonrpc.Response {
 		if open.Document == nil {
 			return request.Reply(nil)
 		}
-		return request.Reply(doc.PrepareRename(params.Position))
+		return request.Reply(s.workspace().PrepareRename(doc, params.Position))
 	case "textDocument/rename":
 		edit, err := s.workspace().Rename(doc, params.Position, params.NewName)
 		if err != nil {

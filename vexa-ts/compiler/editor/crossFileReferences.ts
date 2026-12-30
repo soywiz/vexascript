@@ -18,12 +18,14 @@ import {
   effectiveSourceRoots,
   aliasAtPosition,
   importBindings,
+  namedReexports,
   resolveImportTargetInContext,
   findImportBindingByLocalName,
   findTopLevelDeclarationByName,
   localReferencesFromContext,
   rangesEqual,
-  resolveCanonicalSymbol
+  resolveCanonicalSymbol,
+  resolveReexportAt
 } from "./crossFileContext";
 import {
   type CanonicalMemberSymbol,
@@ -99,20 +101,31 @@ function referenceProjects(context: ResolveContext) {
 async function matchingImports(
   ast: Program, filePath: string, targetPath: string, name: string,
   projectFor: ReturnType<typeof referenceProjects>, runtimeOnly = false
-): Promise<ImportBinding[]> {
-  const matches: ImportBinding[] = [];
+): Promise<{ imports: ImportBinding[]; exports: Identifier[] }> {
+  const imports: ImportBinding[] = [];
+  const exports: Identifier[] = [];
   const resolved = new Map<string, boolean>();
-  for (const binding of importBindings(ast.body, runtimeOnly)) {
-    if (binding.kind !== "named" || binding.importedName !== name) continue;
-    let matchesPath = resolved.get(binding.from);
-    if (matchesPath === undefined) {
-      const target = await resolveImportTargetInContext(filePath, binding.from, await projectFor(filePath, binding.from));
-      matchesPath = !!target && resolve(target) === resolve(targetPath);
-      resolved.set(binding.from, matchesPath);
+  async function matches(from: string): Promise<boolean> {
+    const cached = resolved.get(from);
+    if (cached !== undefined) return cached;
+    const importer = await projectFor(filePath, from);
+    const path = await resolveImportTargetInContext(filePath, from, importer);
+    let found = !!path && resolve(path) === resolve(targetPath);
+    if (!found && path?.endsWith(".vx")) {
+      const session = await getProjectSessionForFilePath(path, importer);
+      const origin = session?.ast ? await projectExportResolver(importer)(session.ast, path, name) : null;
+      found = !!origin && origin.name === name && resolve(origin.filePath) === resolve(targetPath);
     }
-    if (matchesPath) matches.push(binding);
+    resolved.set(from, found);
+    return found;
   }
-  return matches;
+  for (const binding of importBindings(ast.body, runtimeOnly)) {
+    if (binding.kind === "named" && binding.importedName === name && await matches(binding.from)) imports.push(binding);
+  }
+  for (const { from, local } of namedReexports(ast.body, runtimeOnly)) {
+    if (local.name === name && await matches(from)) exports.push(local);
+  }
+  return { imports, exports };
 }
 
 async function analyzedForReferences(
@@ -199,7 +212,11 @@ export async function resolveMemberReferencesAcrossFiles(
     if (memberSymbol.extension) {
       const uri = pathToUri(filePath);
       if (resolve(filePath) !== resolve(memberSymbol.filePath)) {
-        const imports = await matchingImports(ast, filePath, memberSymbol.filePath, memberSymbol.memberName, projectFor, true);
+        const { imports, exports } = await matchingImports(ast, filePath, memberSymbol.filePath, memberSymbol.memberName, projectFor, true);
+        for (const exported of exports) {
+          const range = nodeRange(exported);
+          if (range) addLocation(uri, range);
+        }
         if (!imports.length) continue;
         if (includeDeclaration) {
           for (const binding of imports) {
@@ -499,6 +516,13 @@ export async function resolveReferencesAcrossFiles(
   includeDeclaration: boolean,
   rename = false
 ): Promise<Location[]> {
+  const forwarded = await resolveReexportAt(context);
+  if (forwarded) {
+    const { filePath, range } = forwarded.target;
+    const session = await getProjectSessionForFilePath(filePath, context);
+    if (!session?.ast) return [];
+    context = { ...await referenceProjects(context)(filePath), session, ...range.start };
+  }
   const alias = aliasAtPosition(context);
   if (alias) {
     if (!alias.exported) return localReferencesFromContext(context, includeDeclaration);
@@ -586,7 +610,12 @@ export async function resolveReferencesAcrossFiles(
       continue;
     }
 
-    for (const binding of await matchingImports(ast, filePath, symbol.filePath, symbol.name, projectFor)) {
+    const { imports, exports } = await matchingImports(ast, filePath, symbol.filePath, symbol.name, projectFor);
+    for (const exported of exports) {
+      const range = nodeRange(exported);
+      if (range) addLocation(uri, range);
+    }
+    for (const binding of imports) {
       if (binding.importedNode !== binding.localNode) {
         const exported = nodeRange(binding.importedNode);
         if (exported) addLocation(uri, exported);

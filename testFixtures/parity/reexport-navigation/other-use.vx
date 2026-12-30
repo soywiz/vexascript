@@ -1,0 +1,2 @@
+import { twice } from "./other"
+val n = twice(1)

@@ -5,10 +5,32 @@ import (
 	"github.com/soywiz/vexascript/vexa-go/compiler/syntax"
 )
 
+// The source side of a re-export has no binding in the forwarding file.
+func (w Workspace) reexportAt(doc *Document, pos Position) (*Location, *syntax.Identifier) {
+	for from, local := range doc.namedReexports(false) {
+		if !LSPRange(local).contains(pos) {
+			continue
+		}
+		path, ok := FilePath(doc.URI)
+		if !ok {
+			return nil, nil
+		}
+		source, id := modulegraph.LocalExportSource(path, from, local.Name, w.openProgram)
+		if id == nil {
+			return nil, nil
+		}
+		return &Location{URI(source), LSPRange(id)}, local
+	}
+	return nil, nil
+}
+
 // SymbolDefinition resolves both import specifiers and usages of local bindings.
 func (w Workspace) SymbolDefinition(doc *Document, pos Position) *Location {
 	if doc == nil {
 		return nil
+	}
+	if target, _ := w.reexportAt(doc, pos); target != nil {
+		return target
 	}
 	if parameter, _ := doc.documentationParameterAt(pos); parameter != nil {
 		return &Location{doc.URI, LSPRange(parameter)}

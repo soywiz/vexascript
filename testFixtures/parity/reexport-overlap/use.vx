@@ -1,0 +1,2 @@
+import { bump } from "./bridge.vx"
+console.log(bump())

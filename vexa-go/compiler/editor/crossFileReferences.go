@@ -91,7 +91,7 @@ func (w Workspace) referenceTarget(doc *Document, binding *analysis.Binding, pos
 		return referenceTarget{}
 	}
 	if decl != nil {
-		if target := modulegraph.ModuleSource(path, decl.Path(), w.openProgram); filepath.Ext(target) == ".vx" {
+		if target, id := modulegraph.LocalExportSource(path, decl.Path(), specifier.Imported.Name, w.openProgram); id != nil {
 			owner := w.document(target)
 			if definition := owner.topLevelBinding(specifier.Imported.Name); definition != nil {
 				return referenceTarget{owner, target, definition}
@@ -202,14 +202,25 @@ func (d *Document) extensionAt(pos Position, binding *analysis.Binding) (*Locati
 			}
 		}
 	}
+	if ext := d.declaredExtensionAt(pos); ext != nil {
+		id := ext.NameIdentifier()
+		return &Location{d.URI, LSPRange(id)}, id.Name
+	}
+	return nil, ""
+}
+
+func (d *Document) declaredExtensionAt(pos Position) *analysis.Extension {
+	if d.Analysis == nil {
+		return nil
+	}
 	for _, extensions := range d.Analysis.ExportedExtensions {
 		for _, ext := range extensions {
 			if id := ext.NameIdentifier(); id != nil && LSPRange(id).contains(pos) {
-				return &Location{d.URI, LSPRange(id)}, id.Name
+				return ext
 			}
 		}
 	}
-	return nil, ""
+	return nil
 }
 
 const closedAnalysisLimit = 4
@@ -406,6 +417,7 @@ func (w Workspace) memberReferences(doc *Document, target Location, name string,
 	for path, candidate := range w.referencePrograms(doc, targetPath, name) {
 		var references []Location
 		if extension && path != targetPath {
+			locations = append(locations, w.matchingReexports(candidate, path, targetPath, name, true)...)
 			// Only importers of this extension need a full semantic session.
 			imports := w.matchingImports(candidate, path, targetPath, name, true)
 			if len(imports) == 0 {
@@ -475,6 +487,50 @@ func (w Workspace) memberReferences(doc *Document, target Location, name string,
 	return locations
 }
 
+func (w Workspace) matchesExport(path, from, targetPath, name string) bool {
+	if modulegraph.ModuleSource(path, from, w.openProgram) == targetPath {
+		return true
+	}
+	source, _ := modulegraph.LocalExportSource(path, from, name, w.openProgram)
+	return source == targetPath
+}
+
+func (doc *Document) namedReexports(runtimeOnly bool) iter.Seq2[string, *syntax.Identifier] {
+	return func(yield func(string, *syntax.Identifier) bool) {
+		if doc == nil || doc.Program == nil {
+			return
+		}
+		for _, statement := range doc.Program.Body {
+			decl, ok := statement.(*syntax.Export)
+			if !ok || decl.From == nil || decl.Specifiers == nil || runtimeOnly && decl.TypeOnly {
+				continue
+			}
+			for _, spec := range *decl.Specifiers {
+				if runtimeOnly && spec.TypeOnly {
+					continue
+				}
+				local := spec.Local
+				if local == nil {
+					local = spec.Exported
+				}
+				if !yield(decl.Path(), local) {
+					return
+				}
+			}
+		}
+	}
+}
+
+func (w Workspace) matchingReexports(doc *Document, path, targetPath, name string, runtimeOnly bool) []Location {
+	var matches []Location
+	for from, local := range doc.namedReexports(runtimeOnly) {
+		if local.Name == name && w.matchesExport(path, from, targetPath, name) {
+			matches = append(matches, Location{doc.URI, LSPRange(local)})
+		}
+	}
+	return matches
+}
+
 func (w Workspace) matchingImports(doc *Document, path, targetPath, name string, runtimeOnly bool) []*syntax.ImportBinding {
 	var matches []*syntax.ImportBinding
 	for _, statement := range doc.Program.Body {
@@ -486,7 +542,7 @@ func (w Workspace) matchingImports(doc *Document, path, targetPath, name string,
 			if spec.Imported.Name != name || runtimeOnly && spec.TypeOnly {
 				continue
 			}
-			if modulegraph.ModuleSource(path, decl.Path(), w.openProgram) != targetPath {
+			if !w.matchesExport(path, decl.Path(), targetPath, name) {
 				break
 			}
 			matches = append(matches, spec)
@@ -765,6 +821,13 @@ func (w Workspace) References(doc *Document, position Position, includeDeclarati
 }
 
 func (w Workspace) resolveReferencesAcrossFiles(doc *Document, position Position, includeDeclaration, rename bool) ([]Location, error) {
+	if target, _ := w.reexportAt(doc, position); target != nil {
+		path, _ := FilePath(target.URI)
+		doc, position = w.document(path), target.Range.Start
+		if doc == nil {
+			return nil, nil
+		}
+	}
 	binding, identifier := doc.bindingAt(position)
 	if references, found := doc.specialReferences(position, binding, includeDeclaration, &w); found {
 		return references, nil
@@ -822,6 +885,7 @@ func (w Workspace) referencesTo(doc *Document, binding *analysis.Binding, target
 			locations = append(locations, target.doc.referencesTo(target.binding, includeDeclaration)...)
 			continue
 		}
+		locations = append(locations, w.matchingReexports(candidate, path, target.path, target.binding.Name.Name, false)...)
 		for _, specifier := range w.matchingImports(candidate, path, target.path, target.binding.Name.Name, false) {
 			if candidate.Analysis == nil {
 				candidate = candidate.analyzedForReferences(w, doc)

@@ -32,7 +32,8 @@ func (d *Document) PrepareRename(position Position) *RenamePreparation {
 	}
 	member := d.memberAt(position)
 	if _, property := d.memberReference(member, true); property != nil {
-		if _, extension := d.Analysis.MemberExtension(member); !extension {
+		ext, extension := d.Analysis.MemberExtension(member)
+		if _, method := ext.Declaration.(*syntax.Function); !extension || method {
 			return &RenamePreparation{Range: property.span, Placeholder: property.name}
 		}
 	}
@@ -44,6 +45,12 @@ func (d *Document) PrepareRename(position Position) *RenamePreparation {
 	}
 	binding, identifier := d.bindingAt(position)
 	if binding == nil {
+		if ext := d.declaredExtensionAt(position); ext != nil {
+			if _, method := ext.Declaration.(*syntax.Function); method {
+				id := ext.NameIdentifier()
+				return &RenamePreparation{Range: LSPRange(id), Placeholder: id.Name}
+			}
+		}
 		if group, span := d.localFieldAt(position); group != nil {
 			return &RenamePreparation{Range: span, Placeholder: group.name}
 		}
@@ -56,11 +63,11 @@ func (d *Document) PrepareRename(position Position) *RenamePreparation {
 	}
 	if path, ok := FilePath(d.URI); ok {
 		if source := binding.SourcePath(); source != "" && source != path {
-			switch binding.Declaration.(type) {
-			case *syntax.Field, *syntax.PrimaryParameter:
-				if filepath.Ext(source) == ".vx" {
-					return &RenamePreparation{Range: LSPRange(identifier), Placeholder: identifier.Name}
-				}
+			_, field := binding.Declaration.(*syntax.Field)
+			_, parameter := binding.Declaration.(*syntax.PrimaryParameter)
+			_, method := binding.Declaration.(*syntax.Function)
+			if filepath.Ext(source) == ".vx" && (field || parameter || method && binding.Kind == "implicitExtension") {
+				return &RenamePreparation{Range: LSPRange(identifier), Placeholder: identifier.Name}
 			}
 			return nil
 		}

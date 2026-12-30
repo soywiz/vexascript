@@ -1,5 +1,6 @@
 import { ExprStatement } from "compiler/syntax/ast";
-import type { ExportStatement, ImportStatement, Statement } from "compiler/syntax/ast";
+import type { ExportSpecifier, ExportStatement, ImportStatement, Statement } from "compiler/syntax/ast";
+import type { ModuleExtensionBindings } from "./implicitExports";
 
 
 export interface CommonJsRuntimeExportBinding {
@@ -8,6 +9,7 @@ export interface CommonJsRuntimeExportBinding {
 }
 
 export interface CommonJsEmitterContext {
+  extensionBindings?: ModuleExtensionBindings | undefined;
   rewriteImportPath(path: string): string;
   nextGeneratedSymbol(prefix: string): string;
   emitExpression(statement: ExprStatement["expression"]): string;
@@ -23,6 +25,14 @@ export interface CommonJsEmitterContext {
   isOperatorImportName(name: string): boolean;
   defaultRequireBinding(target: string): string;
   esmImportBindingToCommonJs(binding: string): string;
+}
+
+export function extensionReexportNames(
+  statement: ExportStatement, specifier: ExportSpecifier, bindings?: ModuleExtensionBindings
+): string[] | undefined {
+  const name = specifier.exported.name;
+  if (!statement.from || specifier.typeOnly || specifier.local && specifier.local.name !== name) return undefined;
+  return bindings?.get(statement.from.value)?.get(name);
 }
 
 export function emitCommonJsExportStatement(exportStatement: ExportStatement, context: CommonJsEmitterContext): string {
@@ -66,6 +76,11 @@ export function emitCommonJsExportStatement(exportStatement: ExportStatement, co
         continue;
       }
       const exportedName = specifier.exported.name;
+      const names = extensionReexportNames(exportStatement, specifier, context.extensionBindings);
+      if (exportSource && names?.length) {
+        for (const name of names) lines.push(`exports.${name} = ${exportSource}.${name};`);
+        continue;
+      }
       if (exportedName === "default") {
         usesDefaultExport = true;
       }
@@ -107,14 +122,7 @@ export function emitCommonJsExportStatement(exportStatement: ExportStatement, co
   ].join("\n");
 }
 
-export function emitCommonJsImportStatement(importStatement: ImportStatement, context: CommonJsEmitterContext): string {
-  if (importStatement.typeOnly) {
-    return "";
-  }
-  const source = JSON.stringify(context.rewriteImportPath(importStatement.from.value));
-  if (importStatement.sideEffectOnly) {
-    return `require(${source});`;
-  }
+export function namedImportBindings(importStatement: ImportStatement, context: CommonJsEmitterContext): string[] {
   const namedImports: string[] = [];
   for (const specifier of importStatement.specifiers) {
     if (specifier.typeOnly) {
@@ -127,13 +135,14 @@ export function emitCommonJsImportStatement(importStatement: ImportStatement, co
       continue;
     }
 
-    const extensionRuntimeNames = context.importedExtensionRuntimeNames(specifier.imported.name);
+    const binding = context.extensionBindings?.get(importStatement.from.value)?.get(specifier.imported.name);
+    const extensionRuntimeNames = binding ?? context.importedExtensionRuntimeNames(specifier.imported.name);
     if (extensionRuntimeNames.length > 0) {
       namedImports.push(...extensionRuntimeNames);
       continue;
     }
 
-    const extensionPropertyReceiverType = context.getExtensionPropertyReceiverType(localName);
+    const extensionPropertyReceiverType = binding ? undefined : context.getExtensionPropertyReceiverType(localName);
     if (extensionPropertyReceiverType) {
       const importedName = context.extensionPropertyRuntimeName(extensionPropertyReceiverType, specifier.imported.name);
       namedImports.push(specifier.local ? `${importedName} as ${specifier.local.name}` : importedName);
@@ -148,6 +157,18 @@ export function emitCommonJsImportStatement(importStatement: ImportStatement, co
       namedImports.push(specifier.local ? `${specifier.imported.name} as ${specifier.local.name}` : specifier.imported.name);
     }
   }
+  return namedImports;
+}
+
+export function emitCommonJsImportStatement(importStatement: ImportStatement, context: CommonJsEmitterContext): string {
+  if (importStatement.typeOnly) {
+    return "";
+  }
+  const source = JSON.stringify(context.rewriteImportPath(importStatement.from.value));
+  if (importStatement.sideEffectOnly) {
+    return `require(${source});`;
+  }
+  const namedImports = namedImportBindings(importStatement, context);
   const hadOperatorImport = importStatement.specifiers.some((specifier) => !specifier.typeOnly && context.isOperatorImportName(specifier.imported.name));
   const lines: string[] = [];
   const requiresModuleObject = importStatement.defaultImport !== undefined || importStatement.namespaceImport !== undefined;

@@ -1,11 +1,13 @@
 import { inlineTypeImports } from "compiler/modulegraph/importedSymbols";
-import { ImportStatement, Program, type Statement } from "compiler/syntax/ast";
+import { collectExtensionBindings, type ModuleExtensionBindings } from "../runtime/jsmodule/implicitExports";
+import { ExportStatement, ImportSpecifier, ImportStatement, Program, type Statement } from "compiler/syntax/ast";
 import type { ImportedSymbolResolution } from "compiler/modulegraph/importedSymbols";
 import type { Vfs } from "compiler/vfs";
 import { pathToFileURL } from "compiler/utils/path";
 import { isNodeBuiltin, resolveNodeModulesTypingsPath } from "compiler/modulegraph/moduleResolution";
 
 export interface ResolvedNodeModuleImports {
+  extensionBindings?: ModuleExtensionBindings;
   externalDeclarations: Statement[];
   externalDeclarationLocations: Map<Statement, {
     filePath: string;
@@ -102,7 +104,7 @@ async function nodeModuleImportResolutionKey(
 
 // A single-file build has no module graph to supply local declarations.
 // Collect them alongside package imports so lowering sees the same receivers.
-export function resolveStandaloneImports(
+export async function resolveStandaloneImports(
   ast: Program,
   importerFilePath: string,
   vfs: Vfs,
@@ -111,10 +113,22 @@ export function resolveStandaloneImports(
   const imports = [...ast.body, ...inlineTypeImports(ast)].filter((statement): statement is ImportStatement =>
     statement instanceof ImportStatement
   );
-  if (imports.length === 0) {
-    return Promise.resolve({ externalDeclarations: [], externalDeclarationLocations: new Map(), importedSymbols: new Map() });
+  const resolved: ResolvedNodeModuleImports = imports.length
+    ? await collectSourceImports(imports, importerFilePath, vfs, ambientGlobalDeclarations)
+    : { externalDeclarations: [], externalDeclarationLocations: new Map(), importedSymbols: new Map() };
+  if (!importerFilePath.endsWith(".vx")) return resolved;
+  // Forwarded declarations supply runtime names without introducing local bindings.
+  for (const statement of ast.body) {
+    if (!(statement instanceof ExportStatement) || statement.typeOnly || !statement.from || !statement.specifiers) continue;
+    if (!statement.from.value.startsWith(".")) continue;
+    const names = statement.specifiers.filter(item => !item.typeOnly && (!item.local || item.local.name === item.exported.name))
+      .map(item => new ImportSpecifier(item.exported));
+    if (!names.length) continue;
+    const source = await collectSourceImports([new ImportStatement(names, statement.from)], importerFilePath, vfs, ambientGlobalDeclarations);
+    collectExtensionBindings(resolved.extensionBindings ??= new Map(), statement.from.value,
+      new Set(names.map(item => item.imported.name)), source.externalDeclarations);
   }
-  return collectSourceImports(imports, importerFilePath, vfs, ambientGlobalDeclarations);
+  return resolved;
 }
 
 export async function resolveNodeModuleImportsForRuntime(

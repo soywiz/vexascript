@@ -163,6 +163,7 @@ export interface TranspileOptions extends DecoratorOptions {
   ambientDeclarations?: Statement[];
   /** Resolved imported values, keyed by their local name. */
   importedSymbols?: ReadonlyMap<string, ImportedSymbolResolution>;
+  extensionBindings?: EmitOptions["extensionBindings"];
   /**
    * Callee used to lower embedded XML/JSX elements. Defaults to
    * `React.createElement`; set to `h` (Preact) or a custom factory as needed.
@@ -534,6 +535,7 @@ export function transpile(source: string, options: TranspileOptions = {}): Trans
       ...decoratorOptions(options),
       sourceLanguage: parserOptions.language ?? "vexa",
       ...(options.importedSymbols ? { importedSymbols: options.importedSymbols } : {}),
+      extensionBindings: options.extensionBindings,
       ...(parserOptions.language !== "typescript" && externalDeclarations.length === 0 &&
           !options.importedSymbols?.size
         ? { allowUnresolvedExtensionProperties: true } : {}),

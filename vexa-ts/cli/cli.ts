@@ -105,6 +105,7 @@ async function transpileSource(
     ambientDeclarations: [...ambientDeclarations, ...globalDeclarations],
     externalDeclarations: imported.externalDeclarations,
     importedSymbols: imported.importedSymbols,
+    extensionBindings: imported.extensionBindings,
     ...(project?.decorators ?? {}),
     ...(project?.jsxFactory ? { jsxFactory: project.jsxFactory } : {}),
     ...(project?.jsxFragmentFactory ? { jsxFragmentFactory: project.jsxFragmentFactory } : {})

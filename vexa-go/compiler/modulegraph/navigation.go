@@ -27,6 +27,23 @@ func LocalModuleResolver(openProgram func(string) (*syntax.Program, bool)) func(
 	}
 }
 
+// LocalExportSource follows unambiguous project re-exports. A public alias
+// has a separate spelling and must survive a rename of the original.
+func LocalExportSource(importer, specifier, name string, openProgram func(string) (*syntax.Program, bool)) (string, *syntax.Identifier) {
+	sources := newDeclarationSources()
+	sources.openProgram = openProgram
+	entry := sources.resolveModuleSource(importer, specifier, false)
+	if filepath.Ext(entry) != ".vx" {
+		return "", nil
+	}
+	found := sources.exportedDeclaration(entry, name, make(map[declarationKey]bool))
+	id := declaredIdentifier(found.node, name)
+	if id == nil || filepath.Ext(found.path) != ".vx" {
+		return "", nil
+	}
+	return found.path, id
+}
+
 // ImportedDefinition follows the project declaration graph to the defining name.
 func ImportedDefinition(importer, specifier, name string, openProgram func(string) (*syntax.Program, bool)) (string, syntax.Node) {
 	return importedDefinition(importer, specifier, name, false, openProgram)

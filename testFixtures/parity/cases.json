@@ -519,6 +519,19 @@
   {"name": "lsp-initialize-capabilities", "args": ["lsp", "--stdio"], "input": "lsp-initialize-capabilities.input", "protocol": "lsp", "capabilities": "all", "setup": []},
   {"name": "lsp-unary-operator-navigation", "args": ["lsp", "--stdio"], "input": "lsp-unary-operator-navigation.input", "protocol": "lsp", "setup": [{"source": "unary-operators/valid.vx", "destination": "valid.vx"}]},
   {"name": "lsp-operator-navigation", "args": ["lsp", "--stdio"], "input": "lsp-operator-navigation.input", "protocol": "lsp", "setup": [{"source": "operator-navigation", "destination": "."}]},
+  {"name": "build-reexport-navigation", "args": ["build", "main.vx", "-o", "main.js"], "timing": true, "expected": "local-extension-build/main.expected", "files": {"main.js": "local-extension-build/bridge.js.expected"}, "setup": [
+    {"source": "local-extension-build/bridge.vx", "destination": "main.vx"},
+    {"source": "local-extension-build/helper.input.vx", "destination": "helper.vx"}
+  ]},
+  {"name": "bundle-reexport-navigation", "args": ["bundle", "use.vx", "--platform", "node", "--out", "checked.mjs", "--transpile-only"], "setup": [{"source": "reexport-navigation", "destination": "."}], "execute": {"file": "checked.mjs", "expected": "run-reexport-navigation.expected"}},
+  {"name": "run-reexport-navigation", "args": ["run", "use.vx"], "setup": [{"source": "reexport-navigation", "destination": "."}]},
+  {"name": "run-reexport-navigation-star", "args": ["run", "use.vx"], "expected": "run-reexport-navigation.expected", "setup": [
+    {"source": "reexport-navigation/api.vx", "destination": "api.vx"},
+    {"source": "reexport-navigation/use.vx", "destination": "use.vx"},
+    {"source": "reexport-star", "destination": "."}
+  ]},
+  {"name": "run-reexport-navigation-overlap", "args": ["run", "use.vx"], "setup": [{"source": "reexport-overlap", "destination": "."}, {"source": "reexport-navigation/api.vx", "destination": "api.vx"}]},
+  {"name": "lsp-reexport-navigation", "args": ["lsp", "--stdio"], "input": "lsp-reexport-navigation.input", "protocol": "lsp", "setup": [{"source": "reexport-navigation", "destination": "."}]},
   {"name": "lsp-class-field-navigation", "args": ["lsp", "--stdio"], "input": "lsp-class-field-navigation.input", "protocol": "lsp", "setup": [{"source": "class-field-navigation", "destination": "."}],
     "updateFilesAfterResponse": {
       "8": [{"source": "class-field-navigation/unrelated.vx", "destination": "main.vx"}],

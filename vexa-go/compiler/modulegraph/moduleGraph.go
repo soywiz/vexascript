@@ -475,7 +475,7 @@ func (g *Graph) analyze(options AnalysisOptions, staged bool) *declarationSource
 				}
 			}
 			if target != nil && target.Analysis != nil {
-				allExtensions = appendExtensionImports(allExtensions, decl, target.Analysis.ExportedExtensions)
+				allExtensions = sources.appendExtensionImports(allExtensions, decl, target.Path, target.Program)
 			}
 		}
 		ambient := sources.moduleAmbientTypes(module.Path, module.Program).withGlobals(visibleGlobals)
@@ -491,7 +491,8 @@ func (g *Graph) analyze(options AnalysisOptions, staged bool) *declarationSource
 			}
 		}
 		analysisOptions := analysis.Options{
-			Imports: imports, Extensions: allExtensions, Types: types, TypeModules: sources.typeModules(module.Path),
+			ReexportedExtensions: sources.namedExtensionReexports(module.Path, module.Program),
+			Imports:              imports, Extensions: allExtensions, Types: types, TypeModules: sources.typeModules(module.Path),
 			AmbientDeclarations: ambient.globals, AmbientOrigins: ambient.origins, AmbientTypeImports: sources.ambientTypeImports(ambient),
 			ExperimentalDecorators: g.experimentalDecorators,
 			SkipTypeChecks:         !options.CheckTypes, DOMLibrary: domLibrary,
@@ -509,7 +510,7 @@ func (g *Graph) analyze(options AnalysisOptions, staged bool) *declarationSource
 		if staged && module.EmitsRawTypeScript() {
 			jobs = append(jobs, diagnosticJob{module, analysisOptions, exports, result.ExportedExtensions})
 		}
-		sources.values[module.Program] = declarationValues{local: exports, imported: imports}
+		sources.values[module.Program] = declarationValues{local: exports, imported: imports, extensions: result.ExportedExtensions}
 		if module.EmitsRawTypeScript() {
 			result = result.BundleDiagnostics()
 		}

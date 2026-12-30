@@ -29,8 +29,11 @@ import { containsIdentifier, someInFunction, unusedIdentifierName, unwrapExporte
 import {
   emitCommonJsExportStatement,
   emitCommonJsImportStatement,
+  extensionReexportNames,
+  namedImportBindings,
   type CommonJsRuntimeExportBinding
 } from "../jsmodule/commonJsEmitter";
+import type { ModuleExtensionBindings } from "../jsmodule/implicitExports";
 import { operatorBaseRuntimeName, operatorMethodRuntimeName, sanitizeManglePart } from "./operatorNames";
 import legacyDecoratorRuntime from "../legacy-decorator-runtime.txt?text";
 import decoratorRuntime from "../decorator-runtime.txt?text";
@@ -107,6 +110,7 @@ let activeLambdaReceiverLabels: ReadonlyMap<string, string> = new Map();
 // and scoped overrides replace the whole object (`activeState = { ...activeState,
 // field }`) instead of mutating it in place.
 interface ActiveEmitState {
+  extensionBindings?: ModuleExtensionBindings | undefined;
   programOverloads: Map<string, RuntimeOverloadInfo[]>;
   operators: Map<string, RuntimeOperatorInfo[]>;
   extensionMethods: Map<string, RuntimeExtensionMethodInfo[]>;
@@ -218,6 +222,7 @@ const PREC_MEMBER = 17;
 const PREC_PRIMARY = 18;
 
 export interface EmitOptions extends DecoratorOptions {
+  extensionBindings?: ModuleExtensionBindings | undefined;
   importedSymbols?: ReadonlyMap<string, ImportedSymbolResolution>;
   /** Source language semantics for constructs that differ between Vexa and TS/JS. */
   sourceLanguage?: "vexa" | "typescript";
@@ -2949,6 +2954,7 @@ function defaultRequireBinding(target: string): string {
 
 function commonJsEmitterContext() {
   return {
+    extensionBindings: activeState.extensionBindings,
     rewriteImportPath,
     nextGeneratedSymbol,
     emitExpression: emitDefaultExpression,
@@ -3117,6 +3123,8 @@ export function emitStatement(statement: Statement): string {
       if (exportStatement.specifiers) {
         const names = exportStatement.specifiers
           .map((specifier) => {
+            const runtimeNames = extensionReexportNames(exportStatement, specifier, activeState.extensionBindings);
+            if (runtimeNames?.length) return runtimeNames.join(", ");
             // `@JsName` renames the local binding; keep the public exported name
             // stable and point the export at the renamed local when they differ.
             const localName = exportStatement.from ? (specifier.local ?? specifier.exported).name : resolveJsName((specifier.local ?? specifier.exported).name);
@@ -3161,39 +3169,7 @@ export function emitStatement(statement: Statement): string {
       if (importStatement.defaultImport) {
         clauses.push(importStatement.defaultImport.name);
       }
-      const namedImports: string[] = [];
-      for (const specifier of importStatement.specifiers) {
-        if (specifier.typeOnly) {
-          continue;
-        }
-        const localName = specifier.local?.name ?? specifier.imported.name;
-        const overloadRuntimeNames = importedOverloadRuntimeNames(specifier.imported.name, localName);
-        if (overloadRuntimeNames.length > 0) {
-          namedImports.push(...overloadRuntimeNames);
-          continue;
-        }
-
-        const extensionRuntimeNames = importedExtensionRuntimeNames(specifier.imported.name);
-        if (extensionRuntimeNames.length > 0) {
-          namedImports.push(...extensionRuntimeNames);
-          continue;
-        }
-
-        const receiverType = activeState.extensionProperties.get(localName);
-        if (receiverType) {
-          const importedName = extensionPropertyRuntimeName(receiverType, specifier.imported.name);
-          namedImports.push(specifier.local ? `${importedName} as ${specifier.local.name}` : importedName);
-          const setterReceiverType = activeState.extensionPropertySetters.get(localName);
-          if (setterReceiverType) {
-            namedImports.push(extensionPropertySetterRuntimeName(setterReceiverType, specifier.imported.name));
-          }
-          continue;
-        }
-
-        if (!isOperatorImportName(specifier.imported.name)) {
-          namedImports.push(specifier.local ? `${specifier.imported.name} as ${specifier.local.name}` : specifier.imported.name);
-        }
-      }
+      const namedImports = namedImportBindings(importStatement, commonJsEmitterContext());
       const hadOperatorImport = importStatement.specifiers.some((specifier) => !specifier.typeOnly && isOperatorImportName(specifier.imported.name));
       if (importStatement.namespaceImport) {
         clauses.push(`* as ${importStatement.namespaceImport.name}`);
@@ -3378,6 +3354,7 @@ export function emitProgram(
 }
 
 interface EmitProgramRuntimeContext extends DecoratorOptions {
+  extensionBindings?: ModuleExtensionBindings | undefined;
   overloads: Map<string, RuntimeOverloadInfo[]>;
   operators: Map<string, RuntimeOperatorInfo[]>;
   extensionMethods: Map<string, RuntimeExtensionMethodInfo[]>;
@@ -3916,6 +3893,7 @@ function collectEmitProgramRuntimeContext(
 
   return {
     overloads,
+    extensionBindings: options.extensionBindings,
     operators,
     extensionMethods,
     importedExtensionRuntimeNames,
@@ -4010,6 +3988,7 @@ export function emitProgramStatementPairs(
   const saved = activeState;
   activeState = {
     programOverloads: runtimeContext.overloads,
+    extensionBindings: runtimeContext.extensionBindings,
     operators: runtimeContext.operators,
     extensionMethods: runtimeContext.extensionMethods,
     extensionProperties: runtimeContext.extensionProperties,

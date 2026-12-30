@@ -46,7 +46,7 @@ import { dirname } from "compiler/utils/path";
 
 
 export interface CanonicalMemberSymbol {
-  extension?: boolean;
+  extension?: "method" | "property";
   enumMember?: boolean;
   interfaceMember?: boolean;
   className: string;
@@ -1314,7 +1314,7 @@ function extensionSymbol(declaration: Statement, filePath: string): CanonicalMem
   const range = nodeRange(declaration.name);
   return range && {
     className: declaration.receiverType.name, memberName: declaration.name.name,
-    filePath, range, extension: true
+    filePath, range, extension: declaration instanceof FunctionStatement ? "method" : "property"
   };
 }
 

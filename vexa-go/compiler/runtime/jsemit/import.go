@@ -4,8 +4,20 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/soywiz/vexascript/vexa-go/compiler/analysis"
 	"github.com/soywiz/vexascript/vexa-go/compiler/syntax"
 )
+
+func extensionRuntimeNames(extensions []*analysis.Extension) []string {
+	var names []string
+	for _, extension := range extensions {
+		names = append(names, extension.RuntimeName)
+		if extension.Setter != "" {
+			names = append(names, extension.Setter)
+		}
+	}
+	return names
+}
 
 func quoted(value string) string {
 	text, err := Stringify(value)
@@ -56,12 +68,7 @@ func (e emitter) importCode(decl *syntax.Import, commonJS, rewrite bool) string 
 			continue
 		}
 		if extensions := e.analysis.ImportedExtensions[binding.BoundName().Name]; len(extensions) > 0 {
-			for _, extension := range extensions {
-				names = append(names, extension.RuntimeName)
-				if extension.Setter != "" {
-					names = append(names, extension.Setter)
-				}
-			}
+			names = append(names, extensionRuntimeNames(extensions)...)
 			continue
 		}
 		name := binding.Imported.Name

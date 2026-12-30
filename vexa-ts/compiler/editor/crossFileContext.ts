@@ -7,9 +7,9 @@ import type { Program, Statement } from "compiler/syntax/ast";
  * navigation operation.
  */
 import type { Location, Range, WorkspaceEdit } from "vscode-languageserver/node.js";
-import { findTopLevelDeclarationInProgram, topLevelDeclarationNames } from "./declarationResolver";
+import { findTopLevelDeclarationInProgram, projectExportResolver, topLevelDeclarationNames } from "./declarationResolver";
 import { uriToFilePath } from "./importFixes";
-import { getProjectIndex, getProjectSessionForFilePath } from "./projectAnalysis";
+import { getProjectSessionForFilePath } from "./projectAnalysis";
 import { findNodeModuleExportLocation } from "./nodeModulesTypings";
 import { containsPosition, nodeRange } from "./ranges";
 import { createReferences, createRenameWorkspaceEdit } from "./references";
@@ -540,32 +540,46 @@ export async function resolveCanonicalSymbol(context: ResolveContext): Promise<C
     };
   }
 
-  const targetSession = await getSessionForFilePath(targetFilePath, context);
-  if (!targetSession?.ast) {
-    return {
-      name: symbolAt.symbol.name,
-      filePath: currentFilePath,
-      range: definition.range
-    };
-  }
-
-  const projectIndex = getProjectIndex(context.sourceRoots, context.vfs);
-  const indexedDeclaration = await projectIndex.findTopLevelDeclaration(targetFilePath, importBinding.name);
-  const astDeclaration = findTopLevelDeclarationByName(targetSession.ast, importBinding.name);
-  const targetRange = indexedDeclaration?.range ?? (astDeclaration ? declarationRangeForName(astDeclaration, importBinding.name) : null);
-  if (!targetRange) {
-    return {
-      name: symbolAt.symbol.name,
-      filePath: currentFilePath,
-      range: definition.range
-    };
-  }
-
-  return {
-    name: importBinding.name,
-    filePath: targetFilePath,
-    range: targetRange
+  return await resolveExportedSymbol(context, targetFilePath, importBinding.name) ?? {
+    name: symbolAt.symbol.name,
+    filePath: currentFilePath,
+    range: definition.range
   };
+}
+
+async function resolveExportedSymbol(context: ResolveContext, path: string, imported: string): Promise<CanonicalSymbol | null> {
+  const session = await getSessionForFilePath(path, context);
+  if (!session?.ast) return null;
+  const origin = await projectExportResolver(context)(session.ast, path, imported);
+  const name = origin?.name ?? imported;
+  const declaration = findTopLevelDeclarationByName(origin?.ast ?? session.ast, name);
+  const range = declaration && declarationRangeForName(declaration, name);
+  return range ? { name, filePath: origin?.filePath ?? path, range } : null;
+}
+
+export function* namedReexports(statements: readonly Statement[], runtimeOnly = false): Generator<{ from: string; local: Identifier }> {
+  for (const statement of statements) {
+    if (!(statement instanceof ExportStatement) || !statement.from || runtimeOnly && statement.typeOnly) continue;
+    for (const specifier of statement.specifiers ?? []) {
+      if (runtimeOnly && specifier.typeOnly) continue;
+      yield { from: statement.from.value, local: specifier.local ?? specifier.exported };
+    }
+  }
+}
+
+// The source side of a re-export has no binding in the forwarding file.
+export async function resolveReexportAt(context: ResolveContext): Promise<{ target: CanonicalSymbol; range: Range } | null> {
+  for (const { from, local } of namedReexports(context.session.ast?.body ?? [])) {
+    const range = nodeRange(local);
+    if (!range || !containsPosition(range, context)) continue;
+    const path = uriToFilePath(context.uri);
+    const source = path && await resolveImportTargetInContext(path, from, context);
+    if (!source || !source.endsWith(".vx")) return null;
+    const target = await resolveExportedSymbol(context, source, local.name);
+    if (!target || target.name !== local.name || !target.filePath.endsWith(".vx")) return null;
+    return { target, range };
+  }
+  return null;
 }
 
 export function rangesEqual(

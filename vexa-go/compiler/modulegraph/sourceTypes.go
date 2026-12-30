@@ -151,7 +151,8 @@ func (d *EditorDeclarations) Options(path string, program *syntax.Program, openP
 	ambient := sources.moduleAmbientTypes(path, program).withGlobals(sources.projectGlobals(path))
 	return analysis.Options{
 		SourcePath: path, Imports: imports, Types: types, TypeModules: sources.typeModules(path), Extensions: sources.editorExtensionImports(path, program),
-		AmbientDeclarations: ambient.globals, AmbientOrigins: ambient.origins, AmbientTypeImports: sources.ambientTypeImports(ambient), DOMLibrary: project.HasDOMLibrary(filepath.Dir(path)),
+		ReexportedExtensions: sources.namedExtensionReexports(path, program),
+		AmbientDeclarations:  ambient.globals, AmbientOrigins: ambient.origins, AmbientTypeImports: sources.ambientTypeImports(ambient), DOMLibrary: project.HasDOMLibrary(filepath.Dir(path)),
 		ExperimentalDecorators: project.ResolveEmitOptions(filepath.Dir(path)).ExperimentalDecorators,
 		JSXIntrinsicTypes:      sources.importedJSXIntrinsicTypes(path, program),
 	}
@@ -214,13 +215,59 @@ func (sources *declarationSources) editorExtensionImports(path string, program *
 		if module == nil {
 			continue
 		}
-		values := sources.valueTypes(target, module)
-		extensions = appendExtensionImports(extensions, decl, values.extensions)
+		extensions = sources.appendExtensionImports(extensions, decl, target, module)
 	}
 	return extensions
 }
 
-func appendExtensionImports(extensions []analysis.Extension, decl *syntax.Import, exported map[string][]*analysis.Extension) []analysis.Extension {
+func (sources *declarationSources) namedExtensionReexports(path string, program *syntax.Program) map[*syntax.ExportBinding][]*analysis.Extension {
+	var bindings map[*syntax.ExportBinding][]*analysis.Extension
+	if filepath.Ext(path) != ".vx" {
+		return nil
+	}
+	for _, statement := range program.Body {
+		decl, ok := statement.(*syntax.Export)
+		if !ok || decl.TypeOnly || decl.Specifiers == nil || decl.From == nil {
+			continue
+		}
+		entry := sources.resolveModuleSource(path, decl.Path(), false)
+		if filepath.Ext(entry) != ".vx" {
+			continue
+		}
+		module := sources.program(entry)
+		if module == nil {
+			continue
+		}
+		for _, spec := range *decl.Specifiers {
+			if spec.TypeOnly || spec.LocalName() != spec.Exported.Name {
+				continue
+			}
+			if extensions := sources.extensionExports(entry, module, spec.LocalName()); len(extensions) > 0 {
+				if bindings == nil {
+					bindings = make(map[*syntax.ExportBinding][]*analysis.Extension)
+				}
+				bindings[spec] = extensions
+			}
+		}
+	}
+	return bindings
+}
+
+// A barrel can expose several overloads under one source name. Resolve
+// the defining module first, then take that module's whole overload set.
+func (sources *declarationSources) extensionExports(path string, program *syntax.Program, name string) []*analysis.Extension {
+	direct := sources.valueTypes(path, program).extensions[name]
+	if len(direct) > 0 || filepath.Ext(path) != ".vx" {
+		return direct
+	}
+	found := sources.exportedDeclaration(path, name, make(map[declarationKey]bool))
+	if found.program == nil || found.program == program || found.typeOnly || declaredIdentifier(found.node, name) == nil {
+		return nil
+	}
+	return sources.valueTypes(found.path, found.program).extensions[name]
+}
+
+func (sources *declarationSources) appendExtensionImports(extensions []analysis.Extension, decl *syntax.Import, path string, program *syntax.Program) []analysis.Extension {
 	if decl.TypeOnly {
 		return extensions
 	}
@@ -228,7 +275,7 @@ func appendExtensionImports(extensions []analysis.Extension, decl *syntax.Import
 		if specifier.TypeOnly {
 			continue
 		}
-		for _, declaration := range exported[specifier.Imported.Name] {
+		for _, declaration := range sources.extensionExports(path, program, specifier.Imported.Name) {
 			extension := *declaration
 			extension.Name = specifier.BoundName().Name
 			extensions = append(extensions, extension)

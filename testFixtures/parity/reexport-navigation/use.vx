@@ -1,0 +1,4 @@
+import { Point, bump, twice } from "./forward"
+val a = Point(1)
+val n = twice(a.bump())
+console.log(n)

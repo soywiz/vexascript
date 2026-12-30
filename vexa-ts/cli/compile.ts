@@ -111,6 +111,7 @@ export async function buildFile(
     ambientDeclarations: [...ambientDeclarations, ...globalDeclarations],
     externalDeclarations: imported.externalDeclarations,
     importedSymbols: imported.importedSymbols,
+    extensionBindings: imported.extensionBindings,
     rewriteImportExtensions: true,
     profile: (event) => phaseTimings.set(event.phase, event.elapsedMs),
     ...(project?.decorators ?? {}),

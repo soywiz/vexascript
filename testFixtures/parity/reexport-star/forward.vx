@@ -1,0 +1,1 @@
+export { Point, bump, twice } from "./star"

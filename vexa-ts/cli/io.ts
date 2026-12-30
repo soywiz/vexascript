@@ -5,7 +5,7 @@ import { pathToFileURL } from "node:url";
 import { basename, dirname, resolve } from "../compiler/utils/path";
 import { vfs } from "../compiler/vfs";
 import type { Statement } from "../compiler/syntax/ast";
-import type { ImportedSymbolResolution } from "../compiler/modulegraph/importedSymbols";
+import type { ResolvedNodeModuleImports } from "../compiler/modulegraph/nodeModuleImportResolution";
 export { fileExists, isDirectory } from "../compiler/utils/fs";
 
 export interface CommandOutput {
@@ -114,14 +114,11 @@ export async function resolveSourceImportsForCli(
   source: string,
   sourcePath: string,
   ambientGlobalDeclarations: readonly Statement[] = []
-): Promise<{
-  externalDeclarations: Statement[];
-  importedSymbols: Map<string, ImportedSymbolResolution>;
-}> {
+): Promise<ResolvedNodeModuleImports> {
   const { parseSource } = await import("../compiler/parse");
   const parsed = parseSource(source, {});
   if (!parsed.ast) {
-    return { externalDeclarations: [], importedSymbols: new Map() };
+    return { externalDeclarations: [], externalDeclarationLocations: new Map(), importedSymbols: new Map() };
   }
   const { resolveStandaloneImports } = await import("../compiler/modulegraph/nodeModuleImportResolution");
   return await resolveStandaloneImports(

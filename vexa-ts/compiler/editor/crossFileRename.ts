@@ -8,6 +8,7 @@ import {
   ambientDeclarationLocationForSymbol,
   localRenameWorkspaceEdit,
   resolveCanonicalSymbol,
+  resolveReexportAt,
   VIRTUAL_DOM_DECLARATION_FILE_PATH,
   VIRTUAL_ECMA_DECLARATION_FILE_PATH,
   VIRTUAL_VEXA_DECLARATION_FILE_PATH,
@@ -65,6 +66,8 @@ export function isNonRenameableSymbol(context: ResolveContext, symbol: { filePat
 export async function resolvePrepareRenameAcrossFiles(
   context: ResolveContext
 ): Promise<PrepareRenameResult | null> {
+  const forwarded = await resolveReexportAt(context);
+  if (forwarded) return { range: forwarded.range, placeholder: forwarded.target.name };
   const symbol = await resolveCanonicalSymbol(context);
   if (isNonRenameableSymbol(context, symbol)) {
     return null;
@@ -91,9 +94,11 @@ export async function resolvePrepareRenameAcrossFiles(
   if (local || !context.session.ast) return local;
 
   const member = findMemberExpressionAtPosition(context.session.ast, context.line, context.character);
-  if (!member) return null;
-  const owner = await resolveCanonicalMemberSymbol(context, member);
-  if (!owner || owner.extension || !owner.filePath.endsWith(".vx")) return null;
+  const implicit = member ? undefined : context.session.analysis.getSymbolAt(context.line, context.character);
+  if (!member && !implicit?.symbol.implicitReceiverExtensionReceiver) return null;
+  const owner = await resolveCanonicalMemberSymbol(context, member ?? undefined);
+  if (!owner || owner.extension === "property" || !owner.filePath.endsWith(".vx")) return null;
+  if (!member) return implicit ? { range: implicit.range, placeholder: owner.memberName } : null;
   const key = fieldKey(member.property, member.computed);
   return key ? { range: key.range, placeholder: key.name } : null;
 }

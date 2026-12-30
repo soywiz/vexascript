@@ -2,6 +2,7 @@ import { ClassStatement, EnumStatement, ExportStatement, FunctionStatement, Iden
 import type { FunctionParameter, Program, Statement } from "compiler/syntax/ast";
 
 import { bindingIdentifiers } from "compiler/syntax/bindingPatterns";
+import { unwrapExportedDeclaration } from "compiler/syntax/traversal";
 import { extname } from "compiler/utils/path";
 import { operatorBaseRuntimeName, sanitizeManglePart } from "../jsemit/operatorNames";
 
@@ -87,6 +88,34 @@ function implicitRuntimeExportNames(statement: Statement): string[] {
     }
     default:
       return [];
+  }
+}
+
+// Key by source module as well as spelling. An ordinary function forwarded
+// from one module can share a name with an extension imported from another.
+export type ModuleExtensionBindings = Map<string, Map<string, string[]>>;
+
+export function collectExtensionBindings(
+  bindings: ModuleExtensionBindings, from: string, names: ReadonlySet<string>, declarations: readonly Statement[]
+): void {
+  for (const statement of declarations) {
+    const decl = unwrapExportedDeclaration(statement);
+    if (!(decl instanceof FunctionStatement || decl instanceof VarStatement) ||
+        !(decl.name instanceof Identifier) || !names.has(decl.name.name)) continue;
+    const name = decl.name.name;
+    let source = bindings.get(from);
+    if (!source) {
+      source = new Map<string, string[]>();
+      bindings.set(from, source);
+    }
+    // An empty list means the source exports a regular binding.
+    const runtimeNames = source.get(name) ?? [];
+    if (decl.receiverType) {
+      for (const runtime of implicitRuntimeExportNames(decl)) {
+        if (!runtimeNames.includes(runtime)) runtimeNames.push(runtime);
+      }
+    }
+    source.set(name, runtimeNames);
   }
 }
 
