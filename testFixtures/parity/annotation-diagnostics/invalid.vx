@@ -7,3 +7,6 @@ fun duplicate() {}
 fun missing() {}
 @NoSuchAnnotation
 fun unknownAnnotation() {}
+annotation Tags(...paths: string[])
+@Tags(paths: "home")
+fun invalidRest() {}

@@ -1,0 +1,24 @@
+class Root {
+  fun run(): number { return 1 }
+}
+abstract class Middle extends Root {
+  abstract override fun run(): number
+}
+class Concrete extends Middle {
+  override fun run(): number { return 2 }
+}
+class Leaf extends Concrete {}
+class Utility {
+  static fun id(): number { return 1 }
+}
+class Instance extends Utility {
+  fun id(): number { return 3 }
+}
+class StaticChild extends Utility {
+  static override fun id(): number { return 4 }
+}
+abstract class Named {
+  abstract title: string
+}
+class DocumentTitle(val title: string) extends Named {}
+console.log(Leaf().run(), Instance().id(), StaticChild.id(), DocumentTitle("ok").title)

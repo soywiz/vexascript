@@ -597,6 +597,11 @@ annotation JsName(const name: string)
 annotation JsInline(const replacement: string)
 ```
 
+For `annotation Tags(...paths: string[])`, positional arguments supply individual
+strings. A named argument supplies the entire array. Both `@Tags("a", "b")`
+and `@Tags(paths: ["a", "b"])` are valid. Passing `@Tags(paths: "a")` is a
+type error.
+
 Zero-argument annotations may omit parentheses in both the declaration and each use site:
 
 ```vexa
@@ -1759,8 +1764,10 @@ class Child extends Base {
 }
 ```
 
-`override` is valid as long as a member with that name exists in some supertype
-(the base-class chain or an implemented interface); otherwise it is reported as
+An instance `override` must match an instance member of a base class or an
+implemented interface. A `static override` must match a static member of a
+base class. An instance method may reuse a static method's name without
+overriding it. A missing override target is reported as
 `Member 'm' cannot override because no member with that name exists in base type
 'B'`. When the overriding member's signature does not match the base-class
 member it overrides, it is reported as `Member 'm' override type '...' does not
@@ -1768,8 +1775,8 @@ match base type '...'`, and the editor offers a "Fix signature of 'm' to match
 base class 'B'" quick fix that rewrites the signature. The `override` modifier is
 type-only and is erased from the emitted JavaScript.
 
-Conversely, `override` is **required**: a member that redefines a member of any
-resolved supertype without `override` produces a warning on the member name:
+An instance member that redefines an inherited instance member without
+`override` produces a warning on the member name.
 `Member 'm' must be declared with 'override' because it overrides a member from
 a base class or interface`. This includes base classes and interfaces imported
 from packages and `.d.ts` files. The warning does not prevent compilation. The
@@ -1793,6 +1800,13 @@ class 'B'`; a missing interface member is reported as `Class 'C' incorrectly
 implements interface 'I'. Property 'm' is missing`. An abstract subclass is
 exempt — it may leave inherited abstract members unimplemented for a further
 subclass to provide.
+
+The nearest declaration in the base-class chain determines whether an
+instance member still needs an implementation. If `Middle` redeclares a
+concrete `Root.run` as `abstract override fun run(): number`, a concrete
+subclass of `Middle` must supply `run` again. Further subclasses inherit that
+implementation. Static fields and methods cannot satisfy abstract instance
+members or interface requirements.
 
 Abstract classes cannot be instantiated directly, with either `ClassName(...)`
 or `new ClassName(...)`. Both forms report

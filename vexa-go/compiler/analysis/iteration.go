@@ -109,7 +109,7 @@ func (r *Result) iteratorProtocol(value typeMember) (string, bool) {
 	}
 	origin = specializeClass(class, origin, arguments, value.scope)
 	for _, protocol := range []string{"[Symbol.asyncIterator]", "[Symbol.iterator]"} {
-		member, exists := r.classContractMember(class, origin, protocol, make(map[*syntax.Class]bool))
+		member, exists := r.classContractMember(class, origin, protocol, false)
 		if !exists || !member.method {
 			continue
 		}

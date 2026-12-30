@@ -1,0 +1,6 @@
+annotation Tags(...paths: string[])
+@Tags(paths: ["home", "profile"])
+fun home() {}
+@Tags("store", "one", "two")
+fun store() {}
+console.log("ok")

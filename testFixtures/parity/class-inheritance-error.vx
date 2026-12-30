@@ -1,0 +1,36 @@
+class Root {
+  fun run(): number { return 1 }
+}
+abstract class Middle extends Root {
+  abstract override fun run(): number
+}
+class Leaf extends Middle {}
+
+abstract class Counting {
+  abstract fun count(): number
+}
+class StaticOnly extends Counting {
+  static fun count(): number { return 2 }
+}
+interface Described { fun describe(): string }
+class StaticInterface implements Described {
+  static fun describe(): string { return "bad" }
+}
+class Utility {
+  static fun id(): number { return 1 }
+}
+class Instance extends Utility {
+  fun id(): number { return 1 }
+}
+class Wrong extends Utility {
+  override fun id(): number { return 1 }
+}
+class WrongStatic extends Root {
+  static override fun run(): number { return 1 }
+}
+abstract class RecordBase {
+  abstract title: string
+}
+class StaticField extends RecordBase {
+  static title: string = "bad"
+}

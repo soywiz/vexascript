@@ -1577,6 +1577,10 @@
     {"source": "imported-unions/negative-check.ts.input", "destination": "negative-check.ts"},
     {"source": "imported-unions/definitions.ts.input", "destination": "definitions.ts"}
   ], "exitCode": 1},
+  {"name": "imported-field-initializers", "args": ["bundle", "imported-field-initializers/main.vx", "--platform", "node", "--out", "checked.mjs"], "setup": ["imported-field-initializers"], "execute": {"file": "checked.mjs", "expected": "imported-field-initializers.run.expected"}},
+  {"name": "class-inheritance-error", "args": ["build", "class-inheritance-error.vx", "--out", "checked.js"], "setup": ["class-inheritance-error.vx"], "exitCode": 1},
+  {"name": "class-inheritance", "args": ["bundle", "class-inheritance.vx", "--platform", "node", "--out", "checked.mjs"], "setup": ["class-inheritance.vx"], "execute": {"file": "checked.mjs", "expected": "class-inheritance.run.expected"}},
+  {"name": "lsp-class-inheritance", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-class-inheritance.input", "capabilities": ["diagnosticProvider"], "setup": ["class-inheritance-error.vx"]},
   {"name": "abstract-classes-bundle", "args": ["bundle", "positive.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "abstract-classes/positive.vx", "destination": "positive.vx"}
   ], "files": {"checked.mjs": "abstract-classes-bundle.output.expected"}, "execute": {"file": "checked.mjs", "expected": "abstract-classes-bundle.run.expected"}},
@@ -1715,6 +1719,7 @@
   {"name": "duplicate-declarations-error", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "duplicate-declarations/invalid.vx", "destination": "invalid.vx"}
   ], "exitCode": 1},
+  {"name": "annotation-rest", "args": ["bundle", "annotation-rest.vx", "--platform", "node", "--out", "checked.mjs"], "setup": ["annotation-rest.vx"], "execute": {"file": "checked.mjs", "expected": "annotation-rest.run.expected"}},
   {"name": "annotation-diagnostics-error", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "checked.mjs"], "setup": [
     {"source": "annotation-diagnostics/invalid.vx", "destination": "invalid.vx"}
   ], "exitCode": 1},

@@ -437,6 +437,10 @@ annotation JsName(const name: string)
 annotation JsInline(const replacement: string)
 ```
 
+When an annotation declares a rest parameter, you can pass the whole array
+by name. For `annotation Tags(...paths: string[])`, write
+`@Tags(paths: ["a", "b"])` or `@Tags("a", "b")`.
+
 Zero-argument annotations may omit parentheses in both declarations and use sites:
 
 ```vexa
@@ -612,12 +616,17 @@ class Counter(val value: int) {
 
 ### Required override declarations
 
-In VexaScript, a class member that redefines a member from any resolved base
+In VexaScript, an instance member that redefines an instance member from a resolved base
 class or implemented interface should declare `override`, including when the
 supertype comes from an imported package or `.d.ts` file. Omitting it produces a
 non-blocking warning on the member name. The editor quick fix adds only the
 missing `override` modifier and preserves the method's existing spelling.
 TypeScript files keep TypeScript's optional `override` semantics.
+
+Static and instance members have separate override targets. A static method
+cannot implement an interface method. When an intermediate class redeclares
+a concrete method as abstract, the next concrete subclass must implement it
+again even if an earlier ancestor supplied a body.
 
 As in TypeScript, a method can ignore trailing arguments in a base class or
 interface signature. For example, `tick()` can implement `tick(dt: number)`.

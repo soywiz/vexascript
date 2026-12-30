@@ -306,6 +306,8 @@ second access can throw. Use `item?.data?.score` to guard both accesses.
 ## Runtime decorators
 
 - `annotation Tag` declares a compile-time annotation. `@Tag` is erased.
+  For `annotation Tags(...paths: string[])`, pass strings positionally or
+  the entire array by name as `@Tags(paths: ["x"])`.
   A function used as `@trace` decorates a class or member at runtime.
   `@trace()` calls a factory. Apply stacked decorators from bottom to top.
 - `@tag<string>("title")` calls a generic factory. Use `@(a ? f : g)` for
@@ -380,11 +382,14 @@ subclass.
 
 Inside methods, `this.` is implicit — write `x` instead of `this.x`.
 
-When a VexaScript class member matches a member from any resolved base class or
+When a VexaScript instance member matches an instance member from a base class or
 implemented interface, declare it with `override`. This applies to imported
 supertypes too. A missing modifier is a non-blocking warning on the member name;
 the quick fix inserts only `override` and preserves the existing declaration
 spelling. Do not require `override` in TypeScript-mode files.
+Match `static override` only to a static base member. Use instance members for
+interface and abstract obligations. A nearer `abstract override` requires a
+fresh implementation in the next concrete subclass.
 Methods may ignore trailing parameters from the base class or interface.
 Keep compatible parameter and return types. Do not require extra arguments
 or make an optional parameter required.

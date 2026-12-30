@@ -1,0 +1,19 @@
+@WORK@/class-inheritance-error.vx:7:7 - error MYL2024: Non-abstract class 'Leaf' does not implement inherited abstract member 'run' from class 'Middle'
+7 class Leaf extends Middle {}
+        ~~~~
+@WORK@/class-inheritance-error.vx:12:7 - error MYL2024: Non-abstract class 'StaticOnly' does not implement inherited abstract member 'count' from class 'Counting'
+12 class StaticOnly extends Counting {
+         ~~~~~~~~~~
+@WORK@/class-inheritance-error.vx:16:7 - error MYL2010: Class 'StaticInterface' incorrectly implements interface 'Described'. Property 'describe' is missing
+16 class StaticInterface implements Described {
+         ~~~~~~~~~~~~~~~
+@WORK@/class-inheritance-error.vx:26:16 - error MYL2000: Member 'id' cannot override because no member with that name exists in base type 'Utility'
+26   override fun id(): number { return 1 }
+                  ~~
+@WORK@/class-inheritance-error.vx:29:23 - error MYL2000: Member 'run' cannot override because no member with that name exists in base type 'Root'
+29   static override fun run(): number { return 1 }
+                         ~~~
+@WORK@/class-inheritance-error.vx:34:7 - error MYL2024: Non-abstract class 'StaticField' does not implement inherited abstract member 'title' from class 'RecordBase'
+34 class StaticField extends RecordBase {
+         ~~~~~~~~~~~
+Compilation failed for @WORK@/class-inheritance-error.vx

@@ -1,0 +1,6 @@
+import { Registry } from "./model.ts"
+
+fun read(registry: Registry, key: object) {
+  console.log(registry.tags.has("x"), registry.entries.get(key), registry.visited.has(key))
+}
+read(Registry(), {})

@@ -25,37 +25,13 @@ func (r *Result) checkAbstractConstruction(callee syntax.Node) {
 	}
 }
 
-func (r *Result) checkAbstractMembers(class *syntax.Class, origin *scope) {
-	if class.Abstract || class.Declared || class.ExtendsType == nil {
+func (r *Result) checkAbstractMembers(class *syntax.Class, origin *scope, inherited *supertypeMembers) {
+	if class.Abstract || class.Declared || len(inherited.requirements) == 0 {
 		return
 	}
-	parent, parentScope := origin.classType(origin.parentName(class))
-	if parent == nil {
-		return
-	}
-	_, arguments := typeReference(class.ExtendsType.Name)
-	base, baseScope := parent, specializeClass(parent, parentScope, arguments, origin)
 	concrete := make(map[string]bool)
 	collectConcreteMembers(class, origin, concrete)
-	type abstractMember struct{ name, owner string }
-	var requirements []abstractMember
-	required := make(map[string]bool)
-	visited := map[*syntax.Class]bool{class: true}
-	for parent != nil && !visited[parent] {
-		visited[parent] = true
-		collectConcreteMembers(parent, parentScope, concrete)
-		if !parent.Declared {
-			for _, member := range parent.Members {
-				name, abstract := abstractMemberName(member)
-				if abstract && !required[name] {
-					required[name] = true
-					requirements = append(requirements, abstractMember{name, parent.Name.Name})
-				}
-			}
-		}
-		parent, parentScope = parentScope.classType(parent.BaseName())
-	}
-	for _, requirement := range requirements {
+	for _, requirement := range inherited.requirements {
 		if !concrete[requirement.name] {
 			r.Issues = append(r.Issues, Issue{
 				Code: "MYL2024", Range: class.Name.Location(),
@@ -67,11 +43,11 @@ func (r *Result) checkAbstractMembers(class *syntax.Class, origin *scope) {
 		}
 		for _, member := range class.Members {
 			method, ok := member.(*syntax.Method)
-			if !ok || method.Name.Name != requirement.name || method.Override || method.Accessor != "" {
+			if !ok || method.Static || method.Name.Name != requirement.name || method.Override || method.Accessor != "" {
 				continue
 			}
-			expected, found := r.classContractMember(base, baseScope, requirement.name, make(map[*syntax.Class]bool))
-			own, implemented := r.classContractMember(class, origin, requirement.name, make(map[*syntax.Class]bool))
+			expected, found := r.classContractMember(inherited.base, inherited.scope, requirement.name, false)
+			own, implemented := r.classContractMember(class, origin, requirement.name, false)
 			if found && expected.method && implemented && !r.satisfiesMemberContract(own, expected) {
 				expectedLabel := expected.label()
 				r.addOverrideTypeIssue("MYL2026", method.Name.Range, class.Name.Name, requirement.owner, requirement.name, expectedLabel,
@@ -158,6 +134,13 @@ func collectConcreteMembers(class *syntax.Class, scope *scope, names map[string]
 		names[parameter.Name.Name] = true
 	}
 	for _, member := range class.Members {
+		if constructor, ok := member.(*syntax.Method); ok && constructor.Name.Name == "constructor" {
+			for _, parameter := range constructor.Parameters {
+				if name, ok := parameter.Name.(*syntax.Identifier); ok && (parameter.AccessModifier != "" || parameter.Readonly) {
+					names[name.Name] = true
+				}
+			}
+		}
 		if name, abstract := abstractMemberName(member); name != "" && !abstract {
 			names[name] = true
 		}
@@ -174,10 +157,13 @@ func collectConcreteMembers(class *syntax.Class, scope *scope, names map[string]
 func abstractMemberName(member syntax.Node) (string, bool) {
 	switch member := member.(type) {
 	case *syntax.Field:
-		return member.Name.Name, member.Abstract
+		if !member.Static {
+			return member.Name.Name, member.Abstract
+		}
 	case *syntax.Method:
-		return member.Name.Name, member.Abstract
-	default:
-		return "", false
+		if !member.Static {
+			return member.Name.Name, member.Abstract
+		}
 	}
+	return "", false
 }

@@ -139,14 +139,17 @@ describe("layering", () => {
   });
 
   it("pairs the shared analysis modules across backends", async () => {
-    // The TypeScript type model, issue codes and declaration indexes still have
-    // package-level counterparts spread over several Go files.
-    const separate = new Set(["types.ts", "issueCodes.ts", "declarationIndex.ts", "projectIndex.ts"]);
-    for (const name of await readdir("vexa-ts/compiler/analysis")) {
-      if (!name.endsWith(".ts") || name.endsWith(".test.ts") || separate.has(name)) continue;
-      const path = "vexa-go/compiler/analysis/" + name.slice(0, -3) + ".go";
-      expect(await fileExists(path), path).toBe(true);
-    }
+    // Shrink these lists as the remaining responsibilities move into paired modules.
+    const tsOnly = new Set(["types", "issueCodes", "declarationIndex", "projectIndex"]);
+    const goOnly = new Set([
+      "arithmetic", "callableBodies", "classInstances", "domMembers", "exportComparison", "extensions",
+      "functionValues", "invocationSignatures", "literalCompletions", "matchFlow", "memberCompletion",
+      "primitiveMembers", "recordAssignments", "runtime", "runtimeMembers", "typeNavigation",
+      "typeShapes", "unusedImports"
+    ]);
+    const ts = await modules("ts", "analysis");
+    const go = await modules("go", "analysis");
+    expect(ts.filter(name => !tsOnly.has(name))).toEqual(go.filter(name => !goOnly.has(name)));
   });
 
   async function modules(backend: string, directory: string, transport?: string) {

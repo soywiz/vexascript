@@ -18,6 +18,22 @@ Start at `vexa-ts/` or `vexa-go/`. The directory names match throughout the two 
 | Editor syntax output | `vexa-ts/compiler/syntax/highlighting.ts` | `vexa-go/compiler/syntax/highlighting.go` |
 | Binding | `vexa-ts/compiler/analysis/Binder.ts` | `vexa-go/compiler/analysis/Binder.go` |
 | Checking | `vexa-ts/compiler/analysis/TypeChecker.ts` | `vexa-go/compiler/analysis/TypeChecker.go` |
+| Abstract construction and inherited obligations | `vexa-ts/compiler/analysis/abstractClasses.ts` | `vexa-go/compiler/analysis/abstractClasses.go` |
+| Annotations and decorators | `vexa-ts/compiler/analysis/annotationDiagnostics.ts` | `vexa-go/compiler/analysis/annotationDiagnostics.go` |
+| Argument diagnostics | `vexa-ts/compiler/analysis/callDiagnostics.ts` | `vexa-go/compiler/analysis/callDiagnostics.go` |
+| Control transfer diagnostics | `vexa-ts/compiler/analysis/controlDiagnostics.ts` | `vexa-go/compiler/analysis/controlDiagnostics.go` |
+| Class and parameter checks | `vexa-ts/compiler/analysis/declarations.ts` | `vexa-go/compiler/analysis/declarations.go` |
+| Delegated properties | `vexa-ts/compiler/analysis/delegates.ts` | `vexa-go/compiler/analysis/delegates.go` |
+| Generator result inference | `vexa-ts/compiler/analysis/generators.ts` | `vexa-go/compiler/analysis/generators.go` |
+| Index operator checks | `vexa-ts/compiler/analysis/indexDiagnostics.ts` | `vexa-go/compiler/analysis/indexDiagnostics.go` |
+| Interface and signature conformance | `vexa-ts/compiler/analysis/interfaceContracts.ts` | `vexa-go/compiler/analysis/interfaceContracts.go` |
+| JSX elements and attributes | `vexa-ts/compiler/analysis/jsxMembers.ts` | `vexa-go/compiler/analysis/jsxMembers.go` |
+| Emission warnings | `vexa-ts/compiler/analysis/loweringWarnings.ts` | `vexa-go/compiler/analysis/loweringWarnings.go` |
+| Member lookup diagnostics and accessibility | `vexa-ts/compiler/analysis/memberDiagnostics.ts` | `vexa-go/compiler/analysis/memberDiagnostics.go` |
+| Namespace declarations and members | `vexa-ts/compiler/analysis/namespaces.ts` | `vexa-go/compiler/analysis/namespaces.go` |
+| Overload selection | `vexa-ts/compiler/analysis/overloads.ts` | `vexa-go/compiler/analysis/overloads.go` |
+| Superclass traversal and override checks | `vexa-ts/compiler/analysis/overrides.ts` | `vexa-go/compiler/analysis/overrides.go` |
+| Return types and diagnostics | `vexa-ts/compiler/analysis/returns.ts` | `vexa-go/compiler/analysis/returns.go` |
 | Assertion call narrowing | `vexa-ts/compiler/analysis/assertionFlow.ts` | `vexa-go/compiler/analysis/assertionFlow.go` |
 | Call parameters and optional arguments | `vexa-ts/compiler/analysis/callParameters.ts` | `vexa-go/compiler/analysis/callParameters.go` |
 | Class member lookup | `vexa-ts/compiler/analysis/class.ts` | `vexa-go/compiler/analysis/class.go` |

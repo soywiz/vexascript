@@ -1,5 +1,12 @@
 # Go port
 
+Both checkers use the closest instance declaration to determine inherited
+abstract requirements. The `class-inheritance` fixtures exercise class and
+interface conformance, static overrides, the emitted program and diagnostic
+ranges in both language servers. The `annotation-rest` cases distinguish
+positional elements from a named array. The `imported-field-initializers`
+case exercises generic constructor results from a TypeScript dependency.
+
 The two `compiler/syntax` trees now have matching source file names. Shared
 parser cases cover contextual import and export keywords, expression statements
 starting with `import`, ordinary methods named `operator` and annotation

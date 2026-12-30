@@ -1,4 +1,4 @@
-import { CallExpression, Expr, NamedArgument } from "compiler/syntax/ast";
+import { CallExpression, Expr, NamedArgument, type TypeParameter } from "compiler/syntax/ast";
 import {
   type AnalysisType, ArrayType, BuiltinType, FunctionType, FunctionTypeParameter, TupleType, UnionType,
   UNKNOWN_TYPE
@@ -83,4 +83,20 @@ export function reorderNamedArgumentTypes(
     positionalIndex += 1;
   }
   return ordered;
+}
+
+export function typeParameterNameList(typeParameters: readonly TypeParameter[]): string[] {
+  const names: string[] = [];
+  for (const typeParameter of typeParameters) {
+    names.push(typeParameter.name.name);
+  }
+  return names;
+}
+
+export function constTypeParameterNameSet(typeParameters: readonly TypeParameter[]): ReadonlySet<string> | undefined {
+  const names: string[] = [];
+  for (const typeParameter of typeParameters) {
+    if (typeParameter.isConst === true) names.push(typeParameter.name.name);
+  }
+  return names.length > 0 ? new Set(names) : undefined;
 }

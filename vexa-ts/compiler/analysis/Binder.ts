@@ -30,7 +30,7 @@ import { resolveLiteralTypeName } from "./typeOperations";
 import { AnalysisSymbol, resolveScopeSymbol, Scope } from "./model";
 import type { AnalysisSymbolKind, BoundAnalysis } from "./model";
 import type { AnalysisIssue } from "./model";
-import { ANALYSIS_ISSUE_CODES } from "./issueCodes";
+import { checkClassDeclaration } from "./declarations";
 import { getEcmaScriptRuntimeProgram } from "compiler/runtime/ecmascriptDeclarations.shared";
 import { getVexaScriptRuntimeProgram } from "compiler/runtime/vexascriptDeclarations.shared";
 import { appendChildNodes } from "compiler/syntax/traversal";
@@ -720,7 +720,7 @@ export class Binder {
     // lexical receiver. Arrow functions created there must inherit that same
     // `this`, just as arrows created inside instance methods do.
     this.declare(classScope, new AnalysisSymbol("this", "variable", statement.name, -1, undefined, undefined, undefined, undefined, namedType(statement.name.name), statement.name.name), -1);
-    this.reportDuplicateClassVariables(statement);
+    checkClassDeclaration(statement, this.issues, this.duplicateClassVariableNodes);
     this.declareClassMembers(classScope, statement);
     for (const member of statement.members) {
       if (member instanceof ClassMethodMember) {
@@ -775,37 +775,6 @@ export class Binder {
         this.declare(initScope, new AnalysisSymbol("super", "variable", statement.extendsType, -1, undefined, undefined, undefined, undefined, superType, typeToString(superType)), -1);
       }
       this.bindStatements((initBlock as ClassInitBlock).body.body, initScope);
-    }
-  }
-
-
-  private reportDuplicateClassVariables(statement: ClassStatement): void {
-    const fieldsByName = new Map<string, Identifier[]>();
-    for (const member of statement.members) {
-      if (!(member instanceof ClassFieldMember)) {
-        continue;
-      }
-      const field = member as ClassFieldMember;
-      if (field.computed) {
-        continue;
-      }
-      const fields: Identifier[] = fieldsByName.get(field.name.name) ?? [];
-      fields.push(field.name);
-      fieldsByName.set(field.name.name, fields);
-    }
-
-    for (const [name, fields] of fieldsByName) {
-      if (fields.length < 2) {
-        continue;
-      }
-      for (const field of fields) {
-        this.duplicateClassVariableNodes.add(field);
-        this.issues.push({
-          message: `Duplicate class variable '${name}'`,
-          node: field,
-          code: ANALYSIS_ISSUE_CODES.DUPLICATE_CLASS_VARIABLE
-        });
-      }
     }
   }
 

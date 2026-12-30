@@ -14,6 +14,7 @@ import type {
   SelectedCallResolution,
   Scope
 } from "./model";
+import { canAccessClassMember } from "./memberDiagnostics";
 import { TypeChecker } from "./TypeChecker";
 import type { ExternalDeclarationIndex } from "./declarationIndex";
 import { DefiniteAssignmentChecker } from "./DefiniteAssignmentChecker";
@@ -256,7 +257,7 @@ export class Analysis {
     const checked = checker.check();
     if (options.editorMemberQueries) {
       this.canAccessClassMemberAt = (line, character, owner, access) =>
-        checker.canAccessClassMember(this.findInnermostScope(this.rootScope, line, character) ?? this.rootScope, owner, access);
+        canAccessClassMember(checker, this.findInnermostScope(this.rootScope, line, character) ?? this.rootScope, owner, access);
       this.isInterfaceOnly = (name) => checker.isInterfaceOnly(name);
       this.completionMembers = (type) => checker.completionMembers(type);
     }

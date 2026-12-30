@@ -38,7 +38,7 @@ func (r *Result) checkInterfaceContracts(class *syntax.Class, origin *scope) {
 		checked[declaration] = true
 		for _, required := range inheritedInterfaceFields(declaration, instance, make(map[*syntax.Interface]bool)) {
 			expected := fieldContractMember(required)
-			actual, known := r.classContractMember(class, origin, required.name, make(map[*syntax.Class]bool))
+			actual, known := r.classContractMember(class, origin, required.name, false)
 			data := InterfaceContractDiagnostic{ClassName: class.Name.Name, InterfaceName: declaration.Name.Name, MemberName: required.name}
 			prefix := fmt.Sprintf("Class '%s' incorrectly implements interface '%s'. Property '%s'", data.ClassName, data.InterfaceName, data.MemberName)
 			if !known {
@@ -167,83 +167,91 @@ func fieldContractMember(field typeField) contractMember {
 	return contractMember{typeRef: field.readType()}
 }
 
-func (r *Result) classContractMember(class *syntax.Class, origin *scope, name string, seen map[*syntax.Class]bool) (contractMember, bool) {
-	if class == nil || seen[class] {
-		return contractMember{}, false
-	}
-	seen[class] = true
-	property := func(identifier *syntax.Identifier, annotation *syntax.Identifier, value syntax.Node) contractMember {
-		return contractMember{name: identifier, typeRef: typeMember{name: typeName(annotation, r.Types[value]), scope: origin}}
-	}
-	var own contractMember
-	for _, parameter := range class.PrimaryParameters {
-		if parameter.Name.Name == name {
-			own = property(parameter.Name, parameter.TypeAnnotation, parameter.DefaultValue)
+func (r *Result) classContractMember(class *syntax.Class, origin *scope, name string, static bool) (contractMember, bool) {
+	seen := make(map[*syntax.Class]bool)
+	for class != nil && !seen[class] {
+		seen[class] = true
+		property := func(identifier *syntax.Identifier, annotation *syntax.Identifier, value syntax.Node) contractMember {
+			return contractMember{name: identifier, typeRef: typeMember{name: typeName(annotation, r.Types[value]), scope: origin}}
 		}
-	}
-	for _, member := range class.Members {
-		switch member := member.(type) {
-		case *syntax.Field:
-			if member.Name.Name == name {
-				own = property(member.Name, member.TypeAnnotation, member.Initializer)
-				if member.Optional {
-					own.typeRef.name += " | undefined"
-				}
+		var own contractMember
+		for _, parameter := range class.PrimaryParameters {
+			if !static && parameter.Name.Name == name {
+				own = property(parameter.Name, parameter.TypeAnnotation, parameter.DefaultValue)
 			}
-		case *syntax.Method:
-			if member.Name.Name == "constructor" {
-				for _, parameter := range member.Parameters {
-					if identifier, ok := parameter.Name.(*syntax.Identifier); ok && identifier.Name == name && (parameter.AccessModifier != "" || parameter.Readonly) {
-						own = property(identifier, parameter.TypeAnnotation, parameter.DefaultValue)
+		}
+		for _, member := range class.Members {
+			switch member := member.(type) {
+			case *syntax.Field:
+				if member.Static == static && member.Name.Name == name {
+					own = property(member.Name, member.TypeAnnotation, member.Initializer)
+					if member.Optional {
+						own.typeRef.name += " | undefined"
 					}
 				}
-			}
-			if member.Name.Name == name && (member.Accessor != "set" || own.name == nil) {
-				result := typeName(member.ReturnType, r.inferredContractReturn(member.Body))
-				if member.Accessor == "set" && len(member.Parameters) > 0 {
-					result = typeName(member.Parameters[0].TypeAnnotation, result)
+			case *syntax.Method:
+				if member.Static != static {
+					continue
 				}
-				if member.Accessor == "" {
-					result = callableResult(result, member.Async || member.Sync, member.Generator)
-					if member.Generator && member.ReturnType == nil {
-						if binding := r.Bindings[member.Name]; binding != nil && binding.Declaration == member {
-							result = binding.Type
+				if member.Name.Name == "constructor" {
+					for _, parameter := range member.Parameters {
+						if identifier, ok := parameter.Name.(*syntax.Identifier); ok && identifier.Name == name && (parameter.AccessModifier != "" || parameter.Readonly) {
+							own = property(identifier, parameter.TypeAnnotation, parameter.DefaultValue)
 						}
 					}
 				}
-				own = contractMember{name: member.Name, typeRef: typeMember{name: result, scope: origin}, method: member.Accessor == ""}
-				if own.method {
-					own.parameters = member.Parameters
+				if member.Name.Name == name && (member.Accessor != "set" || own.name == nil) {
+					result := typeName(member.ReturnType, r.inferredContractReturn(member.Body))
+					if member.Accessor == "set" && len(member.Parameters) > 0 {
+						result = typeName(member.Parameters[0].TypeAnnotation, result)
+					}
+					if member.Accessor == "" {
+						result = callableResult(result, member.Async || member.Sync, member.Generator)
+						if member.Generator && member.ReturnType == nil {
+							if binding := r.Bindings[member.Name]; binding != nil && binding.Declaration == member {
+								result = binding.Type
+							}
+						}
+					}
+					own = contractMember{name: member.Name, typeRef: typeMember{name: result, scope: origin}, method: member.Accessor == ""}
+					if own.method {
+						own.parameters = member.Parameters
+					}
 				}
 			}
 		}
-	}
-	if own.name != nil {
-		return own, true
-	}
-	for _, delegate := range class.Delegates {
-		member := typeMember{name: delegate.TypeAnnotation.Name, scope: origin}
-		if found, ok := member.at(name, make(map[aliasReference]bool)); ok {
-			return fieldContractMember(typeField{member: found}), true
+		if own.name != nil {
+			if len(seen) > 1 {
+				own.name = nil
+			}
+			return own, true
 		}
-	}
-	if class.ExtendsType != nil {
-		base, arguments := typeReference(class.ExtendsType.Name)
-		parent, parentScope := origin.classType(base)
-		if parent != nil {
-			alias := typeAlias{parameters: parent.TypeParameters, scope: parentScope}
-			if instance, valid := alias.specialize(origin, arguments, make(map[aliasReference]bool)); valid {
-				inherited, known := r.classContractMember(parent, instance, name, seen)
-				inherited.name = nil
-				return inherited, known
+		if !static {
+			for _, delegate := range class.Delegates {
+				member := typeMember{name: delegate.TypeAnnotation.Name, scope: origin}
+				if found, ok := member.at(name, make(map[aliasReference]bool)); ok {
+					return fieldContractMember(typeField{member: found}), true
+				}
 			}
 		}
-		if parent == nil {
-			reference := typeMember{name: class.ExtendsType.Name, scope: origin}
-			if member, ok := reference.at(name, make(map[aliasReference]bool)); ok {
-				return fieldContractMember(typeField{member: member}), true
+		if class.ExtendsType != nil {
+			base, arguments := typeReference(class.ExtendsType.Name)
+			parent, parentScope := origin.classType(base)
+			if parent != nil {
+				alias := typeAlias{parameters: parent.TypeParameters, scope: parentScope}
+				if instance, valid := alias.specialize(origin, arguments, make(map[aliasReference]bool)); valid {
+					class, origin = parent, instance
+					continue
+				}
+			}
+			if parent == nil && !static {
+				reference := typeMember{name: class.ExtendsType.Name, scope: origin}
+				if member, ok := reference.at(name, make(map[aliasReference]bool)); ok {
+					return fieldContractMember(typeField{member: member}), true
+				}
 			}
 		}
+		break
 	}
 	return contractMember{}, false
 }

@@ -1,3 +1,4 @@
+import { loweringWarnings } from "compiler/analysis/loweringWarnings";
 import { decoratorOptions, type DecoratorOptions } from "./jsemit/decorators";
 import {
   compileParsedSource,
@@ -23,8 +24,6 @@ import {
 import { lowerProgram } from "./jsemit/lowering";
 import { getEcmaScriptRuntimeProgram } from "compiler/runtime/ecmascriptDeclarations.shared";
 import {
-  BinaryExpression,
-  IntLiteral,
   NodeKind,
   Program,
   type Expr,
@@ -33,7 +32,7 @@ import {
   type Node,
   type Statement
 } from "compiler/syntax/ast";
-import { findNode, walkAst } from "compiler/syntax/traversal";
+import { findNode } from "compiler/syntax/traversal";
 import { type AnalysisType, typeToString } from "compiler/analysis/types";
 import type { ReceiverLambdaInfo } from "compiler/analysis/model";
 import type { SourceRange } from "compiler/lexer/tokenizer";
@@ -63,32 +62,6 @@ export interface TranspileResult {
 }
 
 export type TranspileTarget = "conservative" | "optimized";
-
-function integerLiteralDivisionWarnings(
-  program: Program,
-  expressionTypes: ReadonlyMap<Node, AnalysisType>
-): string[] {
-  const warnings: string[] = [];
-  walkAst(program, (node) => {
-    if (!(node instanceof BinaryExpression) || (node.operator !== "\\" && node.operator !== "/")) return;
-    if (!(node.left instanceof IntLiteral) || !(node.right instanceof IntLiteral)) return;
-    if (node.operator === "/" && (!node.left.explicitInt || !node.right.explicitInt)) return;
-    if (node.right.value === 0 || Math.trunc(node.left.value / node.right.value) !== 0) return;
-    const expressionType = expressionTypes.get(node);
-    if (!expressionType || typeToString(expressionType) !== "int") return;
-
-    const leftText = `${node.left.value}${node.left.explicitInt ? "i" : ""}`;
-    const rightText = `${node.right.value}${node.right.explicitInt ? "i" : ""}`;
-    const fractionalHint = node.operator === "/"
-      ? "convert either operand to number if a fractional result is intended"
-      : "use / if a fractional result is intended";
-    const message = `Integer literal division ${leftText} ${node.operator} ${rightText} truncates to 0; ` +
-      fractionalHint;
-    const range = sourceRangeForAnalysisIssue({ message, node });
-    warnings.push(range ? formatMessageAtSourceRange(message, range) : message);
-  });
-  return warnings;
-}
 
 function ensureTrailingSemicolon(code: string): string {
   const trimmed = code.trim();
@@ -422,7 +395,7 @@ export function transpile(source: string, options: TranspileOptions = {}): Trans
   }
 
   const expressionTypes = artifacts.analysis.getExpressionTypes();
-  warnings.push(...integerLiteralDivisionWarnings(artifacts.ast, expressionTypes));
+  warnings.push(...loweringWarnings(artifacts.ast, expressionTypes).map(formatSemanticIssue));
   if (options.emitCode === false) return { code: "", warnings, errors, diagnostics };
 
   const emissionStartedAt = monotonicNow();

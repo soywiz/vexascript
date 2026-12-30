@@ -411,7 +411,7 @@ func (r *Result) checkNamedAnnotationArguments(annotation *syntax.AnnotationAppl
 		}
 	}
 	for _, parameter := range parameters {
-		if !covered[parameter] && parameter.DefaultValue == nil {
+		if !covered[parameter] && parameter.DefaultValue == nil && !parameter.Rest {
 			r.addIssue(annotation.Name, "MYL2000", "Missing named argument '%s'", parameterDisplayName(parameter))
 		}
 	}
@@ -420,7 +420,8 @@ func (r *Result) checkNamedAnnotationArguments(annotation *syntax.AnnotationAppl
 func (r *Result) checkAnnotationArgument(location, value syntax.Node, parameter *syntax.Parameter, index int, scope *scope) {
 	actual := r.Types[value]
 	target := typeMember{name: typeName(parameter.TypeAnnotation, "any"), scope: scope}.comparisonType()
-	if parameter.Rest {
+	// Named arguments supply the whole array. Positions start at one.
+	if parameter.Rest && index > 0 {
 		if element, _, array := arrayType(target.name); array {
 			target.name = element
 		}

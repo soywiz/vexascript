@@ -108,7 +108,7 @@ export function findOwnClassMemberNameNode(
     }
   }
   for (const member of classStatement.members) {
-    if (member.name.name === memberName) {
+    if (!member.isStatic && member.name.name === memberName) {
       return member.name;
     }
   }

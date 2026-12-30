@@ -19,4 +19,10 @@
 @WORK@/invalid.vx:8:2 - error MYL2000: Unknown annotation 'NoSuchAnnotation'
 8 @NoSuchAnnotation
    ~~~~~~~~~~~~~~~~
+@WORK@/invalid.vx:11:7 - error MYL2000: Argument of type 'string' is not assignable to parameter 'paths' of type 'string[]'
+11 @Tags(paths: "home")
+         ~~~~~
+@WORK@/invalid.vx:11:7 - error MYL2000: Nested type mismatch: expression 'paths ... home' is 'string' but expected 'string[]'
+11 @Tags(paths: "home")
+         ~~~~~
 Compilation failed for @WORK@/invalid.vx
