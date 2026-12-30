@@ -11,3 +11,18 @@ fun position(point: Point): void {
   point.x
   point.unknownMember
 }
+fun finish(): void {}
+finish().toString()
+finish()?.missing()
+null.missing
+undefined.missing
+fun dynamicReceiver(value: any, ok: boolean) {
+  val first = ok ? value : null
+  val second = ok ? value : undefined
+  val third = ok ? value : finish()
+  val reverse = ok ? finish() : value
+  first?.run()
+  second?.run()
+  third |> %.run()
+  reverse |> %.run()
+}

@@ -2064,6 +2064,11 @@ the read-only topic `%` and evaluates `body`. The result and type of the
 pipeline come from the body. Stages run from left to right. Short-circuit
 operators such as `||` and `??` bind more tightly than `|>`.
 
+The topic has the type of the preceding result. If `panel.attach(parent)`
+returns `void`, then `panel.attach(parent) |> %.refresh()` is an error
+on `refresh`. Use `panel..attach(parent)..refresh()` to call both methods
+on the panel. A pipeline can end with a call that returns `void`.
+
 ```vexa
 val label = "  Vexa  "
     |> %.trim()
@@ -2116,6 +2121,10 @@ VexaScript supports ternary conditional expressions:
 ```vexa
 condition ? whenTrue : whenFalse
 ```
+
+If either branch has type `any`, the result is `any` regardless of branch
+order. For example, when `data` has type `any`, `ready ? data : undefined`
+can still yield a value with properties.
 
 Comma expressions are supported at the lowest expression precedence. They evaluate operands left-to-right and use the final operand type during semantic analysis:
 

@@ -198,6 +198,7 @@ A constant numeric enum can supply numeric keys in a mapped type. A tuple must p
 `typeof value === "object"` narrows `unknown` to `object | null`. A separate guard can remove `null`.
 
 In a ternary with an empty array literal branch, preserve the array element type from the other branch.
+If either ternary branch has type `any`, infer `any` in either branch order.
 An array returned with a variable-length spread infers an array type from its elements.
 
 An inline array passed to `Promise.all` or `Promise.allSettled` produces a
@@ -648,6 +649,8 @@ as `...tail`, and custom matcher protocols are unsupported.
   evaluates its input once and returns the body result.
 - Every stage must read its own `%`. Never assign to it or omit it.
   Nested bodies shadow the outer topic. Infix `%` remains remainder.
+- A call returning `void` may end a pipeline. Reject `%.member` on a
+  `void` topic. Use `obj..first()..second()` to reuse `obj`.
 - Use `promise |> await %` in async code. Parenthesize conditional,
   assignment, arrow and yield bodies, as in `n |> (% > 0 ? % : 0)`.
 

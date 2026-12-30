@@ -7,4 +7,16 @@
 @WORK@/main.vx:12:9 - error MYL2004: Property 'unknownMember' does not exist on type 'Point'
 12   point.unknownMember
            ~~~~~~~~~~~~~
+@WORK@/main.vx:15:10 - error MYL2004: Property 'toString' does not exist on type 'void'
+15 finish().toString()
+            ~~~~~~~~
+@WORK@/main.vx:16:11 - error MYL2004: Property 'missing' does not exist on type 'void'
+16 finish()?.missing()
+             ~~~~~~~
+@WORK@/main.vx:17:6 - error MYL2004: Property 'missing' does not exist on type 'null'
+17 null.missing
+        ~~~~~~~
+@WORK@/main.vx:18:11 - error MYL2004: Property 'missing' does not exist on type 'undefined'
+18 undefined.missing
+             ~~~~~~~
 Compilation failed for @WORK@/main.vx

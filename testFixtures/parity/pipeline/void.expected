@@ -1,0 +1,4 @@
+@WORK@/pipeline/void.vx:6:14 - error MYL2004: Property 'attach' does not exist on type 'void'
+6         |> %.attach(parent)
+               ~~~~~~
+Compilation failed for @WORK@/pipeline/void.vx

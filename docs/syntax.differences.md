@@ -197,6 +197,8 @@ VexaScript follows TypeScript for several call inference details. Class construc
   JavaScript runtime behavior.
 - a ternary with an empty array literal branch retains the type of the other
   branch when it is an array.
+- as in TypeScript, a ternary with an `any` branch has type `any`, even when
+  the other branch is `null`, `undefined` or `void`.
 
 - VexaScript infers a tuple from a fixed-length returned array literal. A returned
   literal with a variable-length spread infers an array, as in TypeScript.
@@ -1192,6 +1194,9 @@ clamps its result and squares the clamped value. In TypeScript, use a
 local variable to preserve that evaluation order. The pipeline returns
 the final expression's value. Each stage requires a read-only `%` and
 can use it more than once. A cascade keeps the original receiver.
+For a method returning `void`, use `panel..attach(parent)..refresh()`
+to keep calling methods on `panel`. A pipeline would pass `void` to
+the next stage.
 
 The syntax follows the [TC39 proposal](https://github.com/tc39/proposal-pipeline-operator)
 with its provisional topic marker. The TypeScript input mode does not

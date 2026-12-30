@@ -816,6 +816,8 @@
   {"name": "pipeline-hygiene", "args": ["run", "pipeline/hygiene.vx"], "expected": "pipeline/hygiene.expected"},
   {"name": "pipeline-yield", "args": ["run", "pipeline/yield.vx"], "expected": "pipeline/yield.expected"},
   {"name": "pipeline-member", "args": ["build", "pipeline/member.vx"], "expected": "pipeline/member.expected", "exitCode": 1},
+  {"name": "pipeline-void", "args": ["build", "pipeline/void.vx"], "expected": "pipeline/void.expected", "exitCode": 1},
+  {"name": "pipeline-void-editor", "args": ["lsp", "--stdio"], "input": "pipeline/void.requests", "expected": "pipeline/void-editor.expected", "protocol": "lsp", "setup": []},
   {"name": "pipeline-pattern", "args": ["build", "pipeline/pattern.vx"], "expected": "pipeline/pattern.expected", "exitCode": 1},
   {"name": "pipeline-main", "args": ["run", "pipeline/main.vx"], "expected": "pipeline/main.expected"},
   {"name": "pipeline-async", "args": ["run", "pipeline/async.vx"], "expected": "pipeline/async.expected"},

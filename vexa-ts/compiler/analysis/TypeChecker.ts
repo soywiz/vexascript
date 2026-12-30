@@ -4739,6 +4739,10 @@ export class TypeChecker {
         );
         const consequentType = this.visitExpression(conditional.consequent, consequentScope, expectedType);
         const alternateType = this.visitExpression(conditional.alternate, alternateScope, expectedType);
+        if (this.isBuiltinTypeNamed(consequentType, "any") || this.isBuiltinTypeNamed(alternateType, "any")) {
+          result = builtinType("any");
+          break;
+        }
         if (consequentType instanceof ArrayType && conditional.alternate instanceof ArrayLiteral && conditional.alternate.elements.length === 0) {
           result = consequentType;
           break;

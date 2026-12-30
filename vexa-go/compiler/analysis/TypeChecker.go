@@ -971,6 +971,8 @@ func (r *Result) visitExpression(node syntax.Node, s *scope, preservePromise boo
 		_, _, thenArrayType := r.assignmentArrayType(thenType, thenScope, false)
 		_, _, elseArrayType := r.assignmentArrayType(elseType, elseScope, false)
 		switch {
+		case thenType == "any" || elseType == "any":
+			valueType = "any"
 		case elseArray != nil && len(elseArray.Elements) == 0 && thenArrayType:
 			valueType = thenType
 		case thenArray != nil && len(thenArray.Elements) == 0 && elseArrayType:
