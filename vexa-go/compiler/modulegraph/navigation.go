@@ -15,6 +15,16 @@ func ModuleSource(importer, specifier string, openProgram func(string) (*syntax.
 	return sources.moduleSource(importer, specifier)
 }
 
+// LocalModuleResolver shares project settings for a workspace query. A local
+// source cannot be reached through a package's external declaration entry.
+func LocalModuleResolver(openProgram func(string) (*syntax.Program, bool)) func(string, string) string {
+	sources := newDeclarationSources()
+	sources.openProgram = openProgram
+	return func(importer, specifier string) string {
+		return sources.resolveModuleSource(importer, specifier, false)
+	}
+}
+
 // ImportedDefinition follows the project declaration graph to the defining name.
 func ImportedDefinition(importer, specifier, name string, openProgram func(string) (*syntax.Program, bool)) (string, syntax.Node) {
 	return importedDefinition(importer, specifier, name, false, openProgram)
@@ -83,6 +93,10 @@ func (sources *declarationSources) navigationEntry(importer, specifier string) s
 }
 
 func (sources *declarationSources) moduleSource(importer, specifier string) string {
+	return sources.resolveModuleSource(importer, specifier, true)
+}
+
+func (sources *declarationSources) resolveModuleSource(importer, specifier string, packages bool) string {
 	paths := sources.importPaths(importer)
 	exists := sources.moduleLookup()
 	if mapped := paths.Mappings[specifier]; mapped != "" {
@@ -98,7 +112,10 @@ func (sources *declarationSources) moduleSource(importer, specifier string) stri
 			return path
 		}
 	}
-	return packageDeclarationEntry(importer, specifier)
+	if packages {
+		return packageDeclarationEntry(importer, specifier)
+	}
+	return ""
 }
 
 func importerPath(importer, specifier string) string {

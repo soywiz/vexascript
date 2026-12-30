@@ -1,6 +1,6 @@
 import { FunctionType, ObjectType, UnionType, IntersectionType, isUnknownType } from "../analysis/types";
-import { ClassMethodMember, ClassStatement, Identifier, MemberExpression, NodeKind } from "compiler/syntax/ast";
-import type { Node, Statement, TypeAliasStatement } from "compiler/syntax/ast";
+import { ClassStatement, Identifier, MemberExpression, NodeKind } from "compiler/syntax/ast";
+import type { TypeAliasStatement } from "compiler/syntax/ast";
 import { bindingNameText } from "compiler/syntax/bindingPatterns";
 export { resolveMemberHoverAcrossFiles } from "./crossFileMemberHover";
 
@@ -17,8 +17,8 @@ import { type AnalysisType, typeToString } from "compiler/analysis/types";
 import type { Hover, Location } from "vscode-languageserver/node.js";
 import { pathToUri, uriToFilePath } from "./importFixes";
 import { nodeRange } from "./ranges";
+import { resolveImportedOperatorDefinition } from "./operatorNavigation";
 import {
-  declarationDeclaresNode,
   declarationRangeForName,
   findModuleReceiverImport,
   findImportForSymbolNode,
@@ -709,36 +709,6 @@ async function resolveMemberDefinitionAcrossFiles(context: ResolveContext): Prom
     }
   }
 
-  return null;
-}
-
-function operatorDeclarationIncludes(statement: Statement, name: Node): boolean {
-  return declarationDeclaresNode(statement, name) ||
-    (statement instanceof ClassStatement && statement.members.some(
-      (member) => member instanceof ClassMethodMember && member.name === name
-    ));
-}
-
-function resolveImportedOperatorDefinition(context: ResolveContext, name: Node): Location | null {
-  const range = nodeRange(name);
-  if (!range) return null;
-  const externalLocations = context.session.externalDeclarationLocations;
-  if (externalLocations) {
-    for (const [statement, origin] of externalLocations) {
-      if (operatorDeclarationIncludes(statement, name)) {
-        return { uri: pathToUri(origin.filePath), range };
-      }
-    }
-  }
-  const importedSymbols = context.session.importedSymbols;
-  if (importedSymbols) {
-    for (const imported of importedSymbols.values()) {
-      const origin = imported.declarationOrigin;
-      if (origin && operatorDeclarationIncludes(origin.statement, name)) {
-        return { uri: pathToUri(origin.filePath), range };
-      }
-    }
-  }
   return null;
 }
 

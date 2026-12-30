@@ -1,0 +1,2 @@
+class Point(val x: number)
+val unused = Point(0).x

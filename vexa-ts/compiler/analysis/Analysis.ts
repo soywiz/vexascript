@@ -942,7 +942,7 @@ export class Analysis {
     };
   }
 
-  private operatorRange(expression: Node): AnalysisRange | null {
+  operatorRange(expression: Node): AnalysisRange | null {
     const token = expression instanceof BinaryExpression
       ? (expression as BinaryExpression).operatorToken
       : expression instanceof UnaryExpression

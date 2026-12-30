@@ -1,0 +1,4 @@
+import { Point as P, Other } from "./point"
+val point = P(1)
+val other = Other(2)
+val sum = point.x + other.x

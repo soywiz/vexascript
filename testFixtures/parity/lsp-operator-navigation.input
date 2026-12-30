@@ -11,5 +11,14 @@
 {"jsonrpc":"2.0","method":"textDocument/definition","id":7,"params":{"textDocument":{"uri":"@ROOT_URI@/imported.vx"},"position":{"line":3,"character":15}}}
 {"jsonrpc":"2.0","method":"textDocument/definition","id":8,"params":{"textDocument":{"uri":"@ROOT_URI@/instance.vx"},"position":{"line":1,"character":10}}}
 {"jsonrpc":"2.0","method":"textDocument/definition","id":9,"params":{"textDocument":{"uri":"@ROOT_URI@/instance.vx"},"position":{"line":2,"character":16}}}
-{"jsonrpc":"2.0","method":"shutdown","id":10}
+{"jsonrpc":"2.0","method":"textDocument/references","id":10,"params":{"textDocument":{"uri":"@ROOT_URI@/instance.vx"},"position":{"line":1,"character":10},"context":{"includeDeclaration":true}}}
+{"jsonrpc":"2.0","method":"textDocument/references","id":11,"params":{"textDocument":{"uri":"@ROOT_URI@/instance.vx"},"position":{"line":1,"character":3},"context":{"includeDeclaration":false}}}
+{"jsonrpc":"2.0","method":"textDocument/references","id":12,"params":{"textDocument":{"uri":"@ROOT_URI@/imported.vx"},"position":{"line":3,"character":15},"context":{"includeDeclaration":true}}}
+{"jsonrpc":"2.0","method":"textDocument/references","id":13,"params":{"textDocument":{"uri":"@ROOT_URI@/extension.vx"},"position":{"line":1,"character":18},"context":{"includeDeclaration":true}}}
+{"jsonrpc":"2.0","method":"textDocument/references","id":14,"params":{"textDocument":{"uri":"@ROOT_URI@/extension.vx"},"position":{"line":7,"character":12},"context":{"includeDeclaration":true}}}
+{"jsonrpc":"2.0","method":"textDocument/didChange","params":{"textDocument":{"uri":"@ROOT_URI@/imported.vx","version":2},"contentChanges":[{"text":"val result = 1 + 2\n"}]}}
+{"jsonrpc":"2.0","method":"textDocument/references","id":15,"params":{"textDocument":{"uri":"@ROOT_URI@/instance.vx"},"position":{"line":1,"character":10},"context":{"includeDeclaration":false}}}
+{"jsonrpc":"2.0","method":"textDocument/didClose","params":{"textDocument":{"uri":"@ROOT_URI@/imported.vx"}}}
+{"jsonrpc":"2.0","method":"textDocument/references","id":16,"params":{"textDocument":{"uri":"@ROOT_URI@/instance.vx"},"position":{"line":1,"character":10},"context":{"includeDeclaration":true}}}
+{"jsonrpc":"2.0","method":"shutdown","id":17}
 {"jsonrpc":"2.0","method":"exit"}

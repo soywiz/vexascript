@@ -91,7 +91,7 @@ type ImportIndex struct {
 	Watched          bool
 	paths            []string
 	entries          map[string]*importSummary
-	referenceSources map[string][]byte
+	referenceSources map[string]*referenceFile
 	referenceBytes   int
 }
 

@@ -21,5 +21,6 @@
 {"jsonrpc":"2.0","method":"textDocument/didClose","params":{"textDocument":{"uri":"@ROOT_URI@/ext.vx"}}}
 {"jsonrpc":"2.0","method":"textDocument/references","id":13,"params":{"textDocument":{"uri":"@ROOT_URI@/native.vx"},"position":{"line":2,"character":8},"context":{"includeDeclaration":true}}}
 {"jsonrpc":"2.0","method":"textDocument/prepareRename","id":14,"params":{"textDocument":{"uri":"@ROOT_URI@/native.vx"},"position":{"line":2,"character":8}}}
-{"jsonrpc":"2.0","method":"shutdown","id":15}
+{"jsonrpc":"2.0","method":"textDocument/definition","id":15,"params":{"textDocument":{"uri":"@ROOT_URI@/overloads/main.vx"},"position":{"line":3,"character":18}}}
+{"jsonrpc":"2.0","method":"shutdown","id":16}
 {"jsonrpc":"2.0","method":"exit"}

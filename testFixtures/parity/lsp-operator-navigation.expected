@@ -7,4 +7,11 @@
 {"id":7,"result":{"range":{"end":{"character":11,"line":1},"start":{"character":2,"line":1}},"uri":"file://@WORK@/instance.vx"}}
 {"id":8,"result":{"range":{"end":{"character":11,"line":1},"start":{"character":2,"line":1}},"uri":"file://@WORK@/instance.vx"}}
 {"id":9,"result":{"range":{"end":{"character":11,"line":0},"start":{"character":6,"line":0}},"uri":"file://@WORK@/instance.vx"}}
-{"id":10,"result":null}
+{"id":10,"result":[{"range":{"end":{"character":11,"line":1},"start":{"character":2,"line":1}},"uri":"file://@WORK@/instance.vx"},{"range":{"end":{"character":16,"line":3},"start":{"character":15,"line":3}},"uri":"file://@WORK@/imported.vx"},{"range":{"end":{"character":13,"line":8},"start":{"character":12,"line":8}},"uri":"file://@WORK@/instance.vx"}]}
+{"id":11,"result":[{"range":{"end":{"character":16,"line":3},"start":{"character":15,"line":3}},"uri":"file://@WORK@/imported.vx"},{"range":{"end":{"character":13,"line":8},"start":{"character":12,"line":8}},"uri":"file://@WORK@/instance.vx"}]}
+{"id":12,"result":[{"range":{"end":{"character":11,"line":1},"start":{"character":2,"line":1}},"uri":"file://@WORK@/instance.vx"},{"range":{"end":{"character":16,"line":3},"start":{"character":15,"line":3}},"uri":"file://@WORK@/imported.vx"},{"range":{"end":{"character":13,"line":8},"start":{"character":12,"line":8}},"uri":"file://@WORK@/instance.vx"}]}
+{"id":13,"result":[{"range":{"end":{"character":19,"line":1},"start":{"character":10,"line":1}},"uri":"file://@WORK@/extension.vx"},{"range":{"end":{"character":13,"line":7},"start":{"character":12,"line":7}},"uri":"file://@WORK@/extension.vx"}]}
+{"id":14,"result":[{"range":{"end":{"character":19,"line":1},"start":{"character":10,"line":1}},"uri":"file://@WORK@/extension.vx"},{"range":{"end":{"character":13,"line":7},"start":{"character":12,"line":7}},"uri":"file://@WORK@/extension.vx"}]}
+{"id":15,"result":[{"range":{"end":{"character":13,"line":8},"start":{"character":12,"line":8}},"uri":"file://@WORK@/instance.vx"}]}
+{"id":16,"result":[{"range":{"end":{"character":11,"line":1},"start":{"character":2,"line":1}},"uri":"file://@WORK@/instance.vx"},{"range":{"end":{"character":16,"line":3},"start":{"character":15,"line":3}},"uri":"file://@WORK@/imported.vx"},{"range":{"end":{"character":13,"line":8},"start":{"character":12,"line":8}},"uri":"file://@WORK@/instance.vx"}]}
+{"id":17,"result":null}

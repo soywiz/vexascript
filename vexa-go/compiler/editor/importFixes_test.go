@@ -208,8 +208,8 @@ func TestReferenceSourceBudgetAndRoots(t *testing.T) {
 		if err := os.WriteFile(path, []byte("const x = 1"), 0600); err != nil {
 			t.Fatal(err)
 		}
-		if source, err := w.referenceSource(path); err != nil || string(source) != "const x = 1" {
-			t.Fatalf("disk fallback returned %q, %v", source, err)
+		if file, err := w.referenceSource(path); err != nil || string(file.source) != "const x = 1" {
+			t.Fatalf("disk fallback returned %q, %v", file.source, err)
 		}
 	}
 	read(root)

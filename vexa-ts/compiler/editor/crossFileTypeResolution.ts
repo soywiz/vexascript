@@ -1342,7 +1342,10 @@ export async function resolveCanonicalMemberSymbol(
       const origin = context.session.importedSymbols?.get(binding.localName)?.declarationOrigin;
       if (origin) return extensionSymbol(origin.statement, origin.filePath);
     }
-    const declaration = findClassMemberDeclarationAtPosition(context.session.ast, context.line, context.character);
+    const symbol = context.session.analysis.getSymbolAt(context.line, context.character)?.symbol;
+    const position = symbol?.implicitReceiver && !symbol.implicitReceiverExtensionReceiver
+      ? nodeRange(symbol.node)?.start ?? context : context;
+    const declaration = findClassMemberDeclarationAtPosition(context.session.ast, position.line, position.character);
     if (declaration) {
       return {
         className: declaration.className,

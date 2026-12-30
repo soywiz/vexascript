@@ -3,6 +3,7 @@ package editor
 import (
 	"bytes"
 	"fmt"
+	"iter"
 	"os"
 	"path/filepath"
 	"slices"
@@ -211,30 +212,129 @@ func (d *Document) extensionAt(pos Position, binding *analysis.Binding) (*Locati
 	return nil, ""
 }
 
-func (w Workspace) memberReferences(doc *Document, target Location, name string, includeDeclaration, extension bool) []Location {
-	targetPath, _ := FilePath(target.URI)
+func (d *Document) analyzedForReferences(w Workspace) *Document {
+	// A pending completion may still own the parse-only snapshot.
+	candidate := &Document{URI: d.URI, Source: d.Source, Program: d.Program, ParseError: d.ParseError}
+	candidate.AnalyzeWithDeclarations(nil, w.openProgram)
+	return candidate
+}
+
+// Only disk entries survive a request. Keep the specifiers unresolved so
+// opening, closing or editing a buffer can change the import graph.
+type referenceFile struct {
+	open       *Document
+	source     []byte
+	specifiers []string
+}
+
+func (f *referenceFile) parse(path string) *Document {
+	if f.open != nil {
+		return f.open
+	}
+	return ParseDocument(URI(path), string(f.source))
+}
+
+func (f *referenceFile) imports(path string) []string {
+	if f.specifiers != nil {
+		return f.specifiers
+	}
+	f.specifiers = []string{}
+	if f.open == nil && !bytes.Contains(f.source, []byte("import")) && !bytes.Contains(f.source, []byte("export")) {
+		return nil
+	}
+	if program := f.parse(path).Program; program != nil {
+		for _, node := range program.Body {
+			switch decl := node.(type) {
+			case *syntax.Import:
+				f.specifiers = append(f.specifiers, strings.Clone(decl.Path()))
+			case *syntax.Export:
+				if decl.From != nil {
+					f.specifiers = append(f.specifiers, strings.Clone(decl.Path()))
+				}
+			}
+		}
+	}
+	return f.specifiers
+}
+
+// Keep resolved edges local to the query. A common field or operator can occur
+// in every file, but only consumers of the declaration need semantic checks.
+func (w Workspace) referencePrograms(doc *Document, targetPath, name string) iter.Seq2[string, *Document] {
 	roots := w.Roots
 	if len(roots) == 0 {
 		roots = []string{filepath.Dir(targetPath)}
 	}
+	files := w.workspaceFiles(roots)
+	if !slices.Contains(files, targetPath) && filepath.Ext(targetPath) == ".vx" {
+		files = append(files, targetPath)
+	}
+	if current, ok := FilePath(doc.URI); ok && !slices.Contains(files, current) {
+		files = append(files, current)
+	}
+	return func(yield func(string, *Document) bool) {
+		edges := make(map[string][]string)
+		resolve := modulegraph.LocalModuleResolver(w.openProgram)
+		reaches := func(file string, source *referenceFile) bool {
+			if file == targetPath || filepath.Ext(targetPath) != ".vx" {
+				return true
+			}
+			visited := map[string]bool{file: true}
+			pending := []string{file}
+			for len(pending) > 0 {
+				path := pending[0]
+				pending = pending[1:]
+				imports, found := edges[path]
+				if !found {
+					if path != file {
+						source = w.referenceInput(doc, path, "")
+						if source == nil {
+							continue
+						}
+					}
+					for _, specifier := range source.imports(path) {
+						target := resolve(path, specifier)
+						if filepath.Ext(target) == ".vx" {
+							imports = append(imports, target)
+						}
+					}
+					edges[path] = imports
+				}
+				for _, target := range imports {
+					if target == targetPath {
+						return true
+					}
+					if !visited[target] {
+						visited[target] = true
+						pending = append(pending, target)
+					}
+				}
+			}
+			return false
+		}
+		seen := make(map[string]bool)
+		for _, path := range files {
+			if seen[path] {
+				continue
+			}
+			seen[path] = true
+			file := w.referenceInput(doc, path, name)
+			if file == nil || !reaches(path, file) {
+				continue
+			}
+			if candidate := file.parse(path); candidate.Program != nil && !yield(path, candidate) {
+				return
+			}
+		}
+	}
+}
+
+func (w Workspace) memberReferences(doc *Document, target Location, name string, includeDeclaration, extension bool) []Location {
+	targetPath, _ := FilePath(target.URI)
 	locations := make([]Location, 0)
 	if includeDeclaration {
 		locations = append(locations, target)
 	}
-	files := w.workspaceFiles(roots)
-	if current, ok := FilePath(doc.URI); ok && !slices.Contains(files, current) {
-		files = append(files, current)
-	}
-	seen := make(map[string]bool)
-	for _, path := range files {
-		if seen[path] {
-			continue
-		}
-		seen[path] = true
-		candidate := w.referenceDocument(doc, path, name, !extension)
-		if candidate == nil || candidate.Program == nil {
-			continue
-		}
+	for path, candidate := range w.referencePrograms(doc, targetPath, name) {
 		var references []Location
 		if extension && path != targetPath {
 			// Only importers of this extension need a full semantic session.
@@ -248,10 +348,8 @@ func (w Workspace) memberReferences(doc *Document, target Location, name string,
 				}
 			}
 		}
-		if extension && candidate.Analysis == nil {
-			// A pending completion may still own the parse-only snapshot.
-			candidate = &Document{URI: candidate.URI, Source: candidate.Source, Program: candidate.Program, ParseError: candidate.ParseError}
-			candidate.AnalyzeWithDeclarations(nil, w.openProgram)
+		if candidate.Analysis == nil {
+			candidate = candidate.analyzedForReferences(w)
 		}
 		if candidate.Analysis == nil {
 			continue
@@ -328,54 +426,47 @@ func (w Workspace) matchingImports(doc *Document, path, targetPath, name string,
 	return matches
 }
 
-// Cache only disk text. Resolution can depend on unsaved imports, so each
-// matching document still gets the current workspace's semantic context.
+// Keep disk text and its unresolved specifiers together for invalidation.
 const referenceSourceBudget = 8 << 20
 
-func (w Workspace) referenceSource(path string) ([]byte, error) {
+func (w Workspace) referenceSource(path string) (*referenceFile, error) {
 	index := w.Imports
-	if index == nil || !index.Watched || len(w.Roots) == 0 {
-		return os.ReadFile(path)
-	}
-	if source, found := index.referenceSources[path]; found {
-		return source, nil
+	watched := index != nil && index.Watched && len(w.Roots) != 0
+	if watched && index.referenceSources[path] != nil {
+		return index.referenceSources[path], nil
 	}
 	source, err := os.ReadFile(path)
-	if err == nil && cap(source) <= referenceSourceBudget-index.referenceBytes && workspaceImportFile(w.Roots, path) {
+	file := &referenceFile{source: source}
+	if watched && err == nil && cap(source) <= referenceSourceBudget-index.referenceBytes && workspaceImportFile(w.Roots, path) {
 		if index.referenceSources == nil {
-			index.referenceSources = make(map[string][]byte)
+			index.referenceSources = make(map[string]*referenceFile)
 		}
-		index.referenceSources[path] = source
+		index.referenceSources[path] = file
 		index.referenceBytes += cap(source)
 	}
-	return source, err
+	return file, err
 }
 
-func (w Workspace) referenceDocument(doc *Document, path, name string, analyze bool) *Document {
-	if URI(path) == doc.URI {
-		return doc
-	}
-	return w.matchingDocument(path, name, analyze)
-}
-
-// Hierarchy searches only need declarations. References also need the
-// bindings of each candidate to distinguish unrelated uses of the same name.
-func (w Workspace) matchingDocument(path, name string, analyze bool) *Document {
+func (w Workspace) referenceInput(doc *Document, path, name string) *referenceFile {
 	uri := URI(path)
+	if doc != nil && uri == doc.URI {
+		return &referenceFile{open: doc}
+	}
 	if w.OpenDocument != nil {
-		if candidate := w.OpenDocument(uri); candidate != nil {
-			return candidate
+		if open := w.OpenDocument(uri); open != nil {
+			return &referenceFile{open: open}
 		}
 	}
-	if source, err := w.referenceSource(path); err == nil {
-		// Avoid parsing and checking unrelated files during workspace searches.
-		if name != "" && !bytes.Contains(source, []byte(name)) && !bytes.Contains(source, []byte("\\u")) {
-			return nil
-		}
-		if analyze {
-			return OpenWithImports(uri, string(source), w.openProgram)
-		}
-		return ParseDocument(uri, string(source))
+	file, err := w.referenceSource(path)
+	if err != nil || name != "" && !bytes.Contains(file.source, []byte(name)) && !bytes.Contains(file.source, []byte("\\u")) {
+		return nil
+	}
+	return file
+}
+
+func (w Workspace) referenceDocument(doc *Document, path, name string) *Document {
+	if file := w.referenceInput(doc, path, name); file != nil {
+		return file.parse(path)
 	}
 	return nil
 }
@@ -582,6 +673,16 @@ func (w Workspace) resolveReferencesAcrossFiles(doc *Document, position Position
 	if references, found := doc.specialReferences(position, binding, includeDeclaration, &w); found {
 		return references, nil
 	}
+	if !rename {
+		if operator := doc.operatorAt(position); operator != nil {
+			if owner := w.operatorLocation(doc, operator); owner != nil {
+				return w.operatorReferences(doc, *owner, operator.name.Name, includeDeclaration), nil
+			}
+		}
+		if name := doc.operatorDeclarationAt(position); name != nil {
+			return w.operatorReferences(doc, Location{doc.URI, LSPRange(name)}, name.Name, includeDeclaration), nil
+		}
+	}
 	if target, name := doc.extensionAt(position, binding); target != nil {
 		return w.memberReferences(doc, *target, name, includeDeclaration, true), nil
 	}
@@ -633,11 +734,17 @@ func (w Workspace) referencesTo(doc *Document, binding *analysis.Binding, target
 			locations = append(locations, target.doc.referencesTo(target.binding, includeDeclaration)...)
 			continue
 		}
-		candidate := w.referenceDocument(doc, path, target.binding.Name.Name, true)
-		if candidate == nil || candidate.Analysis == nil {
+		candidate := w.referenceDocument(doc, path, target.binding.Name.Name)
+		if candidate == nil || candidate.Program == nil {
 			continue
 		}
 		for _, specifier := range w.matchingImports(candidate, path, target.path, target.binding.Name.Name, false) {
+			if candidate.Analysis == nil {
+				candidate = candidate.analyzedForReferences(w)
+				if candidate.Analysis == nil {
+					break
+				}
+			}
 			if specifier.Local != nil {
 				locations = append(locations, Location{candidate.URI, LSPRange(specifier.Imported)})
 				if rename {

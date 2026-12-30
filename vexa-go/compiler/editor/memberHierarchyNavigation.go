@@ -104,7 +104,7 @@ func (h *methodHierarchy) matchingDocument(path, requiredName string) *Document 
 	if doc, ok := h.documents[path]; ok {
 		return doc
 	}
-	doc := h.workspace.matchingDocument(path, requiredName, false)
+	doc := h.workspace.referenceDocument(nil, path, requiredName)
 	// A file without an override can still be an intermediate base class.
 	if doc != nil || requiredName == "" {
 		h.documents[path] = doc

@@ -1,0 +1,5 @@
+class Point(val x: number) {
+  operator+(other: Point) => Point(x + other.x)
+  twice() => x * 2
+}
+class Other(val x: number)

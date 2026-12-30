@@ -40,6 +40,7 @@ import { nodeRange, containsPosition, comparePosition, type NodeRange } from "./
 import { projectExportResolver } from "./declarationResolver";
 import { createAnalysisSession } from "./analysisSession";
 import { collectAllImportedDeclarations } from "./importedDeclarations";
+import { operatorLocation, operatorTargetAt } from "./operatorNavigation";
 
 export async function* referenceSessions(context: ResolveContext, roots: string[], name: string, extraFile?: string) {
   const index = context.sourceRoots.length ? context.referenceIndex : undefined;
@@ -92,12 +93,90 @@ async function matchingImports(
   projectFor: ReturnType<typeof referenceProjects>, runtimeOnly = false
 ): Promise<ImportBinding[]> {
   const matches: ImportBinding[] = [];
+  const resolved = new Map<string, boolean>();
   for (const binding of importBindings(ast.body, runtimeOnly)) {
     if (binding.kind !== "named" || binding.importedName !== name) continue;
-    const target = await resolveImportTargetInContext(filePath, binding.from, await projectFor(filePath, binding.from));
-    if (target && resolve(target) === resolve(targetPath)) matches.push(binding);
+    let matchesPath = resolved.get(binding.from);
+    if (matchesPath === undefined) {
+      const target = await resolveImportTargetInContext(filePath, binding.from, await projectFor(filePath, binding.from));
+      matchesPath = !!target && resolve(target) === resolve(targetPath);
+      resolved.set(binding.from, matchesPath);
+    }
+    if (matchesPath) matches.push(binding);
   }
   return matches;
+}
+
+async function analyzedForReferences(
+  session: ResolveContext["session"], ast: Program, importer: ResolveContext
+): Promise<ResolveContext["session"]> {
+  if (session.importedSymbols?.size || session.source === undefined || !ast.body.some(node => node instanceof ImportStatement)) {
+    return session;
+  }
+  return createAnalysisSession(session.source, await collectAllImportedDeclarations(ast, importer));
+}
+
+// Keep import edges local to the query. A common field or operator can occur
+// in every file, but only consumers of the declaration need semantic checks.
+async function* referencePrograms(
+  context: ResolveContext, path: string, name: string, projectFor: ReturnType<typeof referenceProjects>
+) {
+  const roots = effectiveSourceRoots(context.sourceRoots, path);
+  const edges = new Map<string, string[]>();
+  const reaches = async (file: string, program: Program): Promise<boolean> => {
+    if (!path.endsWith(".vx") || file === path) return true;
+    const pending = new Set([file]);
+    for (const current of pending) {
+      let imports = edges.get(current);
+      if (!imports) {
+        const ast = current === file ? program : (await getProjectSessionForFilePath(current, context))?.ast;
+        imports = [];
+        for (const node of ast?.body ?? []) {
+          if (!(node instanceof ImportStatement || node instanceof ExportStatement) || !node.from) continue;
+          const specifier = node.from.value;
+          const target = await resolveImportTargetInContext(current, specifier, await projectFor(current, specifier));
+          if (target?.endsWith(".vx")) imports.push(resolve(target));
+        }
+        edges.set(current, imports);
+      }
+      for (const target of imports) {
+        if (target === path) return true;
+        pending.add(target);
+      }
+    }
+    return false;
+  };
+  for await (const candidate of referenceSessions(context, roots, name)) {
+    if (await reaches(candidate.filePath, candidate.ast)) yield candidate;
+  }
+}
+
+async function operatorReferences(
+  context: ResolveContext, target: Location, name: string, includeDeclaration: boolean
+): Promise<Location[]> {
+  const path = uriToFilePath(target.uri);
+  if (!path) return [];
+  const projectFor = referenceProjects(context);
+  // A comparison can select a differently spelled operator.
+  const token = name === "operator==" || name === "operator<=>" ? "" : name.slice("operator".length);
+  const uses: Location[] = [];
+  for await (const { filePath, session, ast } of referencePrograms(context, path, token, projectFor)) {
+    const uri = pathToUri(filePath);
+    const importer = await projectFor(filePath);
+    const candidate = await analyzedForReferences(session, ast, importer);
+    const analysis = candidate.analysis;
+    if (!analysis) continue;
+    for (const { symbol, expression } of analysis.getOperatorResolutions()) {
+      if (symbol.name !== name) continue;
+      const owner = operatorLocation({ ...importer, session: candidate }, symbol.node);
+      if (owner?.uri !== target.uri || !rangesEqual(owner.range, target.range)) continue;
+      const range = analysis.operatorRange(expression);
+      if (range) uses.push({ uri, range });
+    }
+  }
+  uses.sort((a, b) => a.uri === b.uri ? comparePosition(a.range.start, b.range.start) : a.uri < b.uri ? -1 : 1);
+  if (includeDeclaration) uses.unshift(target);
+  return uses;
 }
 
 export async function resolveMemberReferencesAcrossFiles(
@@ -110,7 +189,6 @@ export async function resolveMemberReferencesAcrossFiles(
     return [];
   }
 
-  const roots = effectiveSourceRoots(context.sourceRoots, memberSymbol.filePath);
   const projectFor = referenceProjects(context);
   const locations: Location[] = [];
   const seen = new Set<string>();
@@ -128,10 +206,12 @@ export async function resolveMemberReferencesAcrossFiles(
     addLocation(pathToUri(memberSymbol.filePath), memberSymbol.range);
   }
 
-  for await (const { filePath, session, ast } of referenceSessions(context, roots, memberSymbol.memberName)) {
+  for await (const candidate of referencePrograms(context, memberSymbol.filePath, memberSymbol.memberName, projectFor)) {
+    const start = locations.length;
+    const { filePath } = candidate;
+    let { session, ast } = candidate;
     if (memberSymbol.extension) {
       const uri = pathToUri(filePath);
-      let candidate: ResolveContext["session"] = session;
       if (resolve(filePath) !== resolve(memberSymbol.filePath)) {
         const imports = await matchingImports(ast, filePath, memberSymbol.filePath, memberSymbol.memberName, projectFor, true);
         if (!imports.length) continue;
@@ -144,16 +224,25 @@ export async function resolveMemberReferencesAcrossFiles(
       }
       // The workspace index parses files without their external declarations.
       // Only load dependencies for the owner and importers of this extension.
-      if (!candidate.importedSymbols?.size && session.source !== undefined && ast.body.some(node => node instanceof ImportStatement)) {
-        const importer = await projectFor(filePath);
-        candidate = createAnalysisSession(session.source, await collectAllImportedDeclarations(ast, importer));
-      }
-      for (const [node, receiver] of candidate.analysis?.getImplicitReceiverExtensionIdentifiers() ?? []) {
+      session = await analyzedForReferences(session, ast, await projectFor(filePath));
+      for (const [node, receiver] of session.analysis?.getImplicitReceiverExtensionIdentifiers() ?? []) {
         if (receiver !== memberSymbol.className || !(node instanceof Identifier) || node.name !== memberSymbol.memberName) continue;
         const range = nodeRange(node);
         if (range) addLocation(uri, range);
       }
       continue;
+    }
+    if (!memberSymbol.enumMember && !memberSymbol.interfaceMember && memberSymbol.filePath.endsWith(".vx")) {
+      if (filePath === memberSymbol.filePath) {
+        const { line, character } = memberSymbol.range.start;
+        for (const use of session.analysis?.getReferenceRangesAt(line, character, false) ?? []) {
+          addLocation(pathToUri(filePath), use);
+        }
+      } else {
+        session = await analyzedForReferences(session, ast, await projectFor(filePath));
+        if (!session.ast) continue;
+        ast = session.ast;
+      }
     }
     if (memberSymbol.interfaceMember) {
       const uri = pathToUri(filePath);
@@ -237,6 +326,12 @@ export async function resolveMemberReferencesAcrossFiles(
         owners.set(ownerKey, matches);
       }
       if (matches) addLocation(pathToUri(filePath), range);
+    }
+    // Merge implicit reads and explicit accesses without reordering importers.
+    if (filePath === memberSymbol.filePath) {
+      const local = locations.splice(start);
+      local.sort((a, b) => comparePosition(a.range.start, b.range.start));
+      locations.push(...local);
     }
   }
 
@@ -425,6 +520,8 @@ export async function resolveReferencesAcrossFiles(
     if (!local) return [];
     context = { ...context, ...local.start };
   }
+  const operator = !rename && operatorTargetAt(context);
+  if (operator) return operatorReferences(context, operator.target, operator.name, includeDeclaration);
   const localField = localFieldAt(context)?.field;
   if (localField) {
     const filePath = uriToFilePath(context.uri);

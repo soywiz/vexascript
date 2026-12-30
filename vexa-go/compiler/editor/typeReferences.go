@@ -57,31 +57,15 @@ func (w Workspace) typeReferences(doc *Document, target typeReferenceQuery) []Lo
 	if target.localAlias || !file || parameter {
 		return doc.typeReferences(target)
 	}
-	roots := w.Roots
-	if len(roots) == 0 {
-		dir := filepath.Dir(path)
-		if dir == filepath.Dir(dir) {
-			return doc.typeReferences(target)
-		}
-		roots = []string{dir}
+	if dir := filepath.Dir(path); len(w.Roots) == 0 && dir == filepath.Dir(dir) {
+		return doc.typeReferences(target)
 	}
 	locations := make([]Location, 0)
-	files := w.workspaceFiles(roots)
-	if !slices.Contains(files, path) {
-		files = append(files, path)
-	}
-	if current, ok := FilePath(doc.URI); ok && !slices.Contains(files, current) {
-		files = append(files, current)
-	}
-	seen := make(map[string]bool)
-	for _, file := range files {
-		if seen[file] {
-			continue
+	for _, candidate := range w.referencePrograms(doc, path, target.name) {
+		if candidate.Analysis == nil {
+			candidate = candidate.analyzedForReferences(w)
 		}
-		seen[file] = true
-		if candidate := w.referenceDocument(doc, file, target.name, true); candidate != nil {
-			locations = append(locations, candidate.typeReferences(target)...)
-		}
+		locations = append(locations, candidate.typeReferences(target)...)
 	}
 	return locations
 }

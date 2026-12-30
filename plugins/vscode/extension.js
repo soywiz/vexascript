@@ -2,6 +2,7 @@ const path = require("node:path");
 const { commands, languages, Location, Position, Range, Selection, Uri, workspace, window } = require("vscode");
 const { LanguageClient } = require("vscode-languageclient/node");
 const { startServer } = require("./server.js");
+const { referenceProgress } = require("./referenceProgress.js");
 
 const SELECT_CODE_ACTION_RANGE_COMMAND = "vexa.selectCodeActionRange";
 const REFRESH_DIAGNOSTICS_COMMAND = "vexa.refreshDiagnostics";
@@ -90,6 +91,7 @@ function activate(context) {
   };
 
   const clientOptions = {
+    middleware: { provideReferences: referenceProgress(window) },
     documentSelector: [
       { scheme: "file", language: "vexa" },
       { scheme: "file", pattern: "**/*.vx" }

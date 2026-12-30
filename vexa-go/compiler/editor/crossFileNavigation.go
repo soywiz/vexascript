@@ -45,6 +45,9 @@ func (w Workspace) SymbolDefinition(doc *Document, pos Position) *Location {
 	}
 	path, hasPath := FilePath(doc.URI)
 	binding, _ := doc.bindingAt(pos)
+	if target, _ := doc.extensionAt(pos, binding); target != nil {
+		return target
+	}
 	if hasPath {
 		if target := w.namespaceMemberDefinition(path, doc, pos); target != nil {
 			return target
