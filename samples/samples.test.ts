@@ -2,9 +2,9 @@ import { assert, describe, expect, format, it, mkdtemp, readFile, readdir, rm, t
 import { runCli, runFile } from "../vexa-ts/cli/cli";
 import {
     createBundledModuleArtifacts,
-    ensureRuntimeDependencies,
     resolveProjectForSource
 } from "../vexa-ts/cli/cliShared";
+import { ensureRuntimeDependencies } from "../vexa-ts/cli/deps";
 import { fileExists, isDirectory } from "../vexa-ts/compiler/utils/fs";
 import { runCommand, runCommandCapture } from "../vexa-ts/cli/io";
 import { resolve } from "node:path";
@@ -72,7 +72,7 @@ describe("samples test", async () => {
         if (!entrypoint) continue
 
         it(`sample ${file} bundles entrypoint`, async () => {
-            await ensureRuntimeDependencies(entrypoint, project)
+            await ensureRuntimeDependencies(project)
 
             const result = await createBundledModuleArtifacts(entrypoint, "optimized", project)
 

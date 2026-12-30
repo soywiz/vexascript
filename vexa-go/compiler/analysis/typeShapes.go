@@ -27,27 +27,32 @@ func (r *Result) checkVariableInitializer(declaration *syntax.Variable, actual, 
 			return
 		}
 	}
-	if member := r.typeMembers[expression]; member.shape != nil {
-		shape, known := closedAssignmentShape(target)
-		if !known {
-			shape, known = r.classAssignmentShape(target.name, target.scope)
+	if compatible, checked := r.assignObjectLiteral(source, target, nil); checked {
+		if !compatible {
+			r.assignmentMismatch(declaration, structuralAssignmentDiagnostic(source), target.diagnosticLabel(target.objectLiteralLabel()))
 		}
-		if known {
-			if !r.assignableObjectFields(member.shape, shape, nil) {
-				expected = target.name
-				if compared := target.comparisonType(); strings.HasPrefix(compared.name, "{") {
-					expected = structuralAssignmentDiagnostic(compared)
-				}
-				r.assignmentMismatch(declaration, structuralAssignmentDiagnostic(member), target.diagnosticLabel(expected))
-			}
-			return
-		}
+		return
 	}
 	compared := target.comparisonType()
 	if !r.expressionAssignable(expression, actual, expected) && !r.annotatedAssignable(expression, actual, origin, compared) {
 		actual, expected = r.recordDiagnosticLabels(expression, actual, expected, compared.scope)
 		r.assignmentMismatch(declaration, source.diagnosticLabel(actual), target.diagnosticLabel(expected))
 	}
+}
+
+func (r *Result) assignObjectLiteral(source, target typeMember, records map[recordComparison]bool) (bool, bool) {
+	if source.shape == nil {
+		return false, false
+	}
+	target.name = strings.TrimSuffix(target.name, "?")
+	shape, known := closedAssignmentShape(target)
+	if !known {
+		shape, known = r.classAssignmentShape(target.name, target.scope)
+	}
+	if !known {
+		return false, false
+	}
+	return r.assignableObjectFields(source.shape, shape, records), true
 }
 
 func (r *Result) assignmentMismatch(declaration *syntax.Variable, inferred, expected string) {

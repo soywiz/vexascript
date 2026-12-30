@@ -1,5 +1,6 @@
 import { describe, expect, it, readFile, resolve } from "../vexa-ts/compiler/test/expect";
-import { ensureRuntimeDependencies, resolveProjectForSource } from "../vexa-ts/cli/cliShared";
+import { resolveProjectForSource } from "../vexa-ts/cli/cliShared";
+import { ensureRuntimeDependencies } from "../vexa-ts/cli/deps";
 import { VEXA_SEMANTIC_TOKENS_LEGEND } from "../vexa-ts/compiler/editor/semanticTokens";
 import { openEntrypointInLspSession, type LspPositionProbe } from "./lspOpenSession";
 
@@ -56,7 +57,7 @@ async function openSampleFile(
   const sourcePath = resolve(process.cwd(), "samples/preact", relativePath);
   const source = await readFile(sourcePath, "utf8");
   const project = await resolveProjectForSource(sourcePath);
-  await ensureRuntimeDependencies(sourcePath, project);
+  await ensureRuntimeDependencies(project);
   const result = await openEntrypointInLspSession(
     sourcePath,
     process.cwd(),

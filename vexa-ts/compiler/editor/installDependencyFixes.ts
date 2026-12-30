@@ -1,3 +1,4 @@
+import { declaresDependency } from "../project/dependencies";
 import type { CodeAction, Diagnostic } from "vscode-languageserver/node.js";
 import { ImportStatement, type Program } from "compiler/syntax/ast";
 import { dirname, resolve } from "compiler/utils/path";
@@ -18,30 +19,7 @@ interface CreateInstallDependencyCodeActionsParams {
   commandName: string;
 }
 
-const DEPENDENCY_SECTIONS = [
-  "dependencies",
-  "devDependencies",
-  "optionalDependencies",
-  "peerDependencies"
-] as const;
-
-export function packageJsonDeclaresDependency(value: unknown, packageName: string): boolean {
-  if (!value || typeof value !== "object" || Array.isArray(value)) {
-    return false;
-  }
-  const packageJson = value as Record<string, unknown>;
-  return DEPENDENCY_SECTIONS.some((section) => {
-    const dependencies = packageJson[section];
-    return Boolean(
-      dependencies
-      && typeof dependencies === "object"
-      && !Array.isArray(dependencies)
-      && Object.prototype.hasOwnProperty.call(dependencies, packageName)
-    );
-  });
-}
-
-function packageNameFromSpecifier(specifier: string): string | null {
+function dependencyName(specifier: string): string | null {
   if (
     specifier.length === 0
     || specifier.startsWith(".")
@@ -59,7 +37,7 @@ function packageNameFromSpecifier(specifier: string): string | null {
   return parts[0] || null;
 }
 
-async function dependencyPackageRoot(
+async function declaringPackageRoot(
   importerFilePath: string,
   packageName: string
 ): Promise<string | null> {
@@ -67,7 +45,7 @@ async function dependencyPackageRoot(
   while (true) {
     try {
       const source = await vfs().readFile(resolve(directory, "package.json"));
-      if (packageJsonDeclaresDependency(JSON.parse(source) as unknown, packageName)) {
+      if (declaresDependency(JSON.parse(source) as unknown, packageName)) {
         return directory;
       }
     } catch {
@@ -115,11 +93,11 @@ export async function createInstallDependencyCodeActions(
     if (!diagnostic) {
       continue;
     }
-    const packageName = packageNameFromSpecifier(statement.from.value);
+    const packageName = dependencyName(statement.from.value);
     if (!packageName) {
       continue;
     }
-    const packageRoot = await dependencyPackageRoot(importerFilePath, packageName);
+    const packageRoot = await declaringPackageRoot(importerFilePath, packageName);
     if (!packageRoot) {
       continue;
     }

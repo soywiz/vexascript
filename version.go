@@ -67,6 +67,9 @@ var RuntimeDeclarations string
 //go:embed vexa-ts/cli/test-declarations.txt
 var TestDeclarations string
 
+//go:embed vexa-ts/cli/test-flags.txt
+var TestFlagsWithValues string
+
 //go:embed vexa-ts/compiler/modulegraph/node-builtins.json
 var NodeBuiltins []byte
 

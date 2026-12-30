@@ -1,3 +1,4 @@
+import { runtimeDependencies } from "./dependencies";
 import { dirname, resolve } from "../utils/path";
 import { vfs, type Vfs } from "../vfs";
 import { canonicalSyntaxFromConfig, type CanonicalSyntax } from "./canonicalSyntax";
@@ -43,12 +44,6 @@ type CompilerOptionsRecord = Record<string, any> & {
   types?: unknown;
   baseUrl?: unknown;
 };
-type PackageJsonConfig = Record<string, any> & {
-  dependencies?: Record<string, unknown>;
-  devDependencies?: Record<string, unknown>;
-  peerDependencies?: Record<string, unknown>;
-  optionalDependencies?: Record<string, unknown>;
-};
 type CompilerOptionsConfig = Record<string, any> & { compilerOptions?: CompilerOptionsRecord };
 type TsConfigJson = CompilerOptionsConfig;
 type VexaScriptConfigJson = CompilerOptionsConfig & {
@@ -67,16 +62,6 @@ class CachedJsonFile {
 }
 
 const jsonFileCaches = new WeakMap<Vfs, Map<string, CachedJsonFile>>();
-
-function stringRecord(section: Record<string, unknown> | undefined): Record<string, string> {
-  const result: Record<string, string> = {};
-  for (const [name, version] of Object.entries(section ?? {})) {
-    if (typeof version === "string") {
-      result[name] = version;
-    }
-  }
-  return result;
-}
 
 function jsonFileCache(activeVfs: Vfs): Map<string, CachedJsonFile> {
   let cache = jsonFileCaches.get(activeVfs);
@@ -121,17 +106,6 @@ async function loadJsonFile<T>(path: string, activeVfs: Vfs): Promise<T | null> 
     cache.set(path, new CachedJsonFile(mtimeMs, null));
     return null;
   }
-}
-
-function mergeDependencies(pkg: PackageJsonConfig | null): Record<string, string> {
-  if (!pkg) {
-    return {};
-  }
-  return {
-    ...stringRecord(pkg.dependencies),
-    ...stringRecord(pkg.optionalDependencies),
-    ...stringRecord(pkg.peerDependencies)
-  };
 }
 
 function libsFromConfig(config: CompilerOptionsConfig | null): string[] {
@@ -309,10 +283,10 @@ export async function loadProject(startPath: string, activeVfs: Vfs = vfs(), fil
   while (true) {
     if (!packageDir) {
       const packageJsonPath = resolve(dir, "package.json");
-      const pkg = await readJsonFile<PackageJsonConfig>(packageJsonPath, activeVfs, files);
+      const pkg = await readJsonFile<unknown>(packageJsonPath, activeVfs, files);
       if (pkg) {
         packageDir = dir;
-        dependencies = mergeDependencies(pkg);
+        dependencies = runtimeDependencies(pkg);
       }
     }
 

@@ -10,12 +10,9 @@ import (
 	"github.com/soywiz/vexascript/vexa-go/compiler/syntax"
 )
 
-func (r *Result) validateLocalCall(call *syntax.Call, caller *scope) {
-	if r.skipTypeChecks || call.TemplateParts != nil {
-		return
-	}
+func calleeIdentifier(node syntax.Node) *syntax.Identifier {
 	var name *syntax.Identifier
-	switch callee := call.Callee.(type) {
+	switch callee := node.(type) {
 	case *syntax.Identifier:
 		name = callee
 	case *syntax.Member:
@@ -23,6 +20,25 @@ func (r *Result) validateLocalCall(call *syntax.Call, caller *scope) {
 			name, _ = callee.Property.(*syntax.Identifier)
 		}
 	}
+	return name
+}
+
+func (r *Result) declaredCallSignature(callee syntax.Node, binding *Binding, caller *scope) (genericSignature, *scope) {
+	origin := binding.declaredIn
+	if origin == nil {
+		origin = caller
+	}
+	if binding.methodOwner != nil && len(binding.methodOwner.TypeParameters) > 0 {
+		origin = r.methodCallScope(callee, binding.methodOwner, origin, caller)
+	}
+	return genericSignatureOf(binding.Declaration), origin
+}
+
+func (r *Result) validateLocalCall(call *syntax.Call, caller *scope, objectArgument bool) {
+	if r.skipTypeChecks || call.TemplateParts != nil {
+		return
+	}
+	name := calleeIdentifier(call.Callee)
 	if name == nil || call.ReceiverBlockShorthand {
 		return
 	}
@@ -38,20 +54,19 @@ func (r *Result) validateLocalCall(call *syntax.Call, caller *scope) {
 				r.addIssue(call.Callee, "MYL2000", "Type 'unknown' is not callable")
 			}
 			if item, owner := r.importedCalleeType(call.Callee, caller); owner != nil && !item.PackageDependency {
-				if function, ok := item.Declaration.(*syntax.Function); ok && slices.ContainsFunc(function.Parameters, hasInlineImportAnnotation) {
-					// Inline annotations need the declaration's module resolver.
+				function, ok := item.Declaration.(*syntax.Function)
+				if !ok {
+					return
+				}
+				if slices.ContainsFunc(function.Parameters, hasInlineImportAnnotation) {
 					signature, origin = genericSignatureOf(function), owner.importScope(item)
+				} else if objectArgument && len(item.AmbientSignatures) < 2 && len(function.TypeParameters) == 0 {
+					r.checkContextualObjectArguments(call, genericSignatureOf(function), nil, owner.importScope(item), caller)
+					return
 				}
 			}
 		case *syntax.Function, *syntax.Method:
-			signature = genericSignatureOf(binding.Declaration)
-			origin = binding.declaredIn
-			if origin == nil {
-				origin = caller
-			}
-			if binding.methodOwner != nil && len(binding.methodOwner.TypeParameters) > 0 {
-				origin = r.methodCallScope(call.Callee, binding.methodOwner, origin, caller)
-			}
+			signature, origin = r.declaredCallSignature(call.Callee, binding, caller)
 		case *syntax.Variable, *syntax.Parameter:
 			r.checkPrimitiveInvocation(call.Callee, binding.Type, "callable")
 			member := binding.member
@@ -138,13 +153,7 @@ func (r *Result) checkArrayFromCallback(call *syntax.Call, signature genericSign
 	if !callable {
 		return
 	}
-	local := origin.child()
-	local.arguments = make(map[string]typeMember, len(inferred))
-	for name, value := range inferred {
-		if value.scope != nil {
-			local.arguments[name] = value
-		}
-	}
+	local := origin.withInferredArguments(inferred)
 	expected := typeMember{name: parameter.TypeAnnotation.Name, scope: local}
 	if compatible, checked := r.callableAssignments(actual, expected); !checked || compatible {
 		return
@@ -161,9 +170,9 @@ func (r *Result) checkArrayFromCallback(call *syntax.Call, signature genericSign
 	r.nestedTypeMismatch(argument, actualLabel, expectedLabel)
 }
 
-func (r *Result) checkContextualObjectArguments(call *syntax.Call, signature genericSignature, inferred map[string]typeMember, origin, caller *scope) {
-	if len(call.TypeArguments) == len(signature.typeParameters) {
-		return
+func (origin *scope) withInferredArguments(inferred map[string]typeMember) *scope {
+	if inferred == nil {
+		return origin
 	}
 	local := origin.child()
 	local.arguments = make(map[string]typeMember, len(inferred))
@@ -172,19 +181,36 @@ func (r *Result) checkContextualObjectArguments(call *syntax.Call, signature gen
 			local.arguments[name] = value
 		}
 	}
+	return local
+}
+
+func (r *Result) checkContextualObjectArguments(call *syntax.Call, signature genericSignature, inferred map[string]typeMember, origin, caller *scope) {
+	if inferred != nil && len(call.TypeArguments) == len(signature.typeParameters) {
+		return
+	}
+	local := origin.withInferredArguments(inferred)
 	for index, argument := range call.Args {
-		object, literal := argument.(*syntax.Object)
-		if !literal {
+		object := objectLiteralForExpression(argument)
+		if object == nil {
 			continue
 		}
-		parameter := callParameter(signature.parameters, object, index)
+		parameter := callParameter(signature.parameters, argument, index)
 		if parameter == nil || parameter.TypeAnnotation == nil {
 			continue
 		}
 		expected := typeMember{name: parameter.TypeAnnotation.Name, scope: local}
-		fields, known := expected.record(make(map[aliasReference]bool))
 		actual := r.inferenceType(object, caller)
-		if !known || actual.shape == nil {
+		if actual.shape == nil || inferred == nil && !expected.canCheckImportedObject(object, actual.shape) {
+			continue
+		}
+		fields, known := expected.record(make(map[aliasReference]bool))
+		if !known {
+			continue
+		}
+		if inferred == nil {
+			if !r.assignableObjectFields(actual.shape, fields, nil) {
+				r.reportObjectArgumentMismatch(object, index, parameter, actual, expected.objectLiteralLabel())
+			}
 			continue
 		}
 		for _, required := range fields.fields {
@@ -197,15 +223,18 @@ func (r *Result) checkContextualObjectArguments(call *syntax.Call, signature gen
 			}
 			target := typeMember{name: fieldContractMember(required).label(), scope: required.member.scope}
 			if compatible, checked := r.callableAssignments(provided.member, target); checked && !compatible {
-				actualLabel := structuralAssignmentDiagnostic(actual)
-				expectedLabel := expected.resolvedName(make(map[aliasReference]bool))
-				r.addIssue(object, "MYL2008", "Argument %d of type '%s' is not assignable to parameter '%s' of type '%s'",
-					index+1, actualLabel, parameterDisplayName(parameter), expectedLabel)
-				r.nestedTypeMismatch(object, actualLabel, expectedLabel)
+				r.reportObjectArgumentMismatch(object, index, parameter, actual, expected.resolvedName(make(map[aliasReference]bool)))
 				break
 			}
 		}
 	}
+}
+
+func (r *Result) reportObjectArgumentMismatch(object *syntax.Object, index int, parameter *syntax.Parameter, actual typeMember, expected string) {
+	label := structuralAssignmentDiagnostic(actual)
+	r.addIssue(object, "MYL2008", "Argument %d of type '%s' is not assignable to parameter '%s' of type '%s'",
+		index+1, label, parameterDisplayName(parameter), expected)
+	r.nestedTypeMismatch(object, label, expected)
 }
 
 func (r *Result) checkPrimitiveInvocation(callee syntax.Node, valueType, capability string) {
@@ -440,8 +469,20 @@ func (r *Result) validateArgument(argument syntax.Node, parameter *syntax.Parame
 		accepted += " | undefined"
 	}
 	target.name = accepted
-	if actual == "" || actual == "unknown" || expected == "" || r.expressionAssignable(argument, actual, accepted) ||
-		r.annotatedAssignable(argument, actual, source, target) {
+	if actual == "" || actual == "unknown" || expected == "" {
+		return
+	}
+	member := r.typeMembers[argument]
+	var compatible, checked bool
+	if !restElement && objectLiteralForExpression(argument) != nil {
+		compatible, checked = r.assignObjectLiteral(member, declared, nil)
+	}
+	if checked {
+		if compatible {
+			return
+		}
+		actual, expected = structuralAssignmentDiagnostic(member), declared.objectLiteralLabel()
+	} else if r.expressionAssignable(argument, actual, accepted) || r.annotatedAssignable(argument, actual, source, target) {
 		return
 	}
 	label, named := declared.namespaceAliasLabel()

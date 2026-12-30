@@ -10,11 +10,11 @@ import { vfs } from "../compiler/vfs";
 import {
   ambientDeclarationsForProject,
   createBundledModuleArtifacts,
-  ensureRuntimeDependencies,
   globalDeclarationsForProject,
   resolveProjectEntrypoint,
   resolveServeBundleInput
 } from "./cliShared";
+import { ensureRuntimeDependencies } from "./deps";
 import {
   astForCli,
   exitAfterStdio,
@@ -25,12 +25,10 @@ import {
   resolveSourceImportsForCli,
   runCommand as runProcessCommand,
   runAsyncMain,
-  runTestFiles,
   runtimePid,
   startLanguageServer,
   startMcpServer,
   startServe,
-  testRuntimeImportsForCli,
   tokenizeForCli
 } from "./io";
 import { JsxOptions, printDiagnostics, buildFile, bundleFile } from "./compile";
@@ -76,7 +74,7 @@ export async function runFile(
 ): Promise<void> {
   const sourcePath = resolve(process.cwd(), input);
   const project = await loadProject(sourcePath);
-  await ensureRuntimeDependencies(sourcePath, project);
+  await ensureRuntimeDependencies(project);
   const result = await createBundledModuleArtifacts(sourcePath, target, project, new JsxOptions(), {
     externalDependencyStrategy: runtime === "node" ? "node-require" : "runtime-error"
   });
@@ -148,50 +146,14 @@ async function executeCompiled(
   }
 }
 
-async function compileTestSource(source: string, testFile: string, outputFile: string): Promise<void> {
+async function compileTestSource(source: string, testFile: string, outputFile: string): Promise<string> {
   const result = await transpileSource(source, testFile, "conservative", outputFile);
   if (result.errors.length > 0) {
     printDiagnostics(result.errors, result.diagnostics, testFile);
     throw new DiagnosticError();
   }
-  const nodeTestImports = await testRuntimeImportsForCli(source);
-  await vfs().writeFile(
-    outputFile,
-    `${nodeTestImports}${nodeTestImports.length > 0 ? "\n" : ""}${result.code}\n//# sourceURL=${testFile}`
-  );
   for (const warning of result.warnings) console.warn(`warning: ${warning}`);
-}
-
-async function runTests(paths: string[], nodeArgs: string[]): Promise<void> {
-  const testFiles = await runTestFiles(paths, nodeArgs, compileTestSource);
-  console.log(`${testFiles.length} test file${testFiles.length === 1 ? "" : "s"} passed`);
-}
-
-const NODE_TEST_FLAGS_WITH_VALUES = new Set([
-  "--test-concurrency",
-  "--test-name-pattern",
-  "--test-reporter",
-  "--test-reporter-destination",
-  "--test-shard",
-  "--test-skip-pattern",
-  "--test-timeout"
-]);
-
-function splitTestArguments(args: string[]): { paths: string[]; nodeArgs: string[] } {
-  const paths: string[] = [];
-  const nodeArgs: string[] = [];
-  for (let index = 0; index < args.length; index += 1) {
-    const arg = args[index]!;
-    nodeArgs.push(arg);
-    const flag = arg.includes("=") ? arg.slice(0, arg.indexOf("=")) : arg;
-    if (NODE_TEST_FLAGS_WITH_VALUES.has(flag) && !arg.includes("=") && args[index + 1] !== undefined) {
-      nodeArgs.push(args[++index]!);
-    } else if (!arg.startsWith("-")) {
-      nodeArgs.pop();
-      paths.push(arg);
-    }
-  }
-  return { paths, nodeArgs };
+  return result.code;
 }
 
 async function printTokens(input: string): Promise<void> {
@@ -384,12 +346,12 @@ function createProgram(): Command {
   });
 
   const testCommand = program.command("test");
-  testCommand.description(`Discover and run .test${LANGUAGE_FILE_EXTENSION} files with Node's test runner`);
+  testCommand.description(`Run .test${LANGUAGE_FILE_EXTENSION} files and forward Node test flags such as --test-reporter dot`);
   testCommand.allowUnknownOption(true);
   testCommand.argument("[paths...]", "Test files or directories", []);
   testCommand.actionStrings(async (args: string[]): Promise<void> => {
-    const testArguments = splitTestArguments(args);
-    await runTests(testArguments.paths, testArguments.nodeArgs);
+    const { runTests } = await import("./testRunner");
+    await runTests(args, compileTestSource);
   });
 
   const tokensCommand = program.command("tokens");

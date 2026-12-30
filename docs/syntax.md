@@ -2414,7 +2414,21 @@ let filtered = [1, if (enabled) 2, 3]
 
 ### Object literals
 
-Object literals support explicit properties, shorthand properties, spread properties, computed keys, string literal keys, number literal keys, optional trailing commas, and later properties override earlier spread properties during semantic shape inference:
+Object literals support explicit properties, shorthand properties, spread properties, computed keys, string literal keys, number literal keys, and optional trailing commas. Later properties override earlier spread properties during semantic shape inference.
+
+When the expected type has a complete, closed set of fields, each directly
+written key must belong to that set. For example, given `interface State { entry: string }`,
+`val state: State = { entry: "ok", extra: 1 }` reports an error on `extra`.
+The check also applies to quoted keys, numeric keys, shorthand bindings and
+computed names that the checker can resolve statically. A key may belong to
+any object alternative of a union. An open string index accepts additional
+keys. Properties introduced by a spread or an existing variable still
+participate in ordinary structural assignment.
+
+An unbound shorthand such as `{ en }` reports the missing variable. Until the
+literal contains an independently checkable field, that unresolved name
+does not cause a second error about the shape of the whole object. A literal
+such as `{ entry: 1, en }` still reports the incompatible type of `entry`.
 
 Spread operands may be statically typed as `any`, `unknown`, `object`, a named
 object type, or an inferred object literal shape. `any` is accepted because its

@@ -16,10 +16,7 @@ import (
 	"github.com/soywiz/vexascript/vexa-go/compiler/syntax"
 )
 
-var testFlagsWithValues = []string{
-	"--test-concurrency", "--test-name-pattern", "--test-reporter", "--test-reporter-destination",
-	"--test-shard", "--test-skip-pattern", "--test-timeout",
-}
+var testFlagsWithValues = strings.Fields(vexascript.TestFlagsWithValues)
 
 func splitTestArguments(args []string) (roots, flags []string) {
 	separator := slices.Index(args, "--")

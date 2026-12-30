@@ -9,9 +9,9 @@ import { monotonicNow, roundedMilliseconds } from "../../compiler/utils/time";
 import {
   ambientDeclarationsForProject,
   createBundledModuleArtifacts,
-  ensureRuntimeDependencies,
   resolveProjectForSource
 } from "../cliShared";
+import { ensureRuntimeDependencies } from "../deps";
 
 interface CompilationPhaseTimings {
   parseMs: number;
@@ -189,7 +189,7 @@ export async function startServeSession(options: ServeOptions): Promise<RunningS
   const publicRoot = resolve(rootDir, "public");
   const publicDirectory = await stat(publicRoot).catch(() => null);
   const hasPublicDirectory = publicDirectory?.isDirectory() === true;
-  await ensureRuntimeDependencies(bundleInput, project);
+  await ensureRuntimeDependencies(project);
   const ambientDeclarations = await ambientDeclarationsForProject(bundleInput, project);
   const { createModuleGraphIncrementalCache } = await import("../../compiler/modulegraph/moduleGraph");
   const { createNodeModuleBundleIncrementalCache } = await import("../nodeModuleBundle");

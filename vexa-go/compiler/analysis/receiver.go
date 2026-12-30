@@ -1,6 +1,7 @@
 package analysis
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 
@@ -200,7 +201,12 @@ func (r *Result) call(node *syntax.Call, s *scope, expected typeMember) string {
 			signature, origin, alternateInterface = selected, owner, true
 		}
 	}
-	if r.objectValueTypes != nil && r.ImplicitConstructors[node] {
+	// A function with an inferred result may have no invocation signature.
+	// Its declared parameter types still provide context for object literals.
+	objectArgument := slices.ContainsFunc(node.Args, func(argument syntax.Node) bool {
+		return objectLiteralForExpression(argument) != nil
+	})
+	if r.ImplicitConstructors[node] && objectArgument {
 		if name, ok := node.Callee.(*syntax.Identifier); ok {
 			if class, owner := s.classType(name.Name); class != nil {
 				if parameters, known := classConstructorParameters(class); known {
@@ -214,15 +220,16 @@ func (r *Result) call(node *syntax.Call, s *scope, expected typeMember) string {
 			}
 		}
 	}
-	if r.objectTypes != nil && len(signature.typeParameters) == 0 {
-		if name, ok := node.Callee.(*syntax.Identifier); ok {
-			if binding := r.Bindings[name]; binding != nil {
-				if function, ok := binding.Declaration.(*syntax.Function); ok && !binding.overloaded {
-					signature.parameters, origin = function.Parameters, binding.declaredIn
-				} else if len(signature.parameters) == 0 && len(node.Args) > 0 {
-					// An inferred return type can leave the call without its
-					// parameter context. Resolve it in the provider's scope.
-					if item, owner := r.importedCalleeType(name, s); owner != nil && !item.PackageDependency {
+	if len(signature.typeParameters) == 0 && objectArgument {
+		name := calleeIdentifier(node.Callee)
+		if binding := r.Bindings[name]; binding != nil && !binding.overloaded {
+			switch binding.Declaration.(type) {
+			case *syntax.Function, *syntax.Method:
+				declared, owner := r.declaredCallSignature(node.Callee, binding, s)
+				signature.parameters, origin = declared.parameters, owner
+			case *syntax.Import:
+				if len(signature.parameters) == 0 {
+					if item, owner := r.importedCalleeType(node.Callee, s); owner != nil && !item.PackageDependency {
 						if function, ok := item.Declaration.(*syntax.Function); ok && len(function.TypeParameters) == 0 {
 							signature.parameters, origin = function.Parameters, owner.importScope(item)
 						}
@@ -285,7 +292,11 @@ func (r *Result) call(node *syntax.Call, s *scope, expected typeMember) string {
 					argumentScope = callbackArgumentScope(contextual, signature.typeParameters, inferred)
 				}
 			}
-			r.expressionInContext(argument, s, false, typeMember{name: parameter.TypeAnnotation.Name, scope: argumentScope})
+			target := typeMember{name: parameter.TypeAnnotation.Name, scope: argumentScope}
+			if objectLiteralForExpression(argument) != nil {
+				target = r.objectArgumentContext(node, index, s, target)
+			}
+			r.expressionInContext(argument, s, false, target)
 			if inferred != nil {
 				if standardArrayCall && index == 0 {
 					r.arrayFromArguments(node, signature, s, inferred)
@@ -310,7 +321,7 @@ func (r *Result) call(node *syntax.Call, s *scope, expected typeMember) string {
 	if alternateInterface {
 		r.validateCallSignature(node, signature, origin, s)
 	} else {
-		r.validateLocalCall(node, s)
+		r.validateLocalCall(node, s, objectArgument)
 	}
 	if inferred != nil && !r.skipTypeChecks {
 		if standardArrayCall {

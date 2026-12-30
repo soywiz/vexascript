@@ -205,14 +205,12 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 		r.trackScope(node, local)
 		r.statements(node.Body, local)
 	case *syntax.Expression:
-		returned := node.Kind == syntax.ReturnStatement
-		if returned {
-			r.checkReturnContext(node, s)
+		if node.Kind == syntax.ReturnStatement {
+			r.visitReturn(node, s)
+			break
 		}
-		actual := r.expressionWithAwait(node.Expression, s, returned)
-		if returned {
-			r.checkReturn(node, actual, s.returns)
-		} else if call, ok := node.Expression.(*syntax.Call); ok && node.Kind == syntax.ExpressionStatement {
+		r.expression(node.Expression, s)
+		if call, ok := node.Expression.(*syntax.Call); ok && node.Kind == syntax.ExpressionStatement {
 			r.narrowAssertionCall(call, s)
 		} else if binary, ok := node.Expression.(*syntax.Binary); ok {
 			if binary.Operator == "=" {
@@ -882,30 +880,12 @@ func (r *Result) visitExpression(node syntax.Node, s *scope, preservePromise boo
 	case *syntax.JSXAttribute:
 		r.expression(node.Value, s)
 	case *syntax.Object:
-		if r.objectTypes != nil && expected.scope != nil {
-			r.objectTypes[node] = expected
-		}
-		for _, property := range node.Properties {
-			var field typeMember
-			if entry, ok := property.(*syntax.ObjectEntry); ok && !entry.Computed && expected.scope != nil {
-				if name := objectPropertyName(entry.Key); name != "" {
-					field, _ = expected.at(name, make(map[aliasReference]bool))
-				}
-			}
-			r.expressionInContext(property, s, false, field)
-		}
-		valueType = "object"
-		if shape := r.inferenceType(node, s); shape.scope != nil {
-			r.typeMembers[node] = shape
-		}
+		valueType = r.visitObjectLiteral(node, s, expected)
 	case *syntax.ObjectEntry:
 		if node.Accessor != "" {
-			name := objectPropertyName(node.Key)
-			if node.Computed {
-				name = computedObjectKey(node.Key, s)
-				if name == "" {
-					name = "[computed]"
-				}
+			name := staticObjectPropertyName(node, s)
+			if name == "" {
+				name = "[computed]"
 			}
 			r.checkAccessorArity(node.Accessor, propertyKey(name), node.Key, node.Value.(*syntax.FunctionValue).Parameters)
 		}
@@ -1021,10 +1001,10 @@ func (r *Result) visitExpression(node syntax.Node, s *scope, preservePromise boo
 			valueType = elseType
 		}
 	case *syntax.Expression:
-		valueType = r.expressionWithAwait(node.Expression, s, node.Kind == syntax.ReturnStatement)
 		if node.Kind == syntax.ReturnStatement {
-			r.checkReturnContext(node, s)
-			r.checkReturn(node, valueType, s.returns)
+			r.visitReturn(node, s)
+		} else {
+			valueType = r.expression(node.Expression, s)
 		}
 		if node.Kind == syntax.ReturnStatement || node.Kind == syntax.ThrowStatement {
 			valueType = "never"

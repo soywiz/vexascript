@@ -1,0 +1,24 @@
+interface Base<T> { entry: T }
+interface State extends Base<string> { width?: number }
+interface Alternative { label: string }
+interface Parent { child: State }
+interface Open { [key: string]: string; entry: string }
+type Pair = { entry: string }
+class Position(val x: number) {}
+function draw(state: State) { console.log(state.entry) }
+val extra = 1
+val key = "extra"
+val plain: State = { entry: "x", extra: 1 }
+val shorthand: State = { entry: "x", extra }
+val quoted: State = { entry: "x", "extra": 1 }
+val computed: State = { entry: "x", [key]: 1 }
+val nested: Parent = { child: { entry: "x", extra: 1 } }
+val check = { entry: "x", extra: 1 } satisfies State
+val pair: Pair = { entry: "x", extra: 1 }
+val data: State | Alternative = { entry: "x", label: "y", extra: 1 }
+val partial: Partial<Pair> = { entry: "x", extra: 1 }
+val position: Position = { x: 1, extra: 2 }
+draw({ entry: "x", extra: 1 })
+val fromSpread: State = { entry: "x", ...{ extra: 1 } }
+val flexible: Open = { entry: "x", extra: "y" }
+val record: Record<string, number> = { extra: 1 }

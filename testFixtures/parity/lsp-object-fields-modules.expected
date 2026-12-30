@@ -1,0 +1,6 @@
+{"id":1,"result":{"serverInfo":{"name":"VexaScript","version":"@VERSION@"}}}
+{"id":2,"result":[{"label":"left","kind":5,"detail":"Object property: string","sortText":"0-0000-left","insertText":"left: ","command":{"title":"Trigger suggest","command":"editor.action.triggerSuggest"}}]}
+{"id":3,"result":[{"label":"right","kind":5,"detail":"Object property: string","sortText":"0-0000-right","insertText":"right: ","command":{"title":"Trigger suggest","command":"editor.action.triggerSuggest"}}]}
+{"id":4,"result":{"contents":{"kind":"markdown","value":"```typescript\nleft: string\n```"},"range":{"start":{"line":2,"character":7},"end":{"line":2,"character":11}}}}
+{"id":5,"result":{"contents":{"kind":"markdown","value":"```typescript\nright: string\n```"},"range":{"start":{"line":3,"character":8},"end":{"line":3,"character":13}}}}
+{"id":6,"result":null}

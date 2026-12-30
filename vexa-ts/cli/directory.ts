@@ -4,7 +4,8 @@ import { LANGUAGE_FILE_EXTENSION, replaceLanguageExtension } from "../compiler/l
 import { loadProject } from "../compiler/project/project";
 import { basename, dirname, extname, resolve } from "../compiler/utils/path";
 import { vfs } from "../compiler/vfs";
-import { createBundledModuleArtifacts, ensureRuntimeDependencies } from "./cliShared";
+import { createBundledModuleArtifacts } from "./cliShared";
+import { ensureRuntimeDependencies } from "./deps";
 import { JsxOptions, printDiagnostics } from "./compile";
 
 class CopyDirectoryOptions {
@@ -117,7 +118,7 @@ export async function buildDirectory(
   if (!bundleInput) {
     throw new Error(`No bundle entrypoint provided. Add "entrypoint" to ${rootDir}/vexascript.json`);
   }
-  await ensureRuntimeDependencies(bundleInput, project);
+  await ensureRuntimeDependencies(await loadProject(bundleInput));
   const outputDir = resolve(process.cwd(), out ?? project?.buildOutputDir ?? resolve(rootDir, "dist"));
   if (outputDir === rootDir) {
     throw new Error(`Build output directory must not be the project root: ${outputDir}`);

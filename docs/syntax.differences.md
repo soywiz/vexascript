@@ -159,6 +159,12 @@ Both languages allow `const read = () => score` before a local
 
 ### TypeScript-compatible contextual inference
 
+As in TypeScript, a fresh object literal can have an excess property even
+when it supplies every required field. Both VexaScript backends check
+explicit keys against the expected type, including in `satisfies`
+expressions. Extra fields supplied through a spread are allowed. While you
+type a shorthand such as `{ en }`, an undefined name is reported once.
+
 As in TypeScript, generic methods can shadow type parameters of a class or
 interface. In `reduce` and `reduceRight` the initial value can supply an
 accumulator type different from the array element type.

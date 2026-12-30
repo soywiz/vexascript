@@ -1,0 +1,6 @@
+import type { Kind } from "./kinds.vx"
+interface Config { source: string; delay?: number }
+export interface Options extends Omit<Config, "source"> { kind: Kind }
+export class Handler {
+    draw(options: Options): string { return options.kind }
+}

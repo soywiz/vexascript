@@ -254,6 +254,29 @@ func (r *Result) selectReceiverOverload(call *syntax.Call, caller *scope) *Bindi
 	return &resolved
 }
 
+// An object literal needs context before its values have been checked. Until
+// overload selection, a key accepted by any viable signature is a candidate.
+func (r *Result) objectArgumentContext(call *syntax.Call, index int, caller *scope, expected typeMember) typeMember {
+	imported, owner := r.importedCalleeType(call.Callee, caller)
+	if len(imported.AmbientSignatures) < 2 {
+		return expected
+	}
+	var names []string
+	for _, signature := range imported.AmbientSignatures {
+		parameters := syntax.ValueParameters(signature.Parameters)
+		if !matchesCallableArity(parameters, len(call.Args)) {
+			continue
+		}
+		if parameter := callParameter(parameters, call.Args[index], index); parameter != nil {
+			names = append(names, typeName(parameter.TypeAnnotation, "any"))
+		}
+	}
+	if len(names) == 0 {
+		return expected
+	}
+	return typeMember{name: strings.Join(names, " | "), scope: owner.importScope(imported)}
+}
+
 func (r *Result) selectedAmbientOverload(call *syntax.Call, caller *scope) (*syntax.Function, *scope) {
 	imported, owner := r.importedCalleeType(call.Callee, caller)
 	if owner == nil || len(imported.AmbientSignatures) < 2 {

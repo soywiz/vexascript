@@ -1,3 +1,7 @@
+import {
+  inferObjectLiteralType, staticObjectPropertyName, typeAllowsAdditionalObjectProperties,
+  typeHasCompleteKnownObjectShape
+} from "./objectLiterals";
 import { checkArithmetic, inferArithmeticType } from "./arithmetic";
 import { captureFunctionSignature, functionParameterType } from "./callableBodies";
 import { isDomNodeAssignableToContainerLikeType } from "./domMembers";
@@ -59,7 +63,7 @@ import {
   type AnalysisType, ArrayType, BuiltinType, type BuiltinTypeName, FunctionType, FunctionTypeParameter,
   NamedType, ObjectType, RangeType, TupleType, UnionType, IntersectionType, BUILTIN_TYPE_NAMES, UNKNOWN_TYPE,
   arrayType, builtinType, functionType, intersectionType, isSameType, isUnknownType, literalType, namedType,
-  namedTypeArgument, objectType, objectTypeWithProperties, rangeType, tupleFromAnnotation, unionFromAnnotation,
+  namedTypeArgument, objectTypeWithProperties, rangeType, tupleFromAnnotation, unionFromAnnotation,
   tupleType, typeToString, unionType, UnknownType, LiteralType
 } from "./types";
 import {
@@ -95,7 +99,7 @@ import { getVexaScriptRuntimeProgram } from "compiler/runtime/vexascriptDeclarat
 import {
   declarationIndexForStatements, ExternalDeclarationIndex, type ExternalDeclarationPath
 } from "./declarationIndex";
-import { walkAst } from "compiler/syntax/traversal";
+import { unwrapExportedDeclaration, walkAst } from "compiler/syntax/traversal";
 import {
   boxedInterfaceNameForBuiltin, expressionSnippet, typeToDiagnosticLabel
 } from "./typeDisplay";
@@ -104,7 +108,7 @@ import {
   isDynamicPropertyName, isReadonlyPropertyName, normalizeIndexSignaturePropertyName,
   normalizePropertyName, classMemberAccess, propertyEntries, propertyTypeAllowsUndefined,
   propertyTypeFrom, propertyTypeWithoutUndefined, toReadonlyPropertyName,
-  objectTypeTextHasDynamicProperties, objectPropertiesHaveDynamicKeys, staticComputedPropertyName,
+  staticComputedPropertyName,
   propertyTypeWithUndefined
 } from "./propertyNames";
 import {
@@ -267,8 +271,8 @@ export class TypeChecker {
   private readonly topLevelTypeAliases = new Map<string, AnalysisType>();
   readonly expressionTypes: Map<Node, AnalysisType> = new Map();
   private readonly declaredIdentifierTypesByNode = new WeakMap<Node, AnalysisType>();
-  private readonly contextualObjectLiteralProperties: Map<ObjectLiteral, ReadonlyMap<string, AnalysisType>> = new Map();
-  private readonly contextualObjectLiteralPropertyOwnerTypeNames: Map<ObjectLiteral, ReadonlyMap<string, string>> = new Map();
+  readonly contextualObjectLiteralProperties: Map<ObjectLiteral, ReadonlyMap<string, AnalysisType>> = new Map();
+  readonly contextualObjectLiteralPropertyOwnerTypeNames: Map<ObjectLiteral, ReadonlyMap<string, string>> = new Map();
   private readonly autoAwaitExpressions: Set<Node> = new Set();
   private readonly asyncForStatements: Set<Node> = new Set();
   private readonly narrowedScopes: Scope[] = [];
@@ -427,8 +431,8 @@ export class TypeChecker {
     this.collectEnumStatements(program.body, this.nonExternalNamedTypeNames);
     collectNamespaceStatements(this, program.body, this.nonExternalNamedTypeNames);
     if (program.body.some((statement) => statement instanceof ImportStatement || statement instanceof ExportStatement)) {
-      for (const statement of program.body) {
-        if (statement instanceof InterfaceStatement && statement.declared !== true) {
+      for (const statement of declarationIndexForStatements(program.body).interfaces) {
+        if (statement.declared !== true) {
           const name = statement.name.name;
           if (!this.privateModuleInterfaces.has(name)) {
             this.interfaceStatementsByName.delete(name);
@@ -1248,95 +1252,50 @@ export class TypeChecker {
       }, this.typeParameterConstraintMap(statement.typeParameters ?? [], scope));
       return;
     }
-    if (statement.declarations && statement.declarations.length > 0) {
-      for (const declaration of statement.declarations) {
-        this.validateVarDeclaration(
-          statement.declarationKind,
-          statement.declared,
-          !!declaration.initializer,
-          !!declaration.delegate,
-          !!declaration.typeAnnotation,
-          declaration.name
-        );
-        const explicitType = this.resolveTypeAnnotation(declaration.typeAnnotation, scope);
-        const delegateType = declaration.delegate
-          ? this.visitExpression(declaration.delegate, scope)
-          : undefined;
-        const delegatedType = delegateType ? delegateValueType(this, delegateType) : undefined;
-        const initializerType = declaration.initializer
-          ? this.visitExpression(declaration.initializer, scope, explicitType)
-          : delegatedType;
-        if (
-          explicitType &&
-          initializerType &&
-          !isUnknownType(explicitType) &&
-          !isUnknownType(initializerType) &&
-          !this.isTypeAssignable(initializerType, explicitType)
-        ) {
-          this.reportTypeMismatch(initializerType, explicitType, declaration.name, declaration.initializer ?? declaration.delegate);
-        }
-        this.visitBindingExpressions(declaration.name, scope);
-        if (declaration.delegate) {
-          validateVariableDelegateType(this, delegateType ?? UNKNOWN_TYPE, declaration.delegate);
-          if (bindingIdentifiers(declaration.name).length !== 1) {
-            this.issues.push({
-              message: "Delegated variables must use a single identifier binding",
-              node: declaration.name
-            });
-          }
-        }
-        const inferredType = explicitType ?? initializerType ?? UNKNOWN_TYPE;
-        this.validateBindingPatternSource(declaration.name, inferredType);
-        this.ensureVariableBindingSymbols(scope, declaration, statement.declarationKind, inferredType);
-        this.updateBindingSymbolTypes(scope, declaration.name, inferredType);
-        if (declaration.initializer) {
-          this.applyExpressionContinuationNarrowings(declaration.initializer, scope);
+    const declarations = statement.declarations?.length ? statement.declarations : [statement];
+    for (const declaration of declarations) {
+      this.validateVarDeclaration(
+        statement.declarationKind,
+        statement.declared,
+        !!declaration.initializer,
+        !!declaration.delegate,
+        !!declaration.typeAnnotation,
+        declaration.name
+      );
+      const explicitType = this.resolveTypeAnnotation(declaration.typeAnnotation, scope);
+      const delegateType = declaration.delegate
+        ? this.visitExpression(declaration.delegate, scope)
+        : undefined;
+      const delegatedType = delegateType ? delegateValueType(this, delegateType) : undefined;
+      const initializerType = declaration.initializer
+        ? this.visitExpression(declaration.initializer, scope, explicitType)
+        : delegatedType;
+      if (
+        explicitType &&
+        initializerType &&
+        !isUnknownType(explicitType) &&
+        !isUnknownType(initializerType) &&
+        !this.isTypeAssignable(initializerType, explicitType)
+      ) {
+        this.reportTypeMismatch(initializerType, explicitType, declaration.name, declaration.initializer ?? declaration.delegate);
+      }
+      this.visitBindingExpressions(declaration.name, scope);
+      if (declaration.delegate) {
+        validateVariableDelegateType(this, delegateType ?? UNKNOWN_TYPE, declaration.delegate);
+        if (bindingIdentifiers(declaration.name).length !== 1) {
+          this.issues.push({
+            message: "Delegated variables must use a single identifier binding",
+            node: declaration.name
+          });
         }
       }
-      return;
-    }
-
-    this.validateVarDeclaration(
-      statement.declarationKind,
-      statement.declared,
-      !!statement.initializer,
-      !!statement.delegate,
-      !!statement.typeAnnotation,
-      statement.name
-    );
-    const explicitType = this.resolveTypeAnnotation(statement.typeAnnotation, scope);
-    const delegateType = statement.delegate
-      ? this.visitExpression(statement.delegate, scope)
-      : undefined;
-    const delegatedType = delegateType ? delegateValueType(this, delegateType) : undefined;
-    const initializerType = statement.initializer
-      ? this.visitExpression(statement.initializer, scope, explicitType)
-      : delegatedType;
-    if (
-      explicitType &&
-      initializerType &&
-      !isUnknownType(explicitType) &&
-      !isUnknownType(initializerType) &&
-      !this.isTypeAssignable(initializerType, explicitType)
-    ) {
-      this.reportTypeMismatch(initializerType, explicitType, statement.name, statement.initializer ?? statement.delegate);
-    }
-    this.visitBindingExpressions(statement.name, scope);
-    if (statement.delegate) {
-      validateVariableDelegateType(this, delegateType ?? UNKNOWN_TYPE, statement.delegate);
-      if (bindingIdentifiers(statement.name).length !== 1) {
-        this.issues.push({
-          message: "Delegated variables must use a single identifier binding",
-          node: statement.name
-        });
+      const inferredType = explicitType ?? initializerType ?? UNKNOWN_TYPE;
+      this.validateBindingPatternSource(declaration.name, inferredType);
+      this.ensureVariableBindingSymbols(scope, declaration, statement.declarationKind, inferredType);
+      this.updateBindingSymbolTypes(scope, declaration.name, inferredType);
+      if (declaration.initializer) {
+        this.applyExpressionContinuationNarrowings(declaration.initializer, scope);
       }
-    }
-    const inferredType = explicitType ?? initializerType ?? UNKNOWN_TYPE;
-    this.validateBindingPatternSource(statement.name, inferredType);
-    this.ensureVariableBindingSymbols(scope, statement, statement.declarationKind, inferredType);
-    this.updateBindingSymbolTypes(scope, statement.name, inferredType);
-    if (statement.initializer) {
-      this.applyExpressionContinuationNarrowings(statement.initializer, scope);
     }
   }
 
@@ -1585,7 +1544,18 @@ export class TypeChecker {
         const signature = captureFunctionSignature(this, statement.parameters, functionScope, statement.typeParameters ?? [], statement.returnType?.name);
         const fnType = signature(returnType);
         const existingSymbolType = scope.symbols.get(statement.name.name)?.type;
-        if ((statement.missingBody !== true || statement.declared === true) && !(existingSymbolType instanceof UnionType)) {
+        if (existingSymbolType instanceof UnionType) {
+          // Replace only this overload. Same-name interfaces from another module
+          // must never be merged into the parameter or return types.
+          const slot = existingSymbolType.types.findIndex((candidate) =>
+            candidate instanceof FunctionType && candidate.boundDeclaration === statement
+          );
+          if (slot >= 0) {
+            const entries = existingSymbolType.types.slice();
+            entries[slot] = fnType;
+            updateSymbolType(scope, statement.name.name, unionType(entries));
+          }
+        } else if (statement.missingBody !== true || statement.declared === true) {
           updateSymbolType(scope, statement.name.name, fnType);
         }
 
@@ -1738,7 +1708,7 @@ export class TypeChecker {
     }, this.typeParameterConstraintMap(statement.typeParameters ?? [], scope));
   }
 
-  private validateAccessorArity(kind: string | undefined, name: string, key: Node, parameters: FunctionParameter[]): void {
+  validateAccessorArity(kind: string | undefined, name: string, key: Node, parameters: FunctionParameter[]): void {
     const arity = parameters.length - (parameters[0]?.thisParameter ? 1 : 0);
     if (kind === "get" && arity !== 0) {
       this.issues.push({ message: `Getter '${name}' cannot declare parameters`, node: key });
@@ -2621,8 +2591,8 @@ export class TypeChecker {
       const properties = this.membersForType(member);
       const property = properties?.get(propertyName);
       if (truthy) {
-        const knownShape = member instanceof ArrayType || this.typeHasCompleteKnownObjectShape(member);
-        return property !== undefined || !knownShape || this.typeAllowsAdditionalObjectProperties(member);
+        const knownShape = member instanceof ArrayType || typeHasCompleteKnownObjectShape(this, member);
+        return property !== undefined || !knownShape || typeAllowsAdditionalObjectProperties(this, member);
       }
       return !property || this.isTypeAssignable(builtinType("undefined"), property);
     });
@@ -4519,7 +4489,7 @@ export class TypeChecker {
         result = builtinType("undefined");
         break;
       case NodeKind.ObjectLiteral:
-        result = this.inferObjectLiteralType(expression as ObjectLiteral, scope, expectedType);
+        result = inferObjectLiteralType(this, expression as ObjectLiteral, scope, expectedType);
         break;
       case NodeKind.ArrowFunctionExpression: {
         const arrow = expression as ArrowFunctionExpression;
@@ -4547,7 +4517,7 @@ export class TypeChecker {
             ));
           }
           if (arrow.contextualObjectLiteral && !expectedFunctionType) {
-            return this.inferObjectLiteralType(arrow.contextualObjectLiteral, scope, expectedType);
+            return inferObjectLiteralType(this, arrow.contextualObjectLiteral, scope, expectedType);
           }
           const arrowScope = this.createFunctionLikeExpressionScope(scope, arrow, arrow.parameters, expectedFunctionType);
           const valueParameters = this.contextualValueParameters(arrow, arrow.parameters, expectedFunctionType);
@@ -6310,25 +6280,15 @@ export class TypeChecker {
     const qualifiedBaseName = contextualNamespace === "Intl" && !parsed.baseName.includes(".")
       ? `${contextualNamespace}.${parsed.baseName}`
       : parsed.baseName;
-    if (qualifiedBaseName !== parsed.baseName && this.knownNamedTypeExists(qualifiedBaseName)) {
-      let resolved: AnalysisType = namedType(qualifiedBaseName, resolvedTypeArguments);
+    const baseName = qualifiedBaseName !== parsed.baseName && this.knownNamedTypeExists(qualifiedBaseName)
+      ? qualifiedBaseName : parsed.baseName;
+    if (this.knownNamedTypeExists(baseName)) {
+      let resolved: AnalysisType = namedType(baseName, resolvedTypeArguments, this.scopedInterface(baseName));
       for (let i = 0; i < parsed.arrayDepth; i += 1) {
         resolved = arrayType(resolved);
       }
-      if (typeContainsTypeParameterReference(resolved, localTypeParameterNames)) {
-        return resolved;
-      }
-      return this.expandTypeAliases(resolved);
-    }
-    if (this.knownNamedTypeExists(parsed.baseName)) {
-      let resolved: AnalysisType = namedType(parsed.baseName, resolvedTypeArguments);
-      for (let i = 0; i < parsed.arrayDepth; i += 1) {
-        resolved = arrayType(resolved);
-      }
-      if (typeContainsTypeParameterReference(resolved, localTypeParameterNames)) {
-        return resolved;
-      }
-      return this.expandTypeAliases(resolved);
+      return typeContainsTypeParameterReference(resolved, localTypeParameterNames)
+        ? resolved : this.expandTypeAliases(resolved);
     }
     return this.typeFromTypeNameLoose(typeName);
   }
@@ -6658,7 +6618,7 @@ export class TypeChecker {
             continue;
           }
           const objectProperty = property as ObjectProperty;
-          const propertyName = this.staticObjectPropertyName(objectProperty);
+          const propertyName = staticObjectPropertyName(this, objectProperty);
           if (!propertyName) {
             continue;
           }
@@ -6871,7 +6831,7 @@ export class TypeChecker {
       : null;
   }
 
-  private contextualObjectLiteralExpectedType(expectedType: AnalysisType): AnalysisType | null {
+  contextualObjectLiteralExpectedType(expectedType: AnalysisType): AnalysisType | null {
     if (expectedType instanceof NamedType && this.isActiveTypeParameter(expectedType.name)) {
       const constraint = this.activeTypeParameterConstraint(expectedType.name);
       if (constraint && !isSameType(constraint, expectedType)) {
@@ -11159,7 +11119,7 @@ export class TypeChecker {
           continue;
         }
         const keyType = property.computed ? this.visitExpression(property.key, scope) : undefined;
-        const key = this.staticObjectPropertyName(property, keyType, scope);
+        const key = staticObjectPropertyName(this, property, keyType, scope);
         if (key !== undefined) excluded.add(key);
         const member = key !== undefined ? this.memberTypeFromObjectType(source, key) : undefined;
         this.visitDestructuringWrite(property.value, member ?? UNKNOWN_TYPE, scope);
@@ -11830,158 +11790,6 @@ export class TypeChecker {
     return arrayType(inferredElementType ?? expectedElementType ?? UNKNOWN_TYPE);
   }
 
-  private inferObjectLiteralType(
-    objectLiteral: ObjectLiteral,
-    scope: Scope,
-    expectedType?: AnalysisType
-  ): AnalysisType {
-    const expectedProperties = this.expectedObjectProperties(expectedType);
-    if (!this.diagnosticsOnly && expectedProperties) {
-      this.contextualObjectLiteralProperties.set(objectLiteral, new Map(expectedProperties));
-    }
-    if (objectLiteral.properties.length === 0) {
-      return objectType();
-    }
-
-    const allowsAdditionalProperties = this.expectedObjectLiteralAllowsAdditionalProperties(expectedType);
-    const canReportUnknownProperties = this.canReportUnknownObjectLiteralProperties(expectedType);
-    const properties = new Map<string, AnalysisType>();
-    let receiverProperties: Map<string, AnalysisType> | undefined;
-    for (const property of objectLiteral.properties) {
-      if (property instanceof ObjectSpreadProperty) {
-        const spreadType = this.visitExpression((property as ObjectSpreadProperty).argument, scope);
-        const spreadProperties = this.objectSpreadProperties(spreadType);
-        if (spreadProperties) {
-          for (const [name, type] of spreadProperties) {
-            properties.set(name, type);
-            receiverProperties?.set(name, type);
-          }
-        } else {
-          this.issues.push({
-            message: `Spread types may only be created from object types; got '${typeToString(spreadType)}'`,
-            node: property
-          });
-        }
-        continue;
-      }
-
-      const objectProperty = property as ObjectProperty;
-      const keyType = objectProperty.computed ? this.visitExpression(objectProperty.key, scope) : undefined;
-      const propertyName = this.staticObjectPropertyName(objectProperty, keyType, scope);
-      if (!this.diagnosticsOnly && propertyName && expectedType) {
-        const resolution = findJsxPropsMemberResolution(this, expectedType, propertyName);
-        if (resolution) {
-          const ownerTypeNames = new Map(
-            this.contextualObjectLiteralPropertyOwnerTypeNames.get(objectLiteral) ?? []
-          );
-          ownerTypeNames.set(propertyName, resolution.ownerTypeName);
-          this.contextualObjectLiteralPropertyOwnerTypeNames.set(objectLiteral, ownerTypeNames);
-        }
-      }
-      let propertyScope = scope;
-      if (objectProperty.value instanceof FunctionExpression) {
-        if (objectProperty.accessorKind) {
-          this.validateAccessorArity(objectProperty.accessorKind, propertyName ?? "[computed]", objectProperty.key, objectProperty.value.parameters);
-        }
-        // Methods run after construction. Seed the receiver with later fields
-        // without visiting their initializers twice or changing spread order.
-        if (!expectedType && !receiverProperties) {
-          receiverProperties = new Map(properties);
-          for (const field of objectLiteral.properties) {
-            if (!(field instanceof ObjectProperty)) continue;
-            const key = this.staticObjectPropertyName(field, undefined, scope);
-            if (key !== undefined && !receiverProperties.has(key)) {
-              receiverProperties.set(key, this.inferLooseInitializerType(field.value) ?? UNKNOWN_TYPE);
-            }
-          }
-        }
-        const receiver = expectedType ?? objectTypeWithProperties(receiverProperties!);
-        const symbol = new AnalysisSymbol("this", "variable", objectProperty, -1, undefined, undefined, undefined, undefined, receiver, typeToString(receiver));
-        propertyScope = new Scope(objectProperty, new Map([["this", symbol]]), [], scope);
-      }
-      let propertyType = this.visitExpression(
-        objectProperty.value,
-        propertyScope,
-        propertyName && expectedProperties ? propertyTypeFrom(expectedProperties, propertyName) : undefined
-      );
-      if (objectProperty.accessorKind && propertyType instanceof FunctionType) {
-        if (objectProperty.accessorKind === "get") {
-          propertyType = propertyType.returnType;
-        } else {
-          // A paired accessor exposes the getter's type for reads in either declaration order.
-          if (propertyName && properties.has(propertyName)) continue;
-          propertyType = propertyType.parameters[0]?.type ?? UNKNOWN_TYPE;
-        }
-      }
-      if (propertyName) {
-        if (
-          expectedProperties
-          && canReportUnknownProperties
-          && propertyTypeFrom(expectedProperties, propertyName) === undefined
-          && !allowsAdditionalProperties
-        ) {
-          this.issues.push({
-            message: `Object literal property '${propertyName}' does not exist in type '${typeToString(expectedType!)}'`,
-            node: objectProperty.key
-          });
-        }
-        properties.set(propertyName, propertyType);
-        receiverProperties?.set(propertyName, propertyType);
-      }
-    }
-    return objectTypeWithProperties(properties);
-  }
-
-  private objectSpreadProperties(source: AnalysisType): ReadonlyMap<string, AnalysisType> | undefined {
-    const type = this.expandTypeAliases(source);
-    if (type instanceof ObjectType) return type.properties;
-    if (type instanceof NamedType) return this.resolveNamedTypeMembers(type) ?? new Map();
-    if (isUnknownType(type) || (type instanceof BuiltinType && (type.name === "any" || type.name === "object"))) {
-      return new Map();
-    }
-    if (!(type instanceof UnionType)) return undefined;
-
-    const alternatives: ReadonlyMap<string, AnalysisType>[] = [];
-    const names = new Set<string>();
-    for (const member of type.types) {
-      const properties = this.objectSpreadProperties(member);
-      if (!properties) return undefined;
-      alternatives.push(properties);
-      for (const name of properties.keys()) names.add(normalizePropertyName(name));
-    }
-    const result = new Map<string, AnalysisType>();
-    for (const name of names) {
-      result.set(name, combineTypes(alternatives.map((properties) =>
-        propertyTypeFrom(properties, name) ?? builtinType("undefined")
-      )));
-    }
-    return result;
-  }
-
-  staticObjectPropertyName(property: ObjectProperty, keyType?: AnalysisType, scope?: Scope): string | undefined {
-    if (property.computed) {
-      if (scope && property.key instanceof Identifier) {
-        const symbol = this.resolve(property.key.name, scope, nodeStartOffset(property.key));
-        if (symbol?.constantKey !== undefined) return symbol.constantKey;
-      }
-      const key = computedPropertyType(property.key, keyType ?? UNKNOWN_TYPE);
-      return key instanceof LiteralType ? String(key.value) : undefined;
-    }
-    if (property.key instanceof Identifier) {
-      return (property.key as Identifier).name;
-    }
-    if (property.key instanceof StringLiteral) {
-      return (property.key as StringLiteral).value;
-    }
-    if (property.key instanceof IntLiteral) {
-      return String((property.key as IntLiteral | FloatLiteral).value);
-    }
-    if (property.key instanceof FloatLiteral) {
-      return String((property.key as IntLiteral | FloatLiteral).value);
-    }
-    return undefined;
-  }
-
   private expectedArrayElementType(expectedType: AnalysisType | undefined): AnalysisType | undefined {
     if (!expectedType || isUnknownType(expectedType)) {
       return undefined;
@@ -12077,196 +11885,6 @@ export class TypeChecker {
     return type instanceof ObjectType ? type.properties : undefined;
   }
 
-  private expectedObjectProperties(
-    expectedType: AnalysisType | undefined
-  ): Map<string, AnalysisType> | undefined {
-    if (!expectedType || isUnknownType(expectedType)) {
-      return undefined;
-    }
-    const contextualExpectedType = this.contextualObjectLiteralExpectedType(expectedType);
-    if (!contextualExpectedType || isUnknownType(contextualExpectedType)) {
-      return undefined;
-    }
-    if (contextualExpectedType instanceof ObjectType) {
-      return new Map((contextualExpectedType as ObjectType).properties);
-    }
-    if (contextualExpectedType instanceof NamedType) {
-      return this.resolveNamedTypeMembers(contextualExpectedType) ?? undefined;
-    }
-    if (contextualExpectedType instanceof IntersectionType) {
-      let merged: Map<string, AnalysisType> | undefined;
-      for (const member of contextualExpectedType.types) {
-        const memberProperties = this.expectedObjectProperties(member);
-        if (!memberProperties) {
-          continue;
-        }
-        if (!merged) {
-          merged = new Map(memberProperties);
-          continue;
-        }
-        for (const [name, type] of memberProperties) {
-          const existing = merged.get(name);
-          merged.set(name, existing ? intersectionType([existing, type]) : type);
-        }
-      }
-      return merged;
-    }
-    if (contextualExpectedType instanceof UnionType) {
-      const memberPropertyMaps: Map<string, AnalysisType>[] = [];
-      for (const member of contextualExpectedType.types) {
-        const properties = this.expectedObjectProperties(member);
-        if (properties !== undefined) memberPropertyMaps.push(properties);
-      }
-      if (memberPropertyMaps.length === 0) {
-        return undefined;
-      }
-      const combined = new Map<string, AnalysisType[]>();
-      for (const properties of memberPropertyMaps) {
-        for (const [name, type] of properties) {
-          const existing = combined.get(name);
-          if (existing) {
-            existing.push(type);
-          } else {
-            combined.set(name, [type]);
-          }
-        }
-      }
-      const merged = new Map<string, AnalysisType>();
-      for (const [name, types] of combined) {
-        merged.set(name, types.length === 1 ? types[0]! : unionType(types));
-      }
-      return merged;
-    }
-    return undefined;
-  }
-
-  private expectedObjectLiteralAllowsAdditionalProperties(expectedType: AnalysisType | undefined): boolean {
-    if (!expectedType || isUnknownType(expectedType)) {
-      return true;
-    }
-    const contextualExpectedType = this.contextualObjectLiteralExpectedType(expectedType);
-    if (!contextualExpectedType || isUnknownType(contextualExpectedType)) {
-      return true;
-    }
-    return this.typeAllowsAdditionalObjectProperties(contextualExpectedType);
-  }
-
-  private canReportUnknownObjectLiteralProperties(expectedType: AnalysisType | undefined): boolean {
-    if (!expectedType || isUnknownType(expectedType)) {
-      return false;
-    }
-    const contextualExpectedType = this.contextualObjectLiteralExpectedType(expectedType);
-    if (!contextualExpectedType || isUnknownType(contextualExpectedType)) {
-      return false;
-    }
-    return this.typeHasCompleteKnownObjectShape(contextualExpectedType);
-  }
-
-  private typeHasCompleteKnownObjectShape(type: AnalysisType): boolean {
-    if (isUnknownType(type)) {
-      return false;
-    }
-    if (type instanceof ObjectType) {
-      const properties = (type as ObjectType).properties;
-      return propertyEntries(properties).length > 0 && !objectPropertiesHaveDynamicKeys(properties);
-    }
-    if (type instanceof BuiltinType) {
-      return false;
-    }
-    if (type instanceof NamedType) {
-      const normalized = this.normalizeLooseNamedType(type);
-      if (normalized !== type) {
-        return this.typeHasCompleteKnownObjectShape(normalized);
-      }
-      return this.namedTypeHasCompleteKnownObjectShape(type, new Set<string>());
-    }
-    if (type instanceof IntersectionType || type instanceof UnionType) {
-      return type.types.every((member) => this.typeHasCompleteKnownObjectShape(member));
-    }
-    return false;
-  }
-
-  private namedTypeHasCompleteKnownObjectShape(
-    type: NamedType,
-    visited: Set<string>
-  ): boolean {
-    const visitKey = typeToString(type);
-    if (visited.has(visitKey)) {
-      return true;
-    }
-    visited.add(visitKey);
-
-    const interfaceStatement = this.interfaceStatementsByName.get(type.name);
-    if (interfaceStatement) {
-      const substitutions = this.typeParameterSubstitutions(interfaceStatement.typeParameters, type);
-      for (const parentType of interfaceStatement.extendsTypes ?? []) {
-        const resolvedParent = this.substituteTypeParameters(
-          this.typeFromTypeNameLoose(parentType.name),
-          substitutions
-        );
-        if (!(resolvedParent instanceof NamedType)) {
-          continue;
-        }
-        if (!this.namedTypeHasCompleteKnownObjectShape(resolvedParent, visited)) {
-          return false;
-        }
-      }
-      return true;
-    }
-
-    const classStatement = this.classStatementsByName.get(type.name);
-    if (classStatement) {
-      const substitutions = this.typeParameterSubstitutions(classStatement.typeParameters, type);
-      if (classStatement.extendsType) {
-        const resolvedParent = this.substituteTypeParameters(
-          this.baseType(classStatement.extendsType),
-          substitutions
-        );
-        if (resolvedParent instanceof NamedType && !this.namedTypeHasCompleteKnownObjectShape(resolvedParent, visited)) {
-          return false;
-        }
-      }
-      for (const implementedType of classStatement.implementsTypes ?? []) {
-        const resolvedInterface = this.substituteTypeParameters(
-          this.typeFromTypeNameLoose(implementedType.name),
-          substitutions
-        );
-        if (resolvedInterface instanceof NamedType && !this.namedTypeHasCompleteKnownObjectShape(resolvedInterface, visited)) {
-          return false;
-        }
-      }
-      return true;
-    }
-
-    return false;
-  }
-
-  private typeAllowsAdditionalObjectProperties(type: AnalysisType): boolean {
-    if (isUnknownType(type)) {
-      return true;
-    }
-    if (type instanceof BuiltinType) {
-      return type.name === "any" || type.name === "unknown" || type.name === "object";
-    }
-    if (type instanceof ObjectType) {
-      const properties = (type as ObjectType).properties;
-      return propertyEntries(properties).length === 0 || objectPropertiesHaveDynamicKeys(properties);
-    }
-    if (type instanceof NamedType) {
-      if (objectTypeTextHasDynamicProperties(type.name)) {
-        return true;
-      }
-      const normalized = this.normalizeLooseNamedType(type);
-      if (normalized !== type) return this.typeAllowsAdditionalObjectProperties(normalized);
-      const members = this.resolveNamedTypeMembers(type);
-      return members?.has("[string]") === true;
-    }
-    if (type instanceof IntersectionType || type instanceof UnionType) {
-      return type.types.some((member) => this.typeAllowsAdditionalObjectProperties(member));
-    }
-    return false;
-  }
-
   private propagateIteratorType(
     iterator: ForStatement["iterator"],
     iteratorType: AnalysisType,
@@ -12319,9 +11937,7 @@ export class TypeChecker {
       ? `${namespacePrefix}.${name}`
       : name;
     for (const statement of statements) {
-      const candidate = statement instanceof ExportStatement
-        ? (statement as ExportStatement).declaration
-        : statement;
+      const candidate = unwrapExportedDeclaration(statement);
       if (!candidate) {
         if (statement instanceof ExportStatement) {
           for (const specifier of (statement as ExportStatement).specifiers ?? []) {
@@ -12633,9 +12249,7 @@ export class TypeChecker {
     namespacePrefix = ""
   ): void {
     for (const statement of statements) {
-      const candidate = statement instanceof ExportStatement
-        ? (statement as ExportStatement).declaration
-        : statement;
+      const candidate = unwrapExportedDeclaration(statement);
       if (!candidate) {
         continue;
       }
@@ -12765,9 +12379,7 @@ export class TypeChecker {
     namespacePrefix = ""
   ): void {
     for (const statement of statements) {
-      const candidate = statement instanceof ExportStatement
-        ? (statement as ExportStatement).declaration
-        : statement;
+      const candidate = unwrapExportedDeclaration(statement);
       if (!candidate) {
         continue;
       }

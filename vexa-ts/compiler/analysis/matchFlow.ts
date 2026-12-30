@@ -1,3 +1,4 @@
+import { staticObjectPropertyName } from "./objectLiterals";
 import {
   ArrayHole, ArrayLiteral, BinaryExpression, BooleanLiteral, CharacterLiteral, Expr, FloatLiteral,
   Identifier, IntLiteral, MatcherBindingPattern, NodeKind, ObjectLiteral, ObjectProperty,
@@ -111,7 +112,7 @@ function matcherPatternType(checker: TypeChecker, pattern: Expr): AnalysisType {
       const properties = new Map<string, AnalysisType>();
       for (const property of (pattern as ObjectLiteral).properties) {
         if (!(property instanceof ObjectProperty)) continue;
-        const name = checker.staticObjectPropertyName(property);
+        const name = staticObjectPropertyName(checker, property);
         if (!name) continue;
         properties.set(name, property.shorthand ? UNKNOWN_TYPE : matcherPatternType(checker, property.value));
       }
@@ -204,7 +205,7 @@ function matcherPatternPossibility(
     let result: "always" | "maybe" = "always";
     for (const property of pattern.properties) {
       if (!(property instanceof ObjectProperty)) return "maybe";
-      const name = checker.staticObjectPropertyName(property);
+      const name = staticObjectPropertyName(checker, property);
       if (!name) return "maybe";
       const propertyType = type.properties.get(name);
       if (!propertyType) return "never";

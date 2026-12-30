@@ -1,0 +1,70 @@
+@WORK@/edge.vx:6:45 - error MYL2000: Object literal property 'extra' does not exist in type 'Base & Side'
+6 val a: Base & Side = { entry: "x", size: 2, extra: 1 }
+                                              ~~~~~
+@WORK@/edge.vx:7:36 - error MYL2000: Object literal property 'extra' does not exist in type 'Base | null'
+7 val b: Base | null = { entry: "x", extra: 1 }
+                                     ~~~~~
+@WORK@/edge.vx:8:31 - error MYL2000: Object literal property 'extra' does not exist in type 'Base | Side'
+8 val c: Choice = { entry: "x", extra: 1 }
+                                ~~~~~
+@WORK@/edge.vx:9:30 - error MYL2000: Object literal property 'extra' does not exist in type '{ entry: string }'
+9 val d: Slots = { entry: "x", extra: 1 }
+                               ~~~~~
+@WORK@/edge.vx:10:29 - error MYL2000: Object literal property '14' does not exist in type 'Base'
+10 val e: Base = { entry: "x", 14: 1 }
+                               ~~
+@WORK@/edge.vx:11:29 - error MYL2000: Object literal property '' does not exist in type 'Base'
+11 val f: Base = { entry: "x", "": 1 }
+                               ~~
+@WORK@/edge.vx:12:29 - error MYL2001: Undefined variable 'typo'
+12 val g: Base = { entry: "x", typo }
+                               ~~~~
+@WORK@/edge.vx:13:17 - error MYL2001: Undefined variable 'en'
+13 val h: Base = { en }
+                   ~~
+@WORK@/edge.vx:14:27 - error MYL2001: Undefined variable 'en'
+14 val i: Base = { entry: 1, en }
+                             ~~
+@WORK@/edge.vx:14:5 - error MYL2002: Type '{ entry: number, en: unknown }' is not assignable to type 'Base'
+14 val i: Base = { entry: 1, en }
+       ~
+@WORK@/edge.vx:14:15 - error MYL2000: Nested type mismatch: expression '{ ... }' is '{ entry: number, en: unknown }' but expected 'Base'
+14 val i: Base = { entry: 1, en }
+                 ~
+@WORK@/edge.vx:15:11 - error MYL2001: Undefined variable 'en'
+15 val j = { en } satisfies Base
+             ~~
+@WORK@/edge.vx:17:8 - error MYL2001: Undefined variable 'en'
+17 draw({ en })
+          ~~
+@WORK@/edge.vx:18:48 - error MYL2000: Object literal property 'extra' does not exist in type 'Base'
+18 function create(): Base { return { entry: "x", extra: 1 } }
+                                                  ~~~~~
+@WORK@/edge.vx:21:30 - error MYL2000: Object literal property 'extra' does not exist in type 'Base?'
+21 val k: Base? = { entry: "x", extra: 1 }
+                                ~~~~~
+@WORK@/edge.vx:22:5 - error MYL2002: Type 'object' is not assignable to type 'Base'
+22 val l: Base = {}
+       ~
+@WORK@/edge.vx:22:15 - error MYL2000: Nested type mismatch: expression '{ ... }' is 'object' but expected 'Base'
+22 val l: Base = {}
+                 ~
+@WORK@/edge.vx:23:18 - error MYL2001: Undefined variable 'en'
+23 draw({ entry: 1, en })
+                    ~~
+@WORK@/edge.vx:23:6 - error MYL2008: Argument 1 of type '{ entry: number, en: unknown }' is not assignable to parameter 'state' of type 'Base'
+23 draw({ entry: 1, en })
+        ~
+@WORK@/edge.vx:23:6 - error MYL2000: Nested type mismatch: expression '{ ... }' is '{ entry: number, en: unknown }' but expected 'Base'
+23 draw({ entry: 1, en })
+        ~
+@WORK@/edge.vx:25:18 - error MYL2000: Object literal property 'extra' does not exist in type 'Empty'
+25 val m: Empty = { extra: 1 }
+                    ~~~~~
+@WORK@/edge.vx:31:14 - error MYL2008: Argument 1 of type '{ kind: string }' is not assignable to parameter 'options' of type 'Options'
+31 handler.draw({ kind: "red" })
+                ~
+@WORK@/edge.vx:31:14 - error MYL2000: Nested type mismatch: expression '{ ... }' is '{ kind: string }' but expected 'Options'
+31 handler.draw({ kind: "red" })
+                ~
+Compilation failed for @WORK@/edge.vx

@@ -8,13 +8,14 @@ import (
 )
 
 type returnContract struct {
-	declared  string
-	value     string
-	label     string
-	async     bool
-	inferred  *returnInference
-	yield     *yieldInference
-	yieldType string
+	contextual typeMember
+	declared   string
+	value      string
+	label      string
+	async      bool
+	inferred   *returnInference
+	yield      *yieldInference
+	yieldType  string
 }
 
 type returnInference struct {
@@ -156,6 +157,11 @@ func (r *Result) callableBody(body *syntax.Block, name syntax.Node, annotation *
 		if checkedReturnType(value) || array || named && primitiveAssignmentType(value) {
 			local.returns = returnContract{declared: result, value: value, label: label, async: async}
 		}
+		contextual := annotation.Name
+		if async {
+			contextual = awaitedType(contextual)
+		}
+		local.returns.contextual = typeMember{name: contextual, scope: local}
 	}
 	if body == nil {
 		return
@@ -208,6 +214,16 @@ func (contract returnContract) required() bool {
 		}
 	}
 	return true
+}
+
+func (r *Result) visitReturn(statement *syntax.Expression, s *scope) {
+	r.checkReturnContext(statement, s)
+	var expected typeMember
+	if objectLiteralForExpression(statement.Expression) != nil {
+		expected = s.returns.contextual
+	}
+	actual := r.expressionInContext(statement.Expression, s, true, expected)
+	r.checkReturn(statement, actual, s.returns)
 }
 
 func (r *Result) checkReturn(statement *syntax.Expression, actual string, contract returnContract) {

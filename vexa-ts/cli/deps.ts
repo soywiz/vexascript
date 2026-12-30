@@ -1,3 +1,4 @@
+import type { VexaProject } from "../compiler/project/project";
 import { fileExists } from "../compiler/utils/fs";
 import { resolve } from "../compiler/utils/path";
 import { vfs } from "../compiler/vfs";
@@ -8,7 +9,6 @@ export function packageManagerCommand(platform: NodeJS.Platform = process.platfo
 }
 
 async function isPackageInstalled(projectDir: string, pkg: string): Promise<boolean> {
-  //console.error('isPackageInstalled', resolve(projectDir, "node_modules", pkg))
   return fileExists(resolve(projectDir, "node_modules", pkg));
 }
 
@@ -23,10 +23,9 @@ async function detectPackageManager(projectDir: string): Promise<"pnpm" | "npm">
   return (await fileExists(resolve(projectDir, "pnpm-lock.yaml"))) ? "pnpm" : "npm";
 }
 
-export async function ensureDependencies(
-  projectDir: string,
-  dependencies: Record<string, string>
-): Promise<void> {
+export async function ensureRuntimeDependencies(project: VexaProject | null): Promise<void> {
+  if (!project) return;
+  const { projectDir, dependencies } = project;
   const pkgs = Object.entries(dependencies);
   if (pkgs.length === 0) return;
 

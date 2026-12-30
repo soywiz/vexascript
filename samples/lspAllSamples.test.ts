@@ -1,5 +1,6 @@
 import { describe, expect, it, readFile, readdir, resolve } from "../vexa-ts/compiler/test/expect";
-import { ensureRuntimeDependencies, resolveProjectForSource } from "../vexa-ts/cli/cliShared";
+import { resolveProjectForSource } from "../vexa-ts/cli/cliShared";
+import { ensureRuntimeDependencies } from "../vexa-ts/cli/deps";
 import { fileExists, isDirectory } from "../vexa-ts/compiler/utils/fs";
 import { openEntrypointInLspSession } from "./lspOpenSession";
 
@@ -40,7 +41,7 @@ describe("all sample LSP sessions", async () => {
     const testFn = skippedSamples.has(sampleName) ? it.skip : it;
     testFn(`opens ${sampleName} without LSP error diagnostics`, async () => {
       const project = await resolveProjectForSource(entrypoint);
-      await ensureRuntimeDependencies(entrypoint, project);
+      await ensureRuntimeDependencies(project);
 
       // Keep the full fake-VS Code request burst in this test. The extra calls
       // intentionally emulate what the editor asks for on open, so this suite

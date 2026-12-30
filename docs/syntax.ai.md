@@ -269,6 +269,11 @@ pattern, or array binding pattern. Destructuring works in both trailing lambdas
 and brace lambdas used as ordinary expressions: `{ { x, y } -> x + y }` and
 `{ [x, y] -> x + y }`.
 
+In a contextually typed object literal, use only keys known to at least one
+object alternative unless an index signature allows more. This includes
+constant computed keys. A shorthand must resolve to a binding. Spread fields
+do not trigger excess-key errors.
+
 Object literals may spread `any`, `unknown`, `object`, and object-shaped values:
 `{ ...args, children }`. Reject spreads whose type is a known primitive.
 

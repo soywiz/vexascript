@@ -1,6 +1,6 @@
-import { ExportStatement, NamespaceStatement, NodeKind } from "compiler/syntax/ast";
+import { NamespaceStatement, NodeKind } from "compiler/syntax/ast";
 import type { AnnotationStatement, ClassStatement, EnumStatement, FunctionStatement, InterfaceStatement, Node, Statement, TypeAliasStatement, VarStatement } from "compiler/syntax/ast";
-import { walkAst } from "compiler/syntax/traversal";
+import { unwrapExportedDeclaration, walkAst } from "compiler/syntax/traversal";
 
 export interface DeclarationIndex {
   annotations: AnnotationStatement[];
@@ -16,12 +16,6 @@ export interface DeclarationIndex {
 }
 
 const declarationIndexCache = new WeakMap<object, DeclarationIndex>();
-
-function unwrapExportedDeclaration(statement: Statement): Statement | undefined {
-  return statement instanceof ExportStatement
-    ? (statement as ExportStatement).declaration
-    : statement;
-}
 
 export function declarationIndexForStatements(statements: readonly Statement[]): DeclarationIndex {
   const cached = declarationIndexCache.get(statements);

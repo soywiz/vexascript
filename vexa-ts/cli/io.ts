@@ -1,6 +1,5 @@
 import { spawn, type StdioOptions } from "node:child_process";
 import { Buffer } from "node:buffer";
-import { unlink } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import { basename, dirname, resolve } from "../compiler/utils/path";
 import { vfs } from "../compiler/vfs";
@@ -66,50 +65,6 @@ export async function startLanguageServer(): Promise<void> {
   await import("../compiler/lsp/server");
 }
 
-export async function runTestFiles(
-  paths: string[],
-  nodeArgs: string[],
-  compile: (source: string, testFile: string, outputFile: string) => Promise<void>
-): Promise<string[]> {
-  const { discoverVexaScriptTestFiles, prependTestTypeDeclarations } = await import("./testRunner");
-  const cwd = process.cwd();
-  const roots = paths.length > 0 ? paths : [cwd];
-  const discovered = await Promise.all(roots.map((path) => discoverVexaScriptTestFiles(path, cwd)));
-  const uniqueFiles = new Set<string>();
-  for (const files of discovered) {
-    for (const file of files) uniqueFiles.add(file);
-  }
-  const testFiles = [...uniqueFiles].sort();
-  if (testFiles.length === 0) {
-    throw new Error("No .test.vx files found");
-  }
-
-  const outputFiles: string[] = [];
-  try {
-    for (const [index, testFile] of testFiles.entries()) {
-      const outputFile = `${testFile}.vexa-test-${process.pid}-${index}.mjs`;
-      outputFiles.push(outputFile);
-      const source = await vfs().readFile(testFile);
-      await compile(prependTestTypeDeclarations(source), testFile, outputFile);
-    }
-
-    const nodeEnvironment = { ...process.env };
-    delete nodeEnvironment["NODE_TEST_CONTEXT"];
-    const result = await runCommandCapture("node", ["--test", ...nodeArgs, ...outputFiles], {
-      cwd,
-      env: nodeEnvironment
-    });
-    if (result.stdout.trim().length > 0) console.log(result.stdout.trimEnd());
-    if (result.stderr.trim().length > 0) console.error(result.stderr.trimEnd());
-    if (result.code !== 0) {
-      throw new Error(result.stderr.trim() || result.stdout.trim() || `Node test runner exited with code ${result.code}`);
-    }
-    return testFiles;
-  } finally {
-    await Promise.all(outputFiles.map((outputFile) => unlink(outputFile).catch(() => undefined)));
-  }
-}
-
 export async function resolveSourceImportsForCli(
   source: string,
   sourcePath: string,
@@ -127,11 +82,6 @@ export async function resolveSourceImportsForCli(
     vfs(),
     ambientGlobalDeclarations
   );
-}
-
-export async function testRuntimeImportsForCli(source: string): Promise<string> {
-  const { testRuntimeImports } = await import("./testRunner");
-  return testRuntimeImports(source);
 }
 
 export async function tokenizeForCli(source: string): Promise<unknown> {

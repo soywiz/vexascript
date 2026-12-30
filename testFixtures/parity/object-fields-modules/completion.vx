@@ -1,0 +1,4 @@
+import { left } from "./one.vx"
+import { right } from "./two"
+left({  })
+right({  })

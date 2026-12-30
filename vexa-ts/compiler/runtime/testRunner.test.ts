@@ -1,9 +1,9 @@
 import { describe, expect, it, join, mkdir, mkdtemp, tmpdir, writeFile } from "../test/expect";
-import { discoverVexaScriptTestFiles, prependTestTypeDeclarations, testRuntimeImports } from "../../cli/testRunner";
+import { discoverTests, prependTestTypeDeclarations, testRuntimeImports } from "../../cli/testRunner";
 import { transpile } from "./transpile";
 
 describe("VexaScript test runner", () => {
-  it("discovers sorted .test.vx files while skipping generated dependency directories", async () => {
+  it("discovers unique, sorted .test.vx files across overlapping roots while skipping generated dependency directories", async () => {
     const dir = await mkdtemp(join(tmpdir(), "vexa-test-runner-"));
     const alpha = join(dir, "alpha.test.vx");
     const betaDir = join(dir, "nested");
@@ -17,7 +17,7 @@ describe("VexaScript test runner", () => {
     await writeFile(beta, "", "utf8");
     await writeFile(ignored, "", "utf8");
 
-    expect(await discoverVexaScriptTestFiles(dir)).toEqual([alpha, beta]);
+    expect(await discoverTests([dir, beta, dir])).toEqual([alpha, beta]);
   });
 
   it("embeds Node test typings in each generated test module", () => {

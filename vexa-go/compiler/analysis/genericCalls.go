@@ -438,7 +438,7 @@ func (r *Result) inferenceType(argument syntax.Node, caller *scope) typeMember {
 	case *syntax.NamedArgument:
 		return r.inferenceType(argument.Value, caller)
 	case *syntax.Object:
-		return r.inferObjectType(argument, caller, false)
+		return r.inferObjectLiteralType(argument, caller, false)
 	case *syntax.Identifier:
 		if binding := r.Bindings[argument]; binding != nil {
 			signature := genericSignatureOf(binding.Declaration)
@@ -459,129 +459,10 @@ func (r *Result) inferenceType(argument syntax.Node, caller *scope) typeMember {
 	return typeMember{name: r.Types[argument], scope: caller}
 }
 
-func (r *Result) inferObjectType(argument *syntax.Object, caller *scope, preserveLiterals bool) typeMember {
-	if inferred := r.typeMembers[argument]; !preserveLiterals && inferred.scope != nil {
-		return inferred
-	}
-	fields := make([]typeField, 0, len(argument.Properties))
-	for _, property := range argument.Properties {
-		if spread, ok := property.(*syntax.ObjectSpread); ok {
-			member := r.inferenceType(spread.Argument, caller)
-			if len(argument.Properties) == 1 {
-				if record, known := recordTypeOf(member.comparisonType()); known && record.open {
-					return member
-				}
-			}
-			if shape := member.spreadShape(); shape != nil {
-				fields = append(fields, shape.fields...)
-				continue
-			}
-		}
-		field, ok := property.(*syntax.ObjectEntry)
-		if !ok {
-			return r.expressionType(argument, caller)
-		}
-		key := objectPropertyName(field.Key)
-		if field.Computed {
-			key = computedObjectKey(field.Key, caller)
-		}
-		if key == "" {
-			return r.expressionType(argument, caller)
-		}
-		member := r.inferenceType(field.Value, caller)
-		if preserveLiterals {
-			member = r.inferConstType(field.Value, caller)
-		}
-		if member.name == "" {
-			member = typeMember{name: "any", scope: caller}
-		}
-		if function, ok := field.Value.(*syntax.FunctionValue); field.Method && ok {
-			member.method = function
-			contract := fieldContractMember(typeField{member: member})
-			if function.ReturnType == nil {
-				contract.typeRef.name = r.inferredContractReturn(function.Body)
-			}
-			switch field.Accessor {
-			case "get":
-				member = contract.typeRef
-			case "set":
-				if _, exists := (&typeShape{fields: fields}).field(key); exists {
-					continue
-				}
-				member = typeMember{name: "unknown", scope: caller}
-				if values := syntax.ValueParameters(function.Parameters); len(values) == 1 {
-					member.name = typeName(values[0].TypeAnnotation, "unknown")
-				}
-			default:
-				member.name = contract.label()
-			}
-		}
-		fields = append(fields, typeField{name: key, member: member, readonly: preserveLiterals})
-	}
-	return typeMember{name: "object", scope: caller, shape: &typeShape{fields: fields}}
-}
-
-func (member typeMember) spreadFields() (*typeShape, bool) {
-	if fields, known := member.record(make(map[aliasReference]bool)); known {
-		return fields, true
-	}
-	member = member.comparisonType()
-	class, owner := member.scope.classType(member.name)
-	return classFieldAssignmentShape(class, owner, nil)
-}
-
-// A spread member is optional when one of the source alternatives has no such key.
-func (member typeMember) spreadShape() *typeShape {
-	if shape, known := member.spreadFields(); known {
-		return shape
-	}
-	alternatives := member.comparisonType().unionAlternatives(make(map[aliasReference]bool))
-	if len(alternatives) < 2 {
-		return nil
-	}
-	shapes := make([]*typeShape, len(alternatives))
-	keys := make(map[string]bool)
-	var names []string
-	for index, option := range alternatives {
-		shape, _ := option.spreadFields()
-		shapes[index] = shape
-		if shape == nil {
-			continue
-		}
-		for _, field := range shape.fields {
-			name := propertyKey(field.name)
-			if !keys[name] {
-				names = append(names, name)
-				keys[name] = true
-			}
-		}
-	}
-	merged := &typeShape{}
-	for _, name := range names {
-		var parts []string
-		optional := false
-		for _, shape := range shapes {
-			if shape == nil {
-				optional = true
-				continue
-			}
-			field, present := shape.field(strconv.Quote(name))
-			optional = optional || !present || field.optional
-			if present {
-				parts = append(parts, field.member.resolvedName(make(map[aliasReference]bool)))
-			}
-		}
-		merged.fields = append(merged.fields, typeField{
-			name: name, optional: optional, member: typeMember{name: joinedTypeUnion(parts), scope: member.scope},
-		})
-	}
-	return merged
-}
-
 func (r *Result) inferConstType(expression syntax.Node, caller *scope) typeMember {
 	switch node := expression.(type) {
 	case *syntax.Object:
-		return r.inferObjectType(node, caller, true)
+		return r.inferObjectLiteralType(node, caller, true)
 	case *syntax.Array:
 		parts := make([]string, 0, len(node.Elements))
 		for _, element := range node.Elements {

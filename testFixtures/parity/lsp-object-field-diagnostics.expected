@@ -1,0 +1,7 @@
+{"id":1,"result":{"serverInfo":{"name":"VexaScript","version":"@VERSION@"}}}
+{"id":2,"result":{"kind":"full","items":[],"resultId":"1"}}
+{"id":3,"result":{"kind":"full","items":[{"code":"MYL2001","severity":1,"range":{"start":{"line":1,"character":20},"end":{"line":1,"character":22}},"message":"Undefined variable 'en'","source":"vexa-sema"}],"resultId":"2"}}
+{"id":4,"result":{"kind":"full","items":[],"resultId":"3"}}
+{"id":5,"result":{"kind":"full","items":[{"code":"MYL2000","severity":1,"range":{"start":{"line":1,"character":32},"end":{"line":1,"character":37}},"message":"Object literal property 'extra' does not exist in type 'State'","source":"vexa-sema"}],"resultId":"4"}}
+{"id":6,"result":{"kind":"full","items":[],"resultId":"5"}}
+{"id":7,"result":null}

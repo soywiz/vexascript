@@ -1,7 +1,8 @@
 import type { ExecuteCommandParams } from "vscode-languageserver/node.js";
 import { relative, resolve as resolvePath } from "compiler/utils/path";
 import { vfs } from "compiler/vfs";
-import { packageJsonDeclaresDependency, type DependencyInstallTarget } from "../editor/installDependencyFixes";
+import { declaresDependency } from "../project/dependencies";
+import type { DependencyInstallTarget } from "../editor/installDependencyFixes";
 
 export interface DependencyCommands {
   /** Command id advertised via executeCommandProvider that re-publishes diagnostics. */
@@ -49,7 +50,7 @@ export async function installDependencies(
   } catch {
     throw new Error(`Cannot read package.json in '${packageRoot}'`);
   }
-  if (!packageJsonDeclaresDependency(packageJson, target.packageName)) {
+  if (!declaresDependency(packageJson, target.packageName)) {
     throw new Error(`Dependency '${target.packageName}' is not declared in '${packageRoot}/package.json'`);
   }
 

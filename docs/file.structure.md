@@ -7,6 +7,8 @@ Start at `vexa-ts/` or `vexa-go/`. The directory names match throughout the two 
 | Responsibility | TypeScript | Go |
 | --- | --- | --- |
 | Command dispatch | `vexa-ts/cli/cli.ts` | `vexa-go/cli/cli.go` |
+| Node test flags, discovery and execution | `vexa-ts/cli/testRunner.ts` | `vexa-go/cli/testRunner.go` |
+| Runtime dependency installation | `vexa-ts/cli/deps.ts` | `vexa-go/cli/deps.go` |
 | Development server | `vexa-ts/cli/devserver/server.ts` | `vexa-go/cli/devserver/server.go` |
 | MCP | `vexa-ts/cli/mcp/server.ts` | `vexa-go/cli/mcp/server.go` |
 | MCP workspace edits | `vexa-ts/cli/mcp/workspaceEdit.ts` | `vexa-go/cli/mcp/workspaceEdit.go` |
@@ -28,6 +30,7 @@ Start at `vexa-ts/` or `vexa-go/`. The directory names match throughout the two 
 | Extension receiver lookup | `vexa-ts/compiler/analysis/extensions.ts` | `vexa-go/compiler/analysis/extensions.go` |
 | Callable values | `vexa-ts/compiler/analysis/functionValues.ts` | `vexa-go/compiler/analysis/functionValues.go` |
 | Pattern narrowing | `vexa-ts/compiler/analysis/matchFlow.ts` | `vexa-go/compiler/analysis/matchFlow.go` |
+| Object literal keys, contextual fields and spread inference | `vexa-ts/compiler/analysis/objectLiterals.ts` | `vexa-go/compiler/analysis/objectLiterals.go` |
 | Structural assignment | `vexa-ts/compiler/analysis/typeShapes.ts` | `vexa-go/compiler/analysis/typeShapes.go` |
 | Unused import detection | `vexa-ts/compiler/analysis/unusedImports.ts` | `vexa-go/compiler/analysis/unusedImports.go` |
 | Control transfer diagnostics | `vexa-ts/compiler/analysis/controlDiagnostics.ts` | `vexa-go/compiler/analysis/controlDiagnostics.go` |
@@ -65,6 +68,7 @@ Start at `vexa-ts/` or `vexa-go/`. The directory names match throughout the two 
 | Utility types | `vexa-ts/compiler/analysis/typeUtilities.ts` | `vexa-go/compiler/analysis/typeUtilities.go` |
 | Assignment targets | `vexa-ts/compiler/analysis/writeTargets.ts` | `vexa-go/compiler/analysis/writeTargets.go` |
 | Project options | `vexa-ts/compiler/project/project.ts` | `vexa-go/compiler/project/project.go` |
+| Manifest sections for the CLI and editor | `vexa-ts/compiler/project/dependencies.ts` | `vexa-go/compiler/project/dependencies.go` |
 | Import resolution | `vexa-ts/compiler/modulegraph/moduleResolution.ts` | `vexa-go/compiler/modulegraph/moduleResolution.go` |
 | Node builtins | `vexa-ts/compiler/modulegraph/nodeBuiltins.ts` | `vexa-go/compiler/modulegraph/nodeBuiltins.go` |
 | Package declaration paths | `vexa-ts/compiler/modulegraph/nodeTypes.ts` | `vexa-go/compiler/modulegraph/nodeTypes.go` |
@@ -240,7 +244,7 @@ The root `tsconfig.json` resolves bare `compiler/` imports relative to `vexa-ts/
 
 - The Go module graph reads imported JSON shapes and property locations in `vexa-go/compiler/modulegraph/assetTypes.go`. The editor uses these locations to navigate from nested member accesses to JSON keys.
 
-- The TypeScript and Go test commands share the declarations in `vexa-ts/cli/test-declarations.txt` and use Node's test runner. Their discovery and compilation paths live in `vexa-ts/cli/testRunner.ts`, `vexa-ts/cli/io.ts` and `vexa-go/cli/testRunner.go`.
+- Both test commands embed `vexa-ts/cli/test-declarations.txt` and `vexa-ts/cli/test-flags.txt`. The latter lists Node test flags that consume a separate value. Each `cli/testRunner` module separates roots from flags, discovers unique test files, runs Node and cleans up temporary modules.
 - Native project compiler-option discovery is in `vexa-go/compiler/project/project.go`. The CLI and module graph share its JSX factory selection. The graph resolves automatic JSX runtime imports along with ordinary imports, and also reads `baseUrl` and import mappings.
 - Native runtime dependency discovery is in `vexa-go/compiler/project/dependencies.go`. The CLI uses `vexa-go/cli/deps.go` to install missing packages before bundling, running or serving a project.
 - Go variable delegation is classified in `vexa-go/compiler/analysis/delegates.go` and emitted from `vexa-go/compiler/runtime/jsemit/delegates.go`. Class delegate forwarding lives with the Go class emitter.

@@ -1,9 +1,9 @@
 import { describe, expect, it, resolve } from "../vexa-ts/compiler/test/expect";
 import {
   createBundledModuleArtifacts,
-  ensureRuntimeDependencies,
   resolveProjectForSource
 } from "../vexa-ts/cli/cliShared";
+import { ensureRuntimeDependencies } from "../vexa-ts/cli/deps";
 import type { ModuleGraphProfileEvent } from "../vexa-ts/compiler/modulegraph/moduleGraphModel";
 
 describe("Question Kingdom sample", () => {
@@ -12,7 +12,7 @@ describe("Question Kingdom sample", () => {
     const sourcePath = resolve(sampleRoot, "src/main.vx");
     const project = await resolveProjectForSource(sourcePath);
 
-    await ensureRuntimeDependencies(sourcePath, project);
+    await ensureRuntimeDependencies(project);
     const profileEvents: ModuleGraphProfileEvent[] = [];
     const result = await createBundledModuleArtifacts(sourcePath, "optimized", project, {}, {
       profile: (event) => profileEvents.push(event)

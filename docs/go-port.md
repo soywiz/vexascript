@@ -1,5 +1,16 @@
 # Go port
 
+The `object-fields-invalid` and `object-fields-context` fixtures compare
+diagnostic locations and labels for contextual object keys, including
+overloads, nullable targets, finite records, computed names and spreads.
+`lsp-object-field-diagnostics` checks the same document through edits that
+introduce and then clear an unresolved shorthand and an extra key.
+
+The test runners share the flags that take separate values. The
+`test-flag-values` fixture exercises both argument forms and a separator.
+`install-invalid-sections` uses a failing stub package manager to verify that
+malformed dependency sections cannot cause an install.
+
 The `imported-named-arguments` fixtures check execution with and without type
 checking, diagnostics and the active parameter of an inherited constructor.
 They cover renamed imports, unrelated modules exporting the same function

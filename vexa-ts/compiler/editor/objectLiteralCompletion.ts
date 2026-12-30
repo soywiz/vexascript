@@ -1,12 +1,12 @@
 import { EnumStatement, FloatLiteral, Identifier, ImportStatement, InterfaceStatement, IntLiteral, ObjectLiteral, ObjectProperty, StringLiteral, TypeAliasStatement } from "compiler/syntax/ast";
-import type { Expr, Program, Statement } from "compiler/syntax/ast";
+import type { Program, Statement } from "compiler/syntax/ast";
 import type {
   CompletionItem
 } from "vscode-languageserver/node.js";
 import type { Hover } from "vscode-languageserver/node.js";
 import type { Location } from "vscode-languageserver/node.js";
 
-import { BUILTIN_TYPE_NAMES, namedType, typeToString, type AnalysisType } from "compiler/analysis/types";
+import { BUILTIN_TYPE_NAMES, NamedType, namedType, typeToString, type AnalysisType } from "compiler/analysis/types";
 import { isDynamicPropertyName, propertyTypeWithoutUndefined } from "compiler/analysis/propertyNames";
 import { baseTypeName, findMatchingTypeDelimiter, findTopLevelTypeCharacter, parseTypeNameShape, splitTopLevelDelimitedTypeText, splitTopLevelTypeText, stripEnclosingTypeParens, substituteTypeNameText } from "compiler/analysis/typeNames";
 import { Analysis } from "compiler/analysis/Analysis";
@@ -31,7 +31,7 @@ import { CompletionCommand, CompletionItemKind, classResolverOptionsFromCompleti
 import type { ResolveContext } from "./crossFileContext";
 import { resolveDeclaredMemberDefinitionAcrossFiles } from "./crossFileDeclaredMemberDefinition";
 import { resolveTopLevelDeclarationAcrossFiles } from "./declarationResolver";
-import { findArgumentCompletionContext } from "./argumentCompletion";
+import { findArgumentCompletionContext, type ArgumentCompletionContext } from "./argumentCompletion";
 import { pathToUri, uriToFilePath } from "./importFixes";
 import {
   classMemberDeclarationRangeByName,
@@ -46,12 +46,10 @@ import { findNodeModuleMemberLocation, findNodeModuleStructuralMemberLocation } 
 import { getNodeModuleTypings } from "compiler/modulegraph/packageTypes";
 import { createTypedHoverContents } from "./navigation";
 
-type ObjectLiteralExpectedTypeSource =
-  | { kind: "call" | "new" | "base"; callee: Expr; argumentIndex: number }
-  | { kind: "contextual"; expectedType: AnalysisType | null; properties: ReadonlyMap<string, AnalysisType> | null };
-
 interface ObjectLiteralContext {
-  expectedTypeSource: ObjectLiteralExpectedTypeSource;
+  argument: ArgumentCompletionContext | null;
+  expectedType: AnalysisType | null;
+  properties: ReadonlyMap<string, AnalysisType> | null;
   objectLiteral: ObjectLiteral;
 }
 
@@ -179,11 +177,7 @@ function findObjectLiteralCompletionContext(
     usedPropertyNames.delete(activePropertyName);
   }
 
-  return {
-    expectedTypeSource: baseContext.expectedTypeSource,
-    objectLiteral,
-    usedPropertyNames
-  };
+  return { ...baseContext, usedPropertyNames };
 }
 
 function findInnermostObjectLiteralCompletionContext(
@@ -215,22 +209,20 @@ function findInnermostObjectLiteralCompletionContext(
   if (!objectLiteral) {
     return null;
   }
-  const argumentContext = findArgumentCompletionContext(ast, line, character);
-  if (argumentContext) {
-    return {
-      expectedTypeSource: {
-        kind: argumentContext.kind,
-        callee: argumentContext.callee,
-        argumentIndex: argumentContext.argumentIndex
-      },
-      objectLiteral
-    };
-  }
   const properties = analysis.getContextualObjectLiteralProperties(objectLiteral);
+  const argument = findArgumentCompletionContext(ast, line, character);
+  if (argument) {
+    const start = nodeRange(argument.callee)?.start;
+    const selected = start && analysis.getSelectedCallResolutionAt(start.line, start.character);
+    const expectedType = selected?.overload.parameters[argument.argumentIndex]?.type ?? null;
+    // A scoped interface needs the checker's field map. Looking up its
+    // printed name can merge unrelated modules. For other call signatures
+    // preserve the declared spelling, optionality and alias source file.
+    const scoped = expectedType instanceof NamedType && expectedType.interfaceDeclaration;
+    return { argument, expectedType, objectLiteral, properties: scoped ? properties : null };
+  }
   const expectedType = analysis.getJsxAttributeExpectedTypeAt(line, character);
-  return properties || expectedType
-    ? { expectedTypeSource: { kind: "contextual", properties, expectedType }, objectLiteral }
-    : null;
+  return properties || expectedType ? { argument: null, expectedType, objectLiteral, properties } : null;
 }
 
 function positionToOffset(text: string, line: number, character: number): number {
@@ -543,20 +535,9 @@ async function resolveExpectedArgumentTypeName(
   options: CompletionRequestOptions,
   preferSelectedResolution = true
 ): Promise<string | null> {
-  const source = context.expectedTypeSource;
-  if (source.kind === "contextual") {
-    return source.expectedType ? typeToString(source.expectedType) : null;
-  }
-  const calleeRange = nodeRange(source.callee);
-  if (preferSelectedResolution && calleeRange) {
-    const selectedResolution = analysis.getSelectedCallResolutionAt(
-      calleeRange.start.line,
-      calleeRange.start.character
-    );
-    const selectedParameterType = selectedResolution?.overload.parameters[source.argumentIndex]?.type;
-    if (selectedParameterType) {
-      return typeToString(selectedParameterType);
-    }
+  const source = context.argument;
+  if (!source || (preferSelectedResolution && context.expectedType)) {
+    return context.expectedType ? typeToString(context.expectedType) : null;
   }
 
   const resolverOptions = classResolverOptionsFromCompletionOptions(options);
@@ -792,44 +773,20 @@ async function resolveObjectLiteralPropertyTypeName(
   propertyName: string,
   options: CompletionRequestOptions
 ): Promise<ObjectLiteralMemberInfo | null> {
-  const source = context.expectedTypeSource;
-  const contextualProperties = source.kind === "contextual" ? source.properties : null;
-  const contextualPropertyType = contextualProperties?.get(propertyName);
+  const contextualPropertyType = context.properties?.get(propertyName);
   if (contextualPropertyType) {
     return {
       name: propertyName,
       typeName: typeToString(propertyTypeWithoutUndefined(contextualPropertyType) ?? contextualPropertyType)
     };
   }
-  const expectedType = resolveExpectedArgumentType(analysis, context);
-  const expectedTypeName = expectedType
-    ? typeToString(expectedType)
-    : await resolveExpectedArgumentTypeName(ast, analysis, context, options);
+  const expectedTypeName = await resolveExpectedArgumentTypeName(ast, analysis, context, options);
   if (!expectedTypeName) {
     return null;
   }
 
   const shape = await resolveObjectLiteralShape(expectedTypeName, ast, analysis, options);
   return shape?.members.find((candidate) => candidate.name === propertyName) ?? null;
-}
-
-function resolveExpectedArgumentType(
-  analysis: Analysis,
-  context: ObjectLiteralContext
-) {
-  const source = context.expectedTypeSource;
-  if (source.kind === "contextual") {
-    return source.expectedType;
-  }
-  const calleeRange = nodeRange(source.callee);
-  if (!calleeRange) {
-    return null;
-  }
-  const selectedResolution = analysis.getSelectedCallResolutionAt(
-    calleeRange.start.line,
-    calleeRange.start.character
-  );
-  return selectedResolution?.overload.parameters[source.argumentIndex]?.type ?? null;
 }
 
 async function resolveImportedNodeModuleObjectLiteralPropertyDefinition(
@@ -1094,7 +1051,7 @@ export async function resolveContextualObjectLiteralPropertyDefinition(
     return null;
   }
 
-  const expectedType = resolveExpectedArgumentType(context.session.analysis, propertyContext.completionContext);
+  const expectedType = propertyContext.completionContext.expectedType;
   if (expectedType) {
     const directDefinition = await resolveDeclaredMemberDefinitionAcrossFiles(
       context,
@@ -1210,14 +1167,9 @@ export async function buildContextualObjectLiteralCompletionItems(
     return null;
   }
 
-  const source = context.expectedTypeSource;
-  const contextualProperties = source.kind === "contextual" ? source.properties : null;
-  let shape = contextualProperties ? shapeFromContextualProperties(contextualProperties) : null;
+  let shape = context.properties ? shapeFromContextualProperties(context.properties) : null;
   if (!shape) {
-    const expectedType = resolveExpectedArgumentType(analysis, context);
-    const expectedTypeName = expectedType
-      ? typeToString(expectedType)
-      : await resolveExpectedArgumentTypeName(ast, analysis, context, options);
+    const expectedTypeName = await resolveExpectedArgumentTypeName(ast, analysis, context, options);
     shape = expectedTypeName
       ? await resolveObjectLiteralShape(expectedTypeName, ast, analysis, options)
       : null;

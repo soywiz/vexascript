@@ -675,7 +675,7 @@ export class Binder {
   private functionSignature(statement: FunctionStatement): FunctionType {
     const stmtIsAsyncLike = statement.async === true || statement.sync === true;
     const stmtIsGenerator = statement.generator === true;
-    return functionType(
+    const signature = functionType(
       statement.parameters.filter((parameter) => parameter.thisParameter !== true).map((parameter) => new FunctionTypeParameter(
         bindingNameText(parameter.name),
         this.typeFromAnnotationLoose(parameter.typeAnnotation) ?? UNKNOWN_TYPE,
@@ -690,6 +690,8 @@ export class Binder {
       undefined,
       constTypeParameterNames(statement.typeParameters)
     );
+    signature.boundDeclaration = statement;
+    return signature;
   }
 
   private bindFunctionStatement(statement: FunctionStatement, scope: Scope, declareInParent: boolean): void {

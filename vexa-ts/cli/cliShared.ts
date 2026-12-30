@@ -2,10 +2,10 @@ import "./localVfs";
 import type { Statement } from "../compiler/syntax/ast";
 import type { TranspileTarget } from "../compiler/runtime/transpile";
 import type { BundledModuleArtifacts } from "./model";
-import { dirname, resolve } from "../compiler/utils/path";
+import { resolve } from "../compiler/utils/path";
 import { loadProject, type VexaProject } from "../compiler/project/project";
 import { vfs } from "../compiler/vfs";
-import { ensureDependencies, packageManagerCommand } from "./deps";
+import { packageManagerCommand } from "./deps";
 import { runCommandCapture } from "./io";
 import type { NodeModuleBundleIncrementalCache } from "./nodeModuleBundle";
 import type { ModuleGraphIncrementalCache } from "../compiler/modulegraph/moduleGraph";
@@ -79,30 +79,6 @@ export async function globalDeclarationsForProject(project: VexaProject | null):
   }
   const { loadGlobalSymbolDeclarations } = await import("../compiler/modulegraph/globalSymbols");
   return loadGlobalSymbolDeclarations(project.globalSymbols.paths);
-}
-
-async function loadPackageJsonDeps(dir: string): Promise<Record<string, string> | null> {
-  const pkgPath = resolve(dir, "package.json");
-  try {
-    const raw = (await vfs().readFile(pkgPath))!;
-    const parsed = JSON.parse(raw) as { dependencies?: Record<string, string> };
-    return parsed.dependencies ?? null;
-  } catch {
-    return null;
-  }
-}
-
-export async function ensureRuntimeDependencies(sourcePath: string, project: VexaProject | null): Promise<void> {
-  if (project && Object.keys(project.dependencies).length > 0) {
-    await ensureDependencies(project.projectDir, project.dependencies);
-    return;
-  }
-
-  const sourceDir = dirname(sourcePath);
-  const pkgDeps = await loadPackageJsonDeps(sourceDir);
-  if (pkgDeps && Object.keys(pkgDeps).length > 0) {
-    await ensureDependencies(sourceDir, pkgDeps);
-  }
 }
 
 export async function createBundledModuleArtifacts(

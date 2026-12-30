@@ -350,6 +350,13 @@ func (s *scope) mappedShapeAt(name, index string, seen map[aliasReference]bool) 
 	instances := s.mappedConstructorInstances(value, parameter, seen)
 	indexedSource, indices := indexedType(value)
 	directIndex := len(indices) == 1 && indices[0] == parameter
+	// A restricted key parameter (K extends keyof T) selects a subset
+	// of T. Keep its field modifiers without adding unselected keys.
+	if directIndex && !homomorphic {
+		if keys, _ := s.lexicalTypeParameter(domain); keys != nil && keys.Constraint != nil && keys.Constraint.Name == "keyof "+indexedSource {
+			sourceShape, _ = (typeMember{name: indexedSource, scope: s}).record(seen)
+		}
+	}
 	// A conditional filter either retains the original key or drops it.
 	// Only a genuine rename can contribute other keys to this index.
 	filter := remapping == ""
@@ -391,6 +398,10 @@ func (s *scope) mappedShapeAt(name, index string, seen map[aliasReference]bool) 
 			// declaration scope. Re-indexing would rebuild the source for
 			// every property, including all remapped keys.
 			member = field.readType()
+		} else if directIndex && found && field.optional {
+			// readType adds undefined after projection. Appending it to T[P]
+			// would prevent resolving the original index.
+			member = field.member
 		} else if directIndex {
 			if original, known := (typeMember{name: indexedSource, scope: s}).at(key, seen); known {
 				member.declarationPath, member.declaration = original.source()

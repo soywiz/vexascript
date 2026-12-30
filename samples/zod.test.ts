@@ -1,5 +1,6 @@
 import { describe, expect, it, resolve } from "../vexa-ts/compiler/test/expect";
-import { ensureRuntimeDependencies, resolveProjectForSource } from "../vexa-ts/cli/cliShared";
+import { resolveProjectForSource } from "../vexa-ts/cli/cliShared";
+import { ensureRuntimeDependencies } from "../vexa-ts/cli/deps";
 import { vfs } from "../vexa-ts/compiler/vfs";
 import { openEntrypointInLspSession, type LspPositionProbe } from "./lspOpenSession";
 
@@ -21,7 +22,7 @@ describe("zod sample editor features", () => {
     const workspaceRoot = resolve(process.cwd(), "samples/zod");
     const sourcePath = resolve(workspaceRoot, "models.vx");
     const project = await resolveProjectForSource(sourcePath);
-    await ensureRuntimeDependencies(sourcePath, project);
+    await ensureRuntimeDependencies(project);
 
     const source = `${await vfs().readFile(sourcePath)}\nval role: Role = "admin"\nrole.`;
     const aliasExpectations = [

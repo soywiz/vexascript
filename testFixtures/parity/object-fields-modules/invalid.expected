@@ -1,0 +1,16 @@
+@WORK@/main.vx:5:8 - error MYL2000: Object literal property 'right' does not exist in type 'Options'
+5 left({ right: "L" })
+         ~~~~~
+@WORK@/main.vx:5:6 - error MYL2008: Argument 1 of type '{ right: string }' is not assignable to parameter 'options' of type 'Options'
+5 left({ right: "L" })
+       ~
+@WORK@/main.vx:5:6 - error MYL2000: Nested type mismatch: expression '{ ... }' is '{ right: string }' but expected 'Options'
+5 left({ right: "L" })
+       ~
+@WORK@/main.vx:6:7 - error MYL2008: Argument 1 of type '{ right: number }' is not assignable to parameter 'options' of type 'Options'
+6 right({ right: 1 })
+        ~
+@WORK@/main.vx:6:7 - error MYL2000: Nested type mismatch: expression '{ ... }' is '{ right: number }' but expected 'Options'
+6 right({ right: 1 })
+        ~
+Compilation failed for @WORK@/main.vx

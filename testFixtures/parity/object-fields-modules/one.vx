@@ -1,0 +1,2 @@
+export interface Options { left: string }
+export function left(options: Options): string { return options.left }

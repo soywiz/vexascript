@@ -1,5 +1,6 @@
 import { describe, expect, it, readFile, resolve } from "../vexa-ts/compiler/test/expect";
-import { ensureRuntimeDependencies, resolveProjectForSource } from "../vexa-ts/cli/cliShared";
+import { resolveProjectForSource } from "../vexa-ts/cli/cliShared";
+import { ensureRuntimeDependencies } from "../vexa-ts/cli/deps";
 import { openEntrypointInLspSession, type LspPositionProbe } from "./lspOpenSession";
 
 function positionInside(source: string, text: string): LspPositionProbe {
@@ -27,7 +28,7 @@ describe("Vite Preact editor features", () => {
     const sourcePath = resolve(process.cwd(), "samples/vite/src/main.vx");
     const source = await readFile(sourcePath, "utf8");
     const project = await resolveProjectForSource(sourcePath);
-    await ensureRuntimeDependencies(sourcePath, project);
+    await ensureRuntimeDependencies(project);
 
     const result = await openEntrypointInLspSession(
       sourcePath,

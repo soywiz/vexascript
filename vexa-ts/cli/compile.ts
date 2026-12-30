@@ -7,11 +7,11 @@ import { monotonicNow, roundedMilliseconds } from "../compiler/utils/time";
 import {
   ambientDeclarationsForProject,
   createBundledModuleArtifacts,
-  ensureRuntimeDependencies,
   globalDeclarationsForProject,
   usesExternalTypeScriptCheck,
   vexaTypeCheckForSource
 } from "./cliShared";
+import { ensureRuntimeDependencies } from "./deps";
 import { resolveSourceImportsForCli } from "./io";
 
 export class JsxOptions {
@@ -169,7 +169,7 @@ export async function bundleFile(
 ): Promise<void> {
   const sourcePath = resolve(process.cwd(), input);
   const project = await loadProject(sourcePath);
-  await ensureRuntimeDependencies(sourcePath, project);
+  await ensureRuntimeDependencies(project);
 
   const outputPath = resolve(process.cwd(), out ?? replaceLanguageExtension(input, ".js"));
   const result = await createBundledModuleArtifacts(sourcePath, target, project, jsxOptions, {

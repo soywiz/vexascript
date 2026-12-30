@@ -1,0 +1,10 @@
+{"jsonrpc":"2.0","method":"initialize","params":{"rootUri":"@ROOT_URI@","capabilities":{},"initializationOptions":{"workspaceFileWatcher":true}},"id":1}
+{"jsonrpc":"2.0","method":"initialized","params":{}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","sourceFixture":"object-fields-modules/completion.vx","params":{"textDocument":{"uri":"@ROOT_URI@/completion.vx","languageId":"vexa","version":1}}}
+{"jsonrpc":"2.0","method":"textDocument/completion","params":{"textDocument":{"uri":"@ROOT_URI@/completion.vx"},"position":{"line":2,"character":7}},"id":2}
+{"jsonrpc":"2.0","method":"textDocument/completion","params":{"textDocument":{"uri":"@ROOT_URI@/completion.vx"},"position":{"line":3,"character":8}},"id":3}
+{"jsonrpc":"2.0","method":"textDocument/didChange","params":{"textDocument":{"uri":"@ROOT_URI@/completion.vx","version":2},"contentChanges":[{"text":"import { left } from \"./one.vx\"\nimport { right } from \"./two\"\nleft({ left: \"L\" })\nright({ right: \"R\" })\n"}]}}
+{"jsonrpc":"2.0","method":"textDocument/hover","params":{"textDocument":{"uri":"@ROOT_URI@/completion.vx"},"position":{"line":2,"character":8}},"id":4}
+{"jsonrpc":"2.0","method":"textDocument/hover","params":{"textDocument":{"uri":"@ROOT_URI@/completion.vx"},"position":{"line":3,"character":9}},"id":5}
+{"jsonrpc":"2.0","method":"shutdown","params":{},"id":6}
+{"jsonrpc":"2.0","method":"exit","params":{}}

@@ -1,0 +1,6 @@
+{
+  "dependencies": ["not-a-package"],
+  "optionalDependencies": "invalid",
+  "peerDependencies": { "not-a-version": false },
+  "devDependencies": { "only-for-development": "1.0.0" }
+}

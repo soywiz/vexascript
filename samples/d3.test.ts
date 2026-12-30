@@ -1,5 +1,6 @@
 import { describe, expect, it, readFile, resolve } from "../vexa-ts/compiler/test/expect";
-import { ensureRuntimeDependencies, resolveProjectForSource } from "../vexa-ts/cli/cliShared";
+import { resolveProjectForSource } from "../vexa-ts/cli/cliShared";
+import { ensureRuntimeDependencies } from "../vexa-ts/cli/deps";
 import { sourceWithCursor } from "../vexa-ts/compiler/test/sourceWithCursor";
 import { openEntrypointInLspSession } from "./lspOpenSession";
 import type { CompletionItem } from "vscode-languageserver/node.js";
@@ -21,7 +22,7 @@ async function completionItemsFor(sourceWithMarker: string): Promise<CompletionI
 
 describe("d3 sample completion", async () => {
   const project = await resolveProjectForSource(entrypoint);
-  await ensureRuntimeDependencies(entrypoint, project);
+  await ensureRuntimeDependencies(project);
   const source = await readFile(entrypoint, "utf8");
 
   it("offers DOM globals while typing an identifier", async () => {

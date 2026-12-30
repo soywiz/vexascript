@@ -578,6 +578,7 @@ func (s *scope) bindTypeArguments(parameters []*syntax.TypeParameter, caller *sc
 		return s, true
 	}
 	origin := s.child()
+	origin.declaredTypeParameters = parameters
 	origin.arguments = make(map[string]typeMember, len(parameters))
 	for i, parameter := range parameters {
 		if i < len(args) {

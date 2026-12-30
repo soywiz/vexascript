@@ -1,9 +1,9 @@
 import { describe, expect, it, readFile, resolve } from "../vexa-ts/compiler/test/expect";
 import {
   createBundledModuleArtifacts,
-  ensureRuntimeDependencies,
   resolveProjectForSource
 } from "../vexa-ts/cli/cliShared";
+import { ensureRuntimeDependencies } from "../vexa-ts/cli/deps";
 import { openEntrypointInLspSession } from "./lspOpenSession";
 import { sourceWithCursor } from "../vexa-ts/compiler/test/sourceWithCursor";
 
@@ -12,7 +12,7 @@ describe("pixi sample", () => {
     const sourcePath = resolve(process.cwd(), "samples/pixi/html.vx");
     const project = await resolveProjectForSource(sourcePath);
 
-    await ensureRuntimeDependencies(sourcePath, project);
+    await ensureRuntimeDependencies(project);
 
     const result = await createBundledModuleArtifacts(sourcePath, "optimized", project);
 
@@ -28,7 +28,7 @@ describe("pixi sample", () => {
     const sourcePath = resolve(process.cwd(), "samples/pixi/html.vx");
     const project = await resolveProjectForSource(sourcePath);
 
-    await ensureRuntimeDependencies(sourcePath, project);
+    await ensureRuntimeDependencies(project);
 
     const result = await openEntrypointInLspSession(sourcePath);
 

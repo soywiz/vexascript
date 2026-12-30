@@ -171,13 +171,8 @@ func (r *Result) recordValueAssignable(source, target typeMember, records map[re
 			return true
 		}
 	}
-	if source.shape != nil {
-		if structural, known := closedAssignmentShape(target); known {
-			return r.assignableObjectFields(source.shape, structural, records)
-		}
-		if classFields, known := r.classAssignmentShape(target.name, target.scope); known {
-			return r.assignableObjectFields(source.shape, classFields, records)
-		}
+	if compatible, checked := r.assignObjectLiteral(source, target, records); checked {
+		return compatible
 	}
 	target = target.comparisonType()
 	if source.shape != nil {
@@ -219,6 +214,9 @@ func structuralAssignmentDiagnostic(member typeMember) string {
 		return optionalTypeLabel(member.resolvedName(make(map[aliasReference]bool)))
 	}
 	if len(shape.fields) == 0 {
+		if member.shape != nil && member.name == "object" {
+			return "object"
+		}
 		return "{}"
 	}
 	fields := make([]string, 0, len(shape.fields))

@@ -1,0 +1,31 @@
+import { start, merge } from "./api"
+interface Base { entry: string }
+interface Side { size: number }
+type Choice = Base | Side
+type Slots = Record<"entry", string>
+val a: Base & Side = { entry: "x", size: 2, extra: 1 }
+val b: Base | null = { entry: "x", extra: 1 }
+val c: Choice = { entry: "x", extra: 1 }
+val d: Slots = { entry: "x", extra: 1 }
+val e: Base = { entry: "x", 14: 1 }
+val f: Base = { entry: "x", "": 1 }
+val g: Base = { entry: "x", typo }
+val h: Base = { en }
+val i: Base = { entry: 1, en }
+val j = { en } satisfies Base
+function draw(state: Base) { console.log(state.entry) }
+draw({ en })
+function create(): Base { return { entry: "x", extra: 1 } }
+start({ input: "file", delay: 4 })
+merge({ entry: "x", mode: "active" })
+val k: Base? = { entry: "x", extra: 1 }
+val l: Base = {}
+draw({ entry: 1, en })
+interface Empty {}
+val m: Empty = { extra: 1 }
+val n: Base? = { entry: "x" }
+import { Handler } from "./provider.vx"
+val handler = Handler()
+handler.draw({ kind: "blue" })
+handler.draw({ kind: "yellow", delay: 2 })
+handler.draw({ kind: "red" })

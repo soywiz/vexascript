@@ -1,0 +1,6 @@
+import { left } from "./one.vx"
+import { right } from "./two"
+left({ left: "L" })
+right({ right: "R" })
+left({ right: "L" })
+right({ right: 1 })

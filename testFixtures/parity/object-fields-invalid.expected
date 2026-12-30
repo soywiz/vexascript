@@ -1,0 +1,34 @@
+@WORK@/invalid.vx:11:34 - error MYL2000: Object literal property 'extra' does not exist in type 'State'
+11 val plain: State = { entry: "x", extra: 1 }
+                                    ~~~~~
+@WORK@/invalid.vx:12:38 - error MYL2000: Object literal property 'extra' does not exist in type 'State'
+12 val shorthand: State = { entry: "x", extra }
+                                        ~~~~~
+@WORK@/invalid.vx:13:35 - error MYL2000: Object literal property 'extra' does not exist in type 'State'
+13 val quoted: State = { entry: "x", "extra": 1 }
+                                     ~~~~~~~
+@WORK@/invalid.vx:14:38 - error MYL2000: Object literal property 'extra' does not exist in type 'State'
+14 val computed: State = { entry: "x", [key]: 1 }
+                                        ~~~
+@WORK@/invalid.vx:15:45 - error MYL2000: Object literal property 'extra' does not exist in type 'State'
+15 val nested: Parent = { child: { entry: "x", extra: 1 } }
+                                               ~~~~~
+@WORK@/invalid.vx:16:27 - error MYL2000: Object literal property 'extra' does not exist in type 'State'
+16 val check = { entry: "x", extra: 1 } satisfies State
+                             ~~~~~
+@WORK@/invalid.vx:17:32 - error MYL2000: Object literal property 'extra' does not exist in type '{ entry: string }'
+17 val pair: Pair = { entry: "x", extra: 1 }
+                                  ~~~~~
+@WORK@/invalid.vx:18:59 - error MYL2000: Object literal property 'extra' does not exist in type 'State | Alternative'
+18 val data: State | Alternative = { entry: "x", label: "y", extra: 1 }
+                                                             ~~~~~
+@WORK@/invalid.vx:19:44 - error MYL2000: Object literal property 'extra' does not exist in type '{ entry: string? }'
+19 val partial: Partial<Pair> = { entry: "x", extra: 1 }
+                                              ~~~~~
+@WORK@/invalid.vx:20:34 - error MYL2000: Object literal property 'extra' does not exist in type 'Position'
+20 val position: Position = { x: 1, extra: 2 }
+                                    ~~~~~
+@WORK@/invalid.vx:21:20 - error MYL2000: Object literal property 'extra' does not exist in type 'State'
+21 draw({ entry: "x", extra: 1 })
+                      ~~~~~
+Compilation failed for @WORK@/invalid.vx

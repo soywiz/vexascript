@@ -1,0 +1,14 @@
+{"jsonrpc":"2.0","method":"initialize","params":{"rootUri":"@ROOT_URI@","capabilities":{},"initializationOptions":{"workspaceFileWatcher":true}},"id":1}
+{"jsonrpc":"2.0","method":"initialized","params":{}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","sourceFixture":"local-object-fields.vx","params":{"textDocument":{"uri":"@ROOT_URI@/local-object-fields.vx","languageId":"vexa","version":1}}}
+{"jsonrpc":"2.0","method":"textDocument/diagnostic","params":{"textDocument":{"uri":"@ROOT_URI@/local-object-fields.vx"}},"id":2}
+{"jsonrpc":"2.0","method":"textDocument/didChange","params":{"textDocument":{"uri":"@ROOT_URI@/local-object-fields.vx","version":2},"contentChanges":[{"text":"interface State { entry: string }\nval item: State = { en }\nconsole.log(item.entry)\n"}]}}
+{"jsonrpc":"2.0","method":"textDocument/diagnostic","params":{"textDocument":{"uri":"@ROOT_URI@/local-object-fields.vx"}},"id":3}
+{"jsonrpc":"2.0","method":"textDocument/didChange","params":{"textDocument":{"uri":"@ROOT_URI@/local-object-fields.vx","version":3},"contentChanges":[{"text":"interface State { entry: string }\nval item: State = { entry: \"x\" }\nconsole.log(item.entry)\n"}]}}
+{"jsonrpc":"2.0","method":"textDocument/diagnostic","params":{"textDocument":{"uri":"@ROOT_URI@/local-object-fields.vx"}},"id":4}
+{"jsonrpc":"2.0","method":"textDocument/didChange","params":{"textDocument":{"uri":"@ROOT_URI@/local-object-fields.vx","version":4},"contentChanges":[{"text":"interface State { entry: string }\nval item: State = { entry: \"x\", extra: 1 }\nconsole.log(item.entry)\n"}]}}
+{"jsonrpc":"2.0","method":"textDocument/diagnostic","params":{"textDocument":{"uri":"@ROOT_URI@/local-object-fields.vx"}},"id":5}
+{"jsonrpc":"2.0","method":"textDocument/didChange","params":{"textDocument":{"uri":"@ROOT_URI@/local-object-fields.vx","version":5},"contentChanges":[{"text":"interface State { entry: string }\nval item: State = { entry: \"x\" }\nconsole.log(item.entry)\n"}]}}
+{"jsonrpc":"2.0","method":"textDocument/diagnostic","params":{"textDocument":{"uri":"@ROOT_URI@/local-object-fields.vx"}},"id":6}
+{"jsonrpc":"2.0","method":"shutdown","params":{},"id":7}
+{"jsonrpc":"2.0","method":"exit","params":{}}

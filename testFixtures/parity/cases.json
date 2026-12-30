@@ -889,6 +889,7 @@
   {"name": "format", "args": ["format", "format.input.vx", "--out", "copy.vx"], "setup": ["format.input.vx"], "files": {"format.input.vx": "format.output.expected", "copy.vx": "format.output.expected"}},
   {"name": "template-format", "args": ["format", "template-format.input.vx", "--out", "copy.vx"], "setup": ["template-format.input.vx"], "files": {"template-format.input.vx": "template-format.output.expected", "copy.vx": "template-format.output.expected"}},
   {"name": "test", "args": ["test", ".", "--test-reporter", "dot"], "setup": ["arithmetic.test.vx"]},
+  {"name": "test-flag-values", "args": ["test", "--test-coverage-lines", "0", "arithmetic.test.vx", "--", "--test-reporter=dot"], "setup": ["arithmetic.test.vx"], "expected": "test.expected"},
   {"name": "no-tests", "args": ["test", "."], "setup": [], "exitCode": 1},
   {"name": "test-missing-path", "args": ["test", "missing"], "setup": [], "exitCode": 1},
   {"name": "test-discovery", "args": ["test", "tests", "tests/nested/context.test.vx", "--test-reporter", "dot", "--test-name-pattern", "uses a context"], "setup": [
@@ -1040,6 +1041,12 @@
     {"source": "game-renderer/packages/renderer/index.js.input", "destination": "node_modules/renderer/index.js"},
     {"source": "game-renderer/packages/renderer/package.json", "destination": "node_modules/renderer/package.json"}
   ]},
+  {"name": "install-invalid-sections", "args": ["run", "project/main.vx"], "prependPath": "bin", "setup": [
+    {"source": "dependency-install/standalone.vx", "destination": "project/main.vx"},
+    {"source": "dependency-install/invalid-sections.json", "destination": "project/package.json"},
+    {"source": "dependency-install/package-manager.input", "destination": "bin/npm"},
+    {"source": "dependency-install/empty.input", "destination": "project/fail-install"}
+  ], "expected": "dependency-install/run.expected"},
   {"name": "install-npm-dependencies", "args": ["run", "project/src/main.vx"], "prependPath": "bin", "setup": [
     {"source": "dependency-install/project", "destination": "project"},
     {"source": "dependency-install/already-present", "destination": "project/node_modules/already-present"},
@@ -2685,6 +2692,25 @@
   ]},
   {"name": "lsp-guarded-nullable-write", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-guarded-nullable-write.input"},
   {"name": "lsp-local-function-hover", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-local-function-hover.input"},
+  {"name": "object-fields-context", "args": ["bundle", "edge.vx", "--platform", "node", "--out", "not-emitted.mjs"], "expected": "object-fields-context.expected", "exitCode": 1, "setup": [
+    {"source": "object-fields-context.vx", "destination": "edge.vx"},
+    {"source": "object-fields-context.ts", "destination": "api.ts"},
+    {"source": "object-fields-provider.vx", "destination": "provider.vx"},
+    {"source": "object-fields-kinds.vx", "destination": "kinds.vx"}
+  ]},
+  {"name": "object-fields-modules", "args": ["bundle", "main.vx", "--platform", "node", "--out", "not-emitted.mjs"], "expected": "object-fields-modules/invalid.expected", "exitCode": 1, "setup": [
+    {"source": "object-fields-modules/main.vx", "destination": "main.vx"},
+    {"source": "object-fields-modules/one.vx", "destination": "one.vx"},
+    {"source": "object-fields-modules/two.ts", "destination": "two.ts"}
+  ]},
+  {"name": "object-fields-invalid", "args": ["bundle", "invalid.vx", "--platform", "node", "--out", "not-emitted.mjs"], "expected": "object-fields-invalid.expected", "exitCode": 1, "setup": [
+    {"source": "object-fields-invalid.vx", "destination": "invalid.vx"}
+  ]},
+  {"name": "lsp-object-fields-modules", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-object-fields-modules.input", "setup": [
+    {"source": "object-fields-modules/one.vx", "destination": "one.vx"},
+    {"source": "object-fields-modules/two.ts", "destination": "two.ts"}
+  ]},
+  {"name": "lsp-object-field-diagnostics", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-object-field-diagnostics.input"},
   {"name": "lsp-local-object-fields", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-local-object-fields.input"},
   {"name": "lsp-structural-paths", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-structural-paths.input"},
   {"name": "lsp-field-references", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-field-references.input"},

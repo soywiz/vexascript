@@ -1,5 +1,5 @@
 import { parseConditionalTypeText, parseTupleElements, type ReadonlyContainerTypeText, splitTopLevelTypeText } from "./typeNames";
-import type { CallableMember, InterfaceStatement } from "compiler/syntax/ast";
+import type { CallableMember, FunctionStatement, InterfaceStatement } from "compiler/syntax/ast";
 
 export type BuiltinTypeName =
   | "int"
@@ -129,6 +129,8 @@ export class FunctionTypeParameter {
 
 export class FunctionType extends AnalysisType {
   declare kind: AnalysisTypeKind.Function;
+  /** The binder keeps overload order while the checker resolves each declaration. */
+  declare boundDeclaration?: FunctionStatement;
   /** Source of this overload, kept separate from its instantiated types. */
   declare methodOrigin?: { declaration: CallableMember; typeParameters: readonly string[] };
 
