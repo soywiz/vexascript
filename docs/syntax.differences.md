@@ -1197,6 +1197,8 @@ can use it more than once. A cascade keeps the original receiver.
 For a method returning `void`, use `panel..attach(parent)..refresh()`
 to keep calling methods on `panel`. A pipeline would pass `void` to
 the next stage.
+You can combine both operators. `panel..attach(parent) |> %.width`
+calls `attach` and then reads `panel.width`, evaluating `panel` once.
 
 The syntax follows the [TC39 proposal](https://github.com/tc39/proposal-pipeline-operator)
 with its provisional topic marker. The TypeScript input mode does not

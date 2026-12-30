@@ -105,7 +105,7 @@ func (w Workspace) Hover(doc *Document, pos Position) *Hover {
 			return markdownHover("variable "+navigation.name+": "+navigation.name, "", navigation.span)
 		}
 	}
-	return doc.Hover(pos)
+	return w.localHover(doc, pos)
 }
 
 func invocationHover(prefix string, signature *analysis.InvocationSignature, location Range) *Hover {

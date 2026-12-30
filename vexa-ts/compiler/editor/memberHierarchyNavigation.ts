@@ -22,7 +22,7 @@ import {
   type SessionLike
 } from "./crossFileContext";
 import { pathToUri, uriToFilePath } from "./importFixes";
-import { scanProjectMyFiles } from "./projectAnalysis";
+import { referenceSessions } from "./crossFileReferences";
 import { containsPosition, nodeRange } from "./ranges";
 
 type MethodOwner = {
@@ -282,12 +282,9 @@ export async function resolveMethodImplementations(
   const selectedRoots = await rootMethodKeys(context, selectedOwner);
   const currentFilePath = uriToFilePath(context.uri);
   const roots = effectiveSourceRoots(context.sourceRoots, currentFilePath);
-  const scannedFiles = await scanProjectMyFiles(roots, context.vfs, context.importMappings);
-  const filePaths = new Set(scannedFiles.map((filePath) => resolve(filePath)));
-  if (currentFilePath) {
-    filePaths.add(resolve(currentFilePath));
-  }
-  filePaths.add(resolve(selectedOwner.filePath));
+  // An operator declaration may contain whitespace before the symbol.
+  const methodName = selectedOwner.member.name.name;
+  const requiredName = methodName.startsWith("operator") ? "operator" : methodName;
 
   const locations = new Map<string, Location>();
   const addLocation = (location: Location | null) => {
@@ -296,15 +293,9 @@ export async function resolveMethodImplementations(
     }
   };
 
-  for (const filePath of filePaths) {
-    const session = currentFilePath && resolve(currentFilePath) === filePath
-      ? context.session
-      : await getSessionForFilePath(filePath, context);
-    if (!session?.ast) {
-      continue;
-    }
-    for (const declaration of typeDeclarations(session.ast)) {
-      const member = ownMethod(declaration, selectedOwner.member.name.name);
+  for await (const { filePath, ast } of referenceSessions(context, roots, requiredName, resolve(selectedOwner.filePath))) {
+    for (const declaration of typeDeclarations(ast)) {
+      const member = ownMethod(declaration, methodName);
       if (!member) {
         continue;
       }

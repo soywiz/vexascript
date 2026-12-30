@@ -26,7 +26,7 @@ import {
 } from "./crossFileTypeResolution";
 import { resolveInScopeExtensionMemberDeclarationAcrossFiles } from "./crossFileMemberDefinitionSources";
 import { nodeRange } from "./ranges";
-import { createTypedHoverContents } from "./navigation";
+import { createHover, createTypedHoverContents } from "./navigation";
 
 export interface ResolveMemberHoverOptions {
   classResolverCache?: ReturnType<typeof createClassResolverCache>;
@@ -100,6 +100,10 @@ export async function resolveMemberHoverAcrossFiles(
     context.character
   );
   if (declaration) {
+    if (declaration.member.sourceKind === "method" &&
+        context.session.analysis.getSymbolAt(context.line, context.character)?.symbol.kind === "method") {
+      return createHover(context.session.analysis, context.line, context.character, context.session.ast);
+    }
     return {
       contents: createTypedHoverContents(
         declaration.member.memberName,

@@ -519,6 +519,7 @@
   {"name": "lsp-initialize-capabilities", "args": ["lsp", "--stdio"], "input": "lsp-initialize-capabilities.input", "protocol": "lsp", "capabilities": "all", "setup": []},
   {"name": "lsp-unary-operator-navigation", "args": ["lsp", "--stdio"], "input": "lsp-unary-operator-navigation.input", "protocol": "lsp", "setup": [{"source": "unary-operators/valid.vx", "destination": "valid.vx"}]},
   {"name": "lsp-operator-navigation", "args": ["lsp", "--stdio"], "input": "lsp-operator-navigation.input", "protocol": "lsp", "setup": [{"source": "operator-navigation", "destination": "."}]},
+  {"name": "lsp-inferred-operator-navigation", "args": ["lsp", "--stdio"], "input": "lsp-inferred-operator-navigation.input", "protocol": "lsp"},
   {"name": "lsp-editor-hover", "args": ["lsp", "--stdio"], "input": "lsp-editor-hover.input", "protocol": "lsp", "setup": [
     {"source": "editor-hover", "destination": "."}
   ]},
@@ -817,6 +818,8 @@
   {"name": "pipeline-yield", "args": ["run", "pipeline/yield.vx"], "expected": "pipeline/yield.expected"},
   {"name": "pipeline-member", "args": ["build", "pipeline/member.vx"], "expected": "pipeline/member.expected", "exitCode": 1},
   {"name": "pipeline-void", "args": ["build", "pipeline/void.vx"], "expected": "pipeline/void.expected", "exitCode": 1},
+  {"name": "pipeline-cascade", "args": ["run", "pipeline/cascade.vx"], "expected": "pipeline/cascade.expected"},
+  {"name": "pipeline-cascade-argument", "args": ["build", "pipeline/cascade-argument.vx"], "expected": "pipeline/cascade-argument.expected", "exitCode": 1},
   {"name": "pipeline-void-editor", "args": ["lsp", "--stdio"], "input": "pipeline/void.requests", "expected": "pipeline/void-editor.expected", "protocol": "lsp", "setup": []},
   {"name": "pipeline-pattern", "args": ["build", "pipeline/pattern.vx"], "expected": "pipeline/pattern.expected", "exitCode": 1},
   {"name": "pipeline-main", "args": ["run", "pipeline/main.vx"], "expected": "pipeline/main.expected"},

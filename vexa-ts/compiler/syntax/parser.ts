@@ -4962,9 +4962,17 @@ export class Parser {
         }
     }
 
-    private parseConditional(): Expr {
+    private parseConditional(allowChain: boolean): Expr {
         let test = this.parseAsExpression();
-        while (this.language === "vexa" && this.tokens.peek()?.type === TokenType.SYMBOL && this.tokens.peek()?.value === "|>") {
+        while (this.language === "vexa") {
+            const next = this.tokens.peek();
+            if (next?.type !== TokenType.SYMBOL) break;
+            if (allowChain && next.value === "..") {
+                test = this.parseChainExpression(test);
+                if (this.tokens.peek()?.value !== "|>") return test;
+            } else if (next.value !== "|>") {
+                break;
+            }
             const pipe = this.tokens.read()!;
             test = this.buildBinary("|>", pipe, test, this.parsePipelineBody(pipe));
         }
@@ -5006,12 +5014,8 @@ export class Parser {
             return arrowFunction;
         }
 
-        const left = this.parseConditional();
+        const left = this.parseConditional(allowChain);
         const token = this.tokens.peek();
-
-        if (allowChain && token?.type === TokenType.SYMBOL && token.value === "..") {
-            return this.parseChainExpression(left);
-        }
 
         if (token?.type === TokenType.SYMBOL && ASSIGNMENT_OPERATORS.includes(token.value as AssignmentOperator)) {
             this.checkTopicWrite(left, token);

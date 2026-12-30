@@ -1,0 +1,18 @@
+var calls = 0
+class Counter {
+    var count = 0
+    increment(): void { count += 1 }
+}
+fun make(): Counter {
+    calls += 1
+    return Counter()
+}
+val result = make()
+    ..count = 3
+    ..increment()
+    |> %.count + %.count
+    |> % + 1
+console.log(calls, result)
+console.log(make()..increment() |> %.count, calls)
+val assigned = make()..count = 4 |> % + 1
+console.log(assigned.count, (assigned..count = 7) |> %.count)

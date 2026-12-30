@@ -1,0 +1,6 @@
+class Panel {}
+fun Panel.attach(other: Panel) {}
+val parent = Panel()
+Panel()
+    ..attach(parent)
+        |> %.attach()

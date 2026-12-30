@@ -784,9 +784,7 @@ func (r *Result) visitExpression(node syntax.Node, s *scope, preservePromise boo
 				valueType = member.name
 				r.typeMembers[node] = member
 			} else if extension, ok := r.memberExtension(node, extensionType, name.Name, s); ok {
-				if extension.Getter || extension.imported {
-					valueType = r.resolveExtensionMember(node, extension, s)
-				}
+				valueType = r.resolveExtensionMember(node, extension, s)
 			} else if enumType := r.enumMemberType(of, name, node, s); enumType != "" {
 				valueType = enumType
 			} else if r.checkMissingMember(node, name, of, s, missingOn) {

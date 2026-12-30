@@ -4,4 +4,5 @@
 {"id":4,"result":{"contents":{"kind":"markdown","value":"```typescript\nexpression: unknown\n```"},"range":{"start":{"line":5,"character":11},"end":{"line":5,"character":19}}}}
 {"id":5,"result":{"kind":"full","items":[{"code":"MYL2004","severity":1,"range":{"start":{"line":5,"character":13},"end":{"line":5,"character":19}},"message":"Property 'attach' does not exist on type 'void'","source":"vexa-sema"}],"resultId":"1"}}
 {"id":6,"result":{"kind":"full","items":[],"resultId":"2"}}
-{"id":7,"result":null}
+{"id":7,"result":{"contents":{"kind":"markdown","value":"```typescript\nexpression: Panel\n```"},"range":{"start":{"line":4,"character":7},"end":{"line":4,"character":8}}}}
+{"id":8,"result":null}

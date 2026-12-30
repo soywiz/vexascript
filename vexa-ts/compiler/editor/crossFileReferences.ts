@@ -39,9 +39,10 @@ import {
 import { nodeRange, containsPosition, comparePosition, type NodeRange } from "./ranges";
 import { projectExportResolver } from "./declarationResolver";
 
-async function* referenceSessions(context: ResolveContext, roots: string[], name: string) {
+export async function* referenceSessions(context: ResolveContext, roots: string[], name: string, extraFile?: string) {
   const index = context.sourceRoots.length ? context.referenceIndex : undefined;
-  const files = index ? await index.scanMyFiles(name) : await scanProjectMyFiles(roots, context.vfs);
+  const files = index ? await index.scanMyFiles(name) : await scanProjectMyFiles(roots, context.vfs, context.importMappings);
+  if (extraFile && !files.includes(extraFile)) files.push(extraFile);
   const current = uriToFilePath(context.uri);
   const currentFile = current && resolve(current);
   const fallback = index ?? getProjectIndex(context.sourceRoots, context.vfs, context.importMappings);

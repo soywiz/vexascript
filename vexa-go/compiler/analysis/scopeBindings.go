@@ -40,6 +40,11 @@ func (b *Binding) ReceiverTypeLabel() string {
 	return optionalTypeLabel(b.Type)
 }
 
+// MethodResult includes the return type inferred while checking the method body.
+func (r *Result) MethodResult(method *syntax.Method, fallback string) string {
+	return cmp.Or(r.methodResults[method], fallback)
+}
+
 // LexicalBindings returns each enclosing scope's symbols in declaration order,
 // starting with the innermost scope and ending with the source file.
 func (r *Result) LexicalBindings(offset int) [][]Binding {
@@ -63,8 +68,8 @@ func (r *Result) LexicalBindings(offset int) [][]Binding {
 				if binding.ImplicitReceiver() {
 					copy.Type = copy.ReceiverTypeLabel()
 				}
-				if method, ok := binding.Declaration.(*syntax.Method); ok && r.methodResults[method] != "" {
-					copy.Type = r.methodResults[method]
+				if method, ok := binding.Declaration.(*syntax.Method); ok {
+					copy.Type = r.MethodResult(method, copy.Type)
 				}
 				if receiver := current.names["this"]; receiver != nil && copy.Type == "this" && binding.ImplicitReceiver() {
 					copy.Type = receiver.Type

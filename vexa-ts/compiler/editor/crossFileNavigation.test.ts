@@ -1,9 +1,10 @@
 import { NodeKind } from "compiler/syntax/ast";
-import { describe, expect, it, join, mkdir, mkdtemp, pathToFileURL, readFile, tmpdir, writeFile } from "../test/expect";
+import { describe, expect, it, join, mkdir, mkdtemp, pathToFileURL, readFile, rm, tmpdir, writeFile } from "../test/expect";
 import { sourceWithCursor } from "../test/sourceWithCursor";
 import { readLspFixtureDocument, readParitySource } from "../test/parityProtocol";
 import dedent from "compiler/utils/dedent";
 import { createAnalysisSession } from "./analysisSession";
+import { ProjectIndex } from "compiler/analysis/projectIndex";
 import { ensureDomProgram, getDomDeclarationFilePath } from "compiler/runtime/domDeclarations";
 import { loadAmbientTypesForProject } from "./ambientTypesLoader";
 import { collectAllImportedDeclarations, collectImportedTypeDeclarations } from "./importedDeclarations";
@@ -59,6 +60,24 @@ function parseAmbientModule(src: string, moduleName: string): Statement[] {
 const methodFixtures = new URL("../../../testFixtures/parity/", import.meta.url);
 
 describe("cross-file navigation", () => {
+  it("filters operator override candidates before building workspace sessions", async t => {
+    const root = await mkdtemp(join(tmpdir(), "vexa-operator-hierarchy-"));
+    t.after(() => rm(root, { recursive: true, force: true }));
+    const file = join(root, "Point.vx");
+    const marked = sourceWithCursor("class Point { operator^^^+(other: Point): Point { return this } }");
+    const session = createAnalysisSession(marked.source);
+    await writeFile(file, marked.source);
+    await writeFile(join(root, "Other.vx"), "class Other { run(): void {} }");
+    const index = new ProjectIndex([root]);
+    const locations = await resolveImplementationsAcrossFiles({
+      uri: pathToFileURL(file).href, line: marked.line, character: marked.character,
+      session, sourceRoots: [root], referenceIndex: index,
+      getSessionForFilePath: path => index.getSessionForFilePath(path)
+    });
+    expect(locations.map(location => location.uri)).toEqual([pathToFileURL(file).href]);
+    expect(index.getMetrics().diskSessionBuilds).toBe(0);
+  });
+
   it("navigates an overriding method declaration to the base method", async () => {
     const fixture = await readLspFixtureDocument("lsp-method-navigation-local.input", "Hierarchy.vx");
     const marked = sourceWithCursor(fixture.replace("override run", "override ru^^^n"));

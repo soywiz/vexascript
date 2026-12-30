@@ -5,7 +5,8 @@
 {"jsonrpc":"2.0","id":3,"method":"textDocument/hover","params":{"textDocument":{"uri":"@ROOT_URI@/main.vx"},"position":{"line":5,"character":11}}}
 {"jsonrpc":"2.0","id":4,"method":"textDocument/hover","params":{"textDocument":{"uri":"@ROOT_URI@/main.vx"},"position":{"line":5,"character":15}}}
 {"jsonrpc":"2.0","id":5,"method":"textDocument/diagnostic","params":{"textDocument":{"uri":"@ROOT_URI@/main.vx"}}}
-{"jsonrpc":"2.0","method":"textDocument/didChange","params":{"textDocument":{"uri":"@ROOT_URI@/main.vx","version":2},"contentChanges":[{"text":"class Panel {}\nfun Panel.attach(other: Panel) {}\nval parent = Panel()\nPanel()..attach(parent)..attach(parent)\nPanel() |> %.attach(parent)\n"}]}}
+{"jsonrpc":"2.0","method":"textDocument/didChange","params":{"textDocument":{"uri":"@ROOT_URI@/main.vx","version":2},"contentChanges":[{"text":"class Panel {}\nfun Panel.attach(other: Panel) {}\nval parent = Panel()\nPanel()..attach(parent)..attach(parent)\n    |> %.attach(parent)\n"}]}}
 {"jsonrpc":"2.0","id":6,"method":"textDocument/diagnostic","params":{"textDocument":{"uri":"@ROOT_URI@/main.vx"}}}
-{"jsonrpc":"2.0","method":"shutdown","id":7}
+{"jsonrpc":"2.0","id":7,"method":"textDocument/hover","params":{"textDocument":{"uri":"@ROOT_URI@/main.vx"},"position":{"line":4,"character":7}}}
+{"jsonrpc":"2.0","method":"shutdown","id":8}
 {"jsonrpc":"2.0","method":"exit"}

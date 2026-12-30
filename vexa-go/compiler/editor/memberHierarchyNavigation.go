@@ -97,11 +97,18 @@ func newMethodHierarchy(workspace Workspace, doc *Document) *methodHierarchy {
 }
 
 func (h *methodHierarchy) document(path string) *Document {
+	return h.matchingDocument(path, "")
+}
+
+func (h *methodHierarchy) matchingDocument(path, requiredName string) *Document {
 	if doc, ok := h.documents[path]; ok {
 		return doc
 	}
-	doc := h.workspace.document(path)
-	h.documents[path] = doc
+	doc := h.workspace.matchingDocument(path, requiredName, false)
+	// A file without an override can still be an intermediate base class.
+	if doc != nil || requiredName == "" {
+		h.documents[path] = doc
+	}
 	return doc
 }
 
@@ -277,7 +284,15 @@ func (h *methodHierarchy) implementations(selected methodDeclaration) []Location
 	if directory := filepath.Dir(h.path); len(workspaceRoots) == 0 && directory != filepath.Dir(directory) {
 		workspaceRoots = []string{directory}
 	}
-	for _, path := range append(workspaceSources(workspaceRoots), h.path, selected.owner.path) {
+	// An operator declaration may contain whitespace before the symbol.
+	requiredName := selected.name.Name
+	if strings.HasPrefix(requiredName, "operator") {
+		requiredName = "operator"
+	}
+	for _, path := range append(h.workspace.workspaceFiles(workspaceRoots), h.path, selected.owner.path) {
+		if h.matchingDocument(path, requiredName) == nil {
+			continue
+		}
 		for _, owner := range h.declaredTypes(path) {
 			method := owner.method(selected.name.Name)
 			if method.name == nil || matched[method] {

@@ -651,6 +651,9 @@ as `...tail`, and custom matcher protocols are unsupported.
   Nested bodies shadow the outer topic. Infix `%` remains remainder.
 - A call returning `void` may end a pipeline. Reject `%.member` on a
   `void` topic. Use `obj..first()..second()` to reuse `obj`.
+- `obj..first() |> %.value` passes `obj` to the stage. Parenthesize
+  a cascade ending in assignment to pipe the receiver, as in
+  `(obj..value = 1) |> %.value`.
 - Use `promise |> await %` in async code. Parenthesize conditional,
   assignment, arrow and yield bodies, as in `n |> (% > 0 ? % : 0)`.
 

@@ -1,0 +1,4 @@
+@WORK@/pipeline/cascade-argument.vx:6:14 - error MYL2005: Expected at least 1 argument(s), but got 0
+6         |> %.attach()
+               ~~~~~~
+Compilation failed for @WORK@/pipeline/cascade-argument.vx

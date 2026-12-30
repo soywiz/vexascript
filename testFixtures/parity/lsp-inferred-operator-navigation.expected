@@ -1,0 +1,8 @@
+{"id":1,"result":{"serverInfo":{"name":"VexaScript","version":"@VERSION@"}}}
+{"id":2,"result":{"contents":{"kind":"markdown","value":"```typescript\nmethod operator+: (other: Vector) => Vector\n```"},"range":{"start":{"line":1,"character":2},"end":{"line":1,"character":11}}}}
+{"id":3,"result":{"contents":{"kind":"markdown","value":"```typescript\nmethod operator*: (other: Vector) => number\n```"},"range":{"start":{"line":2,"character":2},"end":{"line":2,"character":11}}}}
+{"id":4,"result":{"contents":{"kind":"markdown","value":"```typescript\nmethod scale: (n: number) => Vector\n```"},"range":{"start":{"line":3,"character":2},"end":{"line":3,"character":7}}}}
+{"id":5,"result":{"contents":{"kind":"markdown","value":"```typescript\nmethod operator+: (other: Vector) => Vector\n```"},"range":{"start":{"line":5,"character":18},"end":{"line":5,"character":19}}}}
+{"id":6,"result":{"contents":{"kind":"markdown","value":"```typescript\nmethod operator+: (other: Vector) => Vector\n```"},"range":{"start":{"line":1,"character":18},"end":{"line":1,"character":19}}}}
+{"id":7,"result":{"contents":{"kind":"markdown","value":"```typescript\nmethod operator*: (other: Vector) => number\n```"},"range":{"start":{"line":2,"character":18},"end":{"line":2,"character":19}}}}
+{"id":8,"result":null}

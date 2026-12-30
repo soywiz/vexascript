@@ -9,5 +9,7 @@
 {"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/imported.vx","languageId":"vexa","version":1,"text":"import { Point } from \"./instance\"\nval a = Point(1, 2)\nval b = Point(3, 4)\nval result = a + b\n"}}}
 {"jsonrpc":"2.0","method":"textDocument/hover","id":6,"params":{"textDocument":{"uri":"@ROOT_URI@/imported.vx"},"position":{"line":3,"character":15}}}
 {"jsonrpc":"2.0","method":"textDocument/definition","id":7,"params":{"textDocument":{"uri":"@ROOT_URI@/imported.vx"},"position":{"line":3,"character":15}}}
-{"jsonrpc":"2.0","method":"shutdown","id":8}
+{"jsonrpc":"2.0","method":"textDocument/definition","id":8,"params":{"textDocument":{"uri":"@ROOT_URI@/instance.vx"},"position":{"line":1,"character":10}}}
+{"jsonrpc":"2.0","method":"textDocument/definition","id":9,"params":{"textDocument":{"uri":"@ROOT_URI@/instance.vx"},"position":{"line":2,"character":16}}}
+{"jsonrpc":"2.0","method":"shutdown","id":10}
 {"jsonrpc":"2.0","method":"exit"}

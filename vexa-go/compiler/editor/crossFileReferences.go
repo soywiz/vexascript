@@ -279,10 +279,16 @@ func (w Workspace) referenceSource(path string) ([]byte, error) {
 }
 
 func (w Workspace) referenceDocument(doc *Document, path, name string) *Document {
-	uri := URI(path)
-	if uri == doc.URI {
+	if URI(path) == doc.URI {
 		return doc
 	}
+	return w.matchingDocument(path, name, true)
+}
+
+// Hierarchy searches only need declarations. References also need the
+// bindings of each candidate to distinguish unrelated uses of the same name.
+func (w Workspace) matchingDocument(path, name string, analyze bool) *Document {
+	uri := URI(path)
 	if w.OpenDocument != nil {
 		if candidate := w.OpenDocument(uri); candidate != nil {
 			return candidate
@@ -293,7 +299,10 @@ func (w Workspace) referenceDocument(doc *Document, path, name string) *Document
 		if name != "" && !bytes.Contains(source, []byte(name)) && !bytes.Contains(source, []byte("\\u")) {
 			return nil
 		}
-		return OpenWithImports(uri, string(source), w.openProgram)
+		if analyze {
+			return OpenWithImports(uri, string(source), w.openProgram)
+		}
+		return ParseDocument(uri, string(source))
 	}
 	return nil
 }

@@ -2069,6 +2069,12 @@ returns `void`, then `panel.attach(parent) |> %.refresh()` is an error
 on `refresh`. Use `panel..attach(parent)..refresh()` to call both methods
 on the panel. A pipeline can end with a call that returns `void`.
 
+A cascade ending in a method call can feed a pipeline directly.
+`panel..attach(parent) |> %.width` reads the width of the original panel
+after attaching it, even when the pipe starts on the next line. A pipe
+in a cascade assignment belongs to the assigned value. Write
+`(panel..width = 10) |> %.width` to pipe the whole cascade instead.
+
 ```vexa
 val label = "  Vexa  "
     |> %.trim()

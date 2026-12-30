@@ -76,6 +76,13 @@ func (p *parser) parseExpression(minimum int, pipeBody bool) Node {
 	}
 	for !p.startsMatchArm() && (p.tokens.KindAt(p.index) == lexer.Symbol || p.tokens.KindAt(p.index) == lexer.Identifier) {
 		operator := p.value()
+		if !p.typeScript && minimum == 1 && operator == ".." && p.suppressChain == 0 {
+			left = p.chain(left)
+			operator = p.value()
+			if operator != "|>" {
+				return left
+			}
+		}
 		if !p.typeScript && minimum == 1 && operator == "|>" {
 			pipe := p.advance()
 			body := p.parsePipelineBody(pipe)
@@ -102,9 +109,6 @@ func (p *parser) parseExpression(minimum int, pipeBody bool) Node {
 			}
 			left = &Assertion{p.location(kind, start), left, annotation}
 			continue
-		}
-		if minimum == 1 && operator == ".." && !p.typeScript && p.suppressChain == 0 {
-			return p.chain(left)
 		}
 		precedence := Precedence(operator)
 		if precedence < minimum {

@@ -11,7 +11,6 @@ type operatorTarget struct {
 	owner       *syntax.Class
 	source      string
 	result      string
-	parameters  []*syntax.Parameter
 }
 
 func (d *Document) operatorAt(pos Position) *operatorTarget {
@@ -38,9 +37,9 @@ func (d *Document) operatorAt(pos Position) *operatorTarget {
 		target := &operatorTarget{location: location, declaration: operator.Declaration, owner: operator.Owner, source: operator.SourcePath(), result: operator.Type}
 		switch declaration := operator.Declaration.(type) {
 		case *syntax.Function:
-			target.name, target.parameters = declaration.Name, declaration.Parameters
+			target.name = declaration.Name
 		case *syntax.Method:
-			target.name, target.parameters = declaration.Name, declaration.Parameters
+			target.name = declaration.Name
 		default:
 			return nil
 		}
@@ -49,14 +48,40 @@ func (d *Document) operatorAt(pos Position) *operatorTarget {
 	return nil
 }
 
-func (d *Document) operatorHover(target *operatorTarget) *Hover {
-	kind, documentation := "method", ""
+func (w Workspace) operatorHover(d *Document, target *operatorTarget) *Hover {
 	if function, extension := target.declaration.(*syntax.Function); extension {
-		kind = "function"
-		documentation = readDocumentation(function.Comments)
+		label := "function " + function.Name.Name + ": " + formatFunctionTypeLabel(d.parameterLabels(function.Parameters, inferredParameters), target.result)
+		return markdownHover(label, readDocumentation(function.Comments), target.location)
 	}
-	label := kind + " " + target.name.Name + ": " + formatFunctionTypeLabel(d.parameterLabels(target.parameters, inferredParameters), target.result)
-	return markdownHover(label, documentation, target.location)
+	owner, method := w.operatorMethod(d, target)
+	return markdownHover("method "+owner.methodHoverLabel(method, target.result), readDocumentation(method.Comments), target.location)
+}
+
+func (w Workspace) operatorMethod(d *Document, target *operatorTarget) (*Document, *syntax.Method) {
+	// An unannotated operator's return type lives in the declaring document.
+	method := target.declaration.(*syntax.Method)
+	if method.ReturnType != nil || d.Analysis.Bindings[method.Name] != nil {
+		return d, method
+	}
+	location := w.operatorLocation(d, target)
+	if location == nil || location.URI == d.URI {
+		return d, method
+	}
+	path, ok := FilePath(location.URI)
+	if !ok {
+		return d, method
+	}
+	owner := w.document(path)
+	if owner == nil {
+		return d, method
+	}
+	binding, _ := owner.bindingAt(location.Range.Start)
+	if binding != nil {
+		if declared, ok := binding.Declaration.(*syntax.Method); ok && declared.Name.Name == method.Name.Name {
+			return owner, declared
+		}
+	}
+	return d, method
 }
 
 func (w Workspace) operatorDefinition(doc *Document, pos Position) *Location {
@@ -64,6 +89,10 @@ func (w Workspace) operatorDefinition(doc *Document, pos Position) *Location {
 	if target == nil {
 		return nil
 	}
+	return w.operatorLocation(doc, target)
+}
+
+func (w Workspace) operatorLocation(doc *Document, target *operatorTarget) *Location {
 	local := false
 	syntax.WalkNodes(doc.Program, func(node syntax.Node) bool {
 		local = local || node == target.declaration

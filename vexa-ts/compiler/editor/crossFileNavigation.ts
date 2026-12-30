@@ -1,4 +1,4 @@
-import { ObjectType, UnionType, IntersectionType } from "../analysis/types";
+import { FunctionType, ObjectType, UnionType, IntersectionType, isUnknownType } from "../analysis/types";
 import { ClassMethodMember, ClassStatement, Identifier, MemberExpression, NodeKind } from "compiler/syntax/ast";
 import type { Node, Statement, TypeAliasStatement } from "compiler/syntax/ast";
 import { bindingNameText } from "compiler/syntax/bindingPatterns";
@@ -23,6 +23,7 @@ import {
   findModuleReceiverImport,
   findImportForSymbolNode,
   findImportBindingByLocalName,
+  getSessionForFilePath,
   readTextDocument,
   resolveCanonicalSymbol,
   type ResolveContext
@@ -718,10 +719,7 @@ function operatorDeclarationIncludes(statement: Statement, name: Node): boolean 
     ));
 }
 
-function resolveImportedOperatorDefinition(context: ResolveContext): Location | null {
-  const match = context.session.analysis?.getOperatorSymbolAt(context.line, context.character);
-  if (!match) return null;
-  const name = match.symbol.node;
+function resolveImportedOperatorDefinition(context: ResolveContext, name: Node): Location | null {
   const range = nodeRange(name);
   if (!range) return null;
   const externalLocations = context.session.externalDeclarationLocations;
@@ -745,7 +743,8 @@ function resolveImportedOperatorDefinition(context: ResolveContext): Location | 
 }
 
 export async function resolveDefinitionAcrossFiles(context: ResolveContext): Promise<Location | null> {
-  const operatorDefinition = resolveImportedOperatorDefinition(context);
+  const operator = context.session.analysis?.getOperatorSymbolAt(context.line, context.character);
+  const operatorDefinition = operator && resolveImportedOperatorDefinition(context, operator.symbol.node);
   if (operatorDefinition) return operatorDefinition;
 
   const importPathDefinition = await resolveImportPathDefinition(context);
@@ -962,6 +961,21 @@ export async function resolveHoverWithLocalFallback(context: ResolveContext): Pr
   const importHover = await resolveImportPathHover(context);
   if (importHover) {
     return importHover;
+  }
+
+  // An unannotated operator's return type lives in the declaring session.
+  const operator = context.session.analysis?.getOperatorSymbolAt(context.line, context.character);
+  if (operator?.symbol.kind === "method" && operator.symbol.type instanceof FunctionType &&
+      isUnknownType(operator.symbol.type.returnType)) {
+    const name = operator.symbol.node;
+    const imported = resolveImportedOperatorDefinition(context, name);
+    const path = imported && uriToFilePath(imported.uri);
+    const owner = path ? await getSessionForFilePath(path, context) : context.session;
+    const start = nodeRange(name)?.start;
+    if (start && owner?.analysis?.getSymbolAt(start.line, start.character)?.symbol.name === operator.symbol.name) {
+      const hover = createHover(owner.analysis, start.line, start.character, owner.ast ?? undefined);
+      if (hover) return { ...hover, range: operator.range };
+    }
   }
 
   for (const character of characters) {

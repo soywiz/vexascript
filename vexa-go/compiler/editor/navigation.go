@@ -18,6 +18,10 @@ type Hover struct {
 }
 
 func (d *Document) Hover(p Position) *Hover {
+	return Workspace{}.localHover(d, p)
+}
+
+func (w Workspace) localHover(d *Document, p Position) *Hover {
 	if parameter, location := d.documentationParameterAt(p); parameter != nil {
 		if binding := d.Analysis.Bindings[parameter]; binding != nil {
 			valueType := binding.Type
@@ -64,7 +68,7 @@ func (d *Document) Hover(p Position) *Hover {
 	}
 	if binding == nil {
 		if target := d.operatorAt(p); target != nil {
-			return d.operatorHover(target)
+			return w.operatorHover(d, target)
 		}
 		return d.expressionHover(p)
 	}
@@ -136,6 +140,7 @@ func markdownHover(text, documentation string, location Range) *Hover {
 }
 
 func (d *Document) methodHoverLabel(method *syntax.Method, valueType string) string {
+	valueType = d.Analysis.MethodResult(method, valueType)
 	if method.Accessor == "get" {
 		return method.Name.Name + ": " + valueType
 	}
