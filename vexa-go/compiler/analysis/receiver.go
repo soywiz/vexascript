@@ -66,10 +66,7 @@ func (r *Result) bindImplicitExtensions(local *scope, receiver string, lambda *s
 			if previous := local.names[extension.Name]; previous != nil && !(resolved.imported && resolved.Getter && previous.Kind == "extensionMember") {
 				continue
 			}
-			binding := &Binding{Type: resolved.Type, Kind: "implicitExtension", Declaration: resolved.Declaration, declaredIn: resolved.scope}
-			if names := declarationNames(resolved.Declaration); len(names) == 1 {
-				binding.Name = names[0]
-			}
+			binding := &Binding{Name: resolved.NameIdentifier(), Type: resolved.Type, Kind: "implicitExtension", Declaration: resolved.Declaration, declaredIn: resolved.scope}
 			local.names[extension.Name] = binding
 			r.implicitExtensions[binding] = implicitExtension{lambda, receiver, resolved}
 		}

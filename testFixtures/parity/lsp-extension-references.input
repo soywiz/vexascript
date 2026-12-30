@@ -1,0 +1,25 @@
+{"jsonrpc":"2.0","method":"initialize","id":1,"params":{"rootUri":"@ROOT_URI@","capabilities":{}}}
+{"jsonrpc":"2.0","method":"initialized","params":{}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/ext.vx","languageId":"vexa","version":1}},"sourceFixture":"extension-precedence/inherited/ext.vx"}
+{"jsonrpc":"2.0","method":"textDocument/references","id":2,"params":{"textDocument":{"uri":"@ROOT_URI@/ext.vx"},"position":{"line":1,"character":14},"context":{"includeDeclaration":true}}}
+{"jsonrpc":"2.0","method":"textDocument/references","id":3,"params":{"textDocument":{"uri":"@ROOT_URI@/ext.vx"},"position":{"line":1,"character":8},"context":{"includeDeclaration":false}}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/main.vx","languageId":"vexa","version":1}},"sourceFixture":"extension-precedence/inherited/navigation.input"}
+{"jsonrpc":"2.0","method":"textDocument/references","id":4,"params":{"textDocument":{"uri":"@ROOT_URI@/main.vx"},"position":{"line":1,"character":11},"context":{"includeDeclaration":true}}}
+{"jsonrpc":"2.0","method":"textDocument/references","id":5,"params":{"textDocument":{"uri":"@ROOT_URI@/main.vx"},"position":{"line":4,"character":6},"context":{"includeDeclaration":true}}}
+{"jsonrpc":"2.0","method":"textDocument/references","id":6,"params":{"textDocument":{"uri":"@ROOT_URI@/main.vx"},"position":{"line":9,"character":9},"context":{"includeDeclaration":true}}}
+{"jsonrpc":"2.0","method":"textDocument/references","id":7,"params":{"textDocument":{"uri":"@ROOT_URI@/main.vx"},"position":{"line":11,"character":8},"context":{"includeDeclaration":true}}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/draft.vx","languageId":"vexa","version":1,"text":"import { Child } from \"shapes-pkg\"\nimport { attach } from \"./ext.vx\"\nval child = Child()\nchild |> %.attach(child)\nfun unrelated(attach: number) { console.log(attach) }\nclass Other { attach(n: number) {} }\nOther().attach(2)\n"}}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/types-only.vx","languageId":"vexa","version":1,"text":"import { type attach } from \"./ext.vx\"\n"}}}
+{"jsonrpc":"2.0","method":"textDocument/references","id":8,"params":{"textDocument":{"uri":"@ROOT_URI@/ext.vx"},"position":{"line":1,"character":10},"context":{"includeDeclaration":true}}}
+{"jsonrpc":"2.0","method":"textDocument/didClose","params":{"textDocument":{"uri":"@ROOT_URI@/draft.vx"}}}
+{"jsonrpc":"2.0","method":"textDocument/references","id":9,"params":{"textDocument":{"uri":"@ROOT_URI@/main.vx"},"position":{"line":4,"character":5},"context":{"includeDeclaration":false}}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/overloads/main.vx","languageId":"vexa","version":1}},"sourceFixture":"extension-precedence/receiver-overloads/main.input"}
+{"jsonrpc":"2.0","method":"textDocument/references","id":10,"params":{"textDocument":{"uri":"@ROOT_URI@/overloads/main.vx"},"position":{"line":6,"character":3},"context":{"includeDeclaration":true}}}
+{"jsonrpc":"2.0","method":"textDocument/references","id":11,"params":{"textDocument":{"uri":"@ROOT_URI@/overloads/main.vx"},"position":{"line":9,"character":3},"context":{"includeDeclaration":true}}}
+{"jsonrpc":"2.0","method":"textDocument/references","id":12,"params":{"textDocument":{"uri":"@ROOT_URI@/overloads/main.vx"},"position":{"line":3,"character":18},"context":{"includeDeclaration":true}}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/native.vx","languageId":"vexa","version":1,"text":"import { Child } from \"shapes-pkg\"\nval child = Child()\n    ..position = 1\nchild.position = 2\n"}}}
+{"jsonrpc":"2.0","method":"textDocument/didClose","params":{"textDocument":{"uri":"@ROOT_URI@/ext.vx"}}}
+{"jsonrpc":"2.0","method":"textDocument/references","id":13,"params":{"textDocument":{"uri":"@ROOT_URI@/native.vx"},"position":{"line":2,"character":8},"context":{"includeDeclaration":true}}}
+{"jsonrpc":"2.0","method":"textDocument/prepareRename","id":14,"params":{"textDocument":{"uri":"@ROOT_URI@/native.vx"},"position":{"line":2,"character":8}}}
+{"jsonrpc":"2.0","method":"shutdown","id":15}
+{"jsonrpc":"2.0","method":"exit"}

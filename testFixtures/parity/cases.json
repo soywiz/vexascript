@@ -731,6 +731,16 @@
   {"name": "lsp-imported-extension-completions", "args": ["lsp", "--stdio"], "input": "lsp-imported-extension-completions.input", "protocol": "lsp", "setup": [
     {"source": "member-completions/project/imported-extension/duration.ts", "destination": "imported-extension/duration.ts"}
   ]},
+  {"name": "lsp-extension-references", "args": ["lsp", "--stdio"], "input": "lsp-extension-references.input", "protocol": "lsp", "setup": [
+    {"source": "extension-precedence/packages/shapes-pkg/package.json", "destination": "node_modules/shapes-pkg/package.json"},
+    {"source": "extension-precedence/inherited/nested.d.ts", "destination": "node_modules/shapes-pkg/index.d.ts"},
+    {"source": "extension-precedence/inherited/ext.vx", "destination": "ext.vx"},
+    {"source": "extension-precedence/inherited/navigation.input", "destination": "main.vx"},
+    {"source": "extension-precedence/receiver-overloads/types.vx", "destination": "overloads/types.vx"},
+    {"source": "extension-precedence/receiver-overloads/ext.vx", "destination": "overloads/ext.vx"},
+    {"source": "extension-precedence/receiver-overloads/main.input", "destination": "overloads/main.vx"},
+    {"source": "extension-precedence/inherited/other.vx", "destination": "a.vx"}
+  ]},
   {"name": "lsp-inherited-extension-navigation", "args": ["lsp", "--stdio"], "input": "lsp-inherited-extension-navigation.input", "protocol": "lsp", "setup": [
     {"source": "extension-precedence/packages/shapes-pkg/package.json", "destination": "node_modules/shapes-pkg/package.json"},
     {"source": "extension-precedence/inherited/nested.d.ts", "destination": "node_modules/shapes-pkg/index.d.ts"},

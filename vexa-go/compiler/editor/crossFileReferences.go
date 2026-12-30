@@ -185,7 +185,33 @@ func (d *Document) memberReference(member *syntax.Member, rename bool) (*Locatio
 	return target, &property
 }
 
-func (w Workspace) memberReferences(doc *Document, target Location, name string, includeDeclaration bool) []Location {
+// A receiver block binds its own implicit member. Follow it back to the
+// extension declaration, just as an explicit member access does.
+func (d *Document) extensionAt(pos Position, binding *analysis.Binding) (*Location, string) {
+	if d.Analysis == nil {
+		return nil, ""
+	}
+	if binding != nil && binding.Kind == "implicitExtension" && binding.Name != nil {
+		return &Location{URI(binding.SourcePath()), LSPRange(binding.Name)}, binding.Name.Name
+	}
+	if _, spec := namedImport(binding); spec != nil && spec.Local == nil && LSPRange(spec.Imported).contains(pos) {
+		for _, ext := range d.Analysis.ImportedExtensions[spec.Imported.Name] {
+			if id := ext.NameIdentifier(); id != nil {
+				return &Location{URI(ext.SourcePath()), LSPRange(id)}, id.Name
+			}
+		}
+	}
+	for _, extensions := range d.Analysis.ExportedExtensions {
+		for _, ext := range extensions {
+			if id := ext.NameIdentifier(); id != nil && LSPRange(id).contains(pos) {
+				return &Location{d.URI, LSPRange(id)}, id.Name
+			}
+		}
+	}
+	return nil, ""
+}
+
+func (w Workspace) memberReferences(doc *Document, target Location, name string, includeDeclaration, extension bool) []Location {
 	targetPath, _ := FilePath(target.URI)
 	roots := w.Roots
 	if len(roots) == 0 {
@@ -205,12 +231,33 @@ func (w Workspace) memberReferences(doc *Document, target Location, name string,
 			continue
 		}
 		seen[path] = true
-		candidate := w.referenceDocument(doc, path, name)
-		if candidate == nil || candidate.Analysis == nil {
+		candidate := w.referenceDocument(doc, path, name, !extension)
+		if candidate == nil || candidate.Program == nil {
+			continue
+		}
+		var references []Location
+		if extension && path != targetPath {
+			// Only importers of this extension need a full semantic session.
+			imports := w.matchingImports(candidate, path, targetPath, name, true)
+			if len(imports) == 0 {
+				continue
+			}
+			if includeDeclaration {
+				for _, spec := range imports {
+					references = append(references, Location{candidate.URI, LSPRange(spec.Imported)})
+				}
+			}
+		}
+		if extension && candidate.Analysis == nil {
+			// A pending completion may still own the parse-only snapshot.
+			candidate = &Document{URI: candidate.URI, Source: candidate.Source, Program: candidate.Program, ParseError: candidate.ParseError}
+			candidate.AnalyzeWithDeclarations(nil, w.openProgram)
+		}
+		if candidate.Analysis == nil {
 			continue
 		}
 		// Local fields also own keys in explicitly typed object literals.
-		if path == targetPath {
+		if !extension && path == targetPath {
 			if binding, _ := candidate.bindingAt(target.Range.Start); binding == nil {
 				if group, _ := candidate.localFieldAt(target.Range.Start); group != nil {
 					for _, use := range group.uses {
@@ -220,7 +267,6 @@ func (w Workspace) memberReferences(doc *Document, target Location, name string,
 				}
 			}
 		}
-		var references []Location
 		for id, binding := range candidate.Analysis.Bindings {
 			if id != binding.Name && binding.Name != nil && binding.SourcePath() == targetPath &&
 				LSPRange(binding.Name) == target.Range {
@@ -228,7 +274,7 @@ func (w Workspace) memberReferences(doc *Document, target Location, name string,
 			}
 		}
 		syntax.WalkNodes(candidate.Program, func(node syntax.Node) bool {
-			if object, ok := node.(*syntax.Object); ok {
+			if object, ok := node.(*syntax.Object); ok && !extension {
 				candidate.contextualFieldUses(object, name, func(key fieldKey, declaration Location) {
 					if declaration == target {
 						references = append(references, Location{candidate.URI, key.span})
@@ -252,7 +298,34 @@ func (w Workspace) memberReferences(doc *Document, target Location, name string,
 		slices.SortFunc(references, func(a, b Location) int { return compare(a.Range.Start, b.Range.Start) })
 		locations = append(locations, slices.Compact(references)...)
 	}
+	if extension {
+		uses := locations
+		if includeDeclaration {
+			uses = locations[1:]
+		}
+		slices.SortStableFunc(uses, func(a, b Location) int { return strings.Compare(a.URI, b.URI) })
+	}
 	return locations
+}
+
+func (w Workspace) matchingImports(doc *Document, path, targetPath, name string, runtimeOnly bool) []*syntax.ImportBinding {
+	var matches []*syntax.ImportBinding
+	for _, statement := range doc.Program.Body {
+		decl, ok := statement.(*syntax.Import)
+		if !ok || runtimeOnly && decl.TypeOnly {
+			continue
+		}
+		for _, spec := range decl.Specifiers {
+			if spec.Imported.Name != name || runtimeOnly && spec.TypeOnly {
+				continue
+			}
+			if modulegraph.ModuleSource(path, decl.Path(), w.openProgram) != targetPath {
+				break
+			}
+			matches = append(matches, spec)
+		}
+	}
+	return matches
 }
 
 // Cache only disk text. Resolution can depend on unsaved imports, so each
@@ -278,11 +351,11 @@ func (w Workspace) referenceSource(path string) ([]byte, error) {
 	return source, err
 }
 
-func (w Workspace) referenceDocument(doc *Document, path, name string) *Document {
+func (w Workspace) referenceDocument(doc *Document, path, name string, analyze bool) *Document {
 	if URI(path) == doc.URI {
 		return doc
 	}
-	return w.matchingDocument(path, name, true)
+	return w.matchingDocument(path, name, analyze)
 }
 
 // Hierarchy searches only need declarations. References also need the
@@ -484,7 +557,7 @@ func (d *Document) specialReferences(position Position, binding *analysis.Bindin
 			}
 			if (group.exported || uri != d.URI) && workspace != nil {
 				target := Location{uri, group.declaration}
-				return workspace.memberReferences(d, target, group.name, includeDeclaration), true
+				return workspace.memberReferences(d, target, group.name, includeDeclaration, false), true
 			}
 			locations := make([]Location, 0, len(group.uses)+1)
 			if includeDeclaration {
@@ -509,11 +582,16 @@ func (w Workspace) resolveReferencesAcrossFiles(doc *Document, position Position
 	if references, found := doc.specialReferences(position, binding, includeDeclaration, &w); found {
 		return references, nil
 	}
-	if target := w.memberSymbolAt(doc, binding); target != nil {
-		return w.memberReferences(doc, *target, identifier.Name, includeDeclaration), nil
+	if target, name := doc.extensionAt(position, binding); target != nil {
+		return w.memberReferences(doc, *target, name, includeDeclaration, true), nil
 	}
-	if target, property := doc.memberReference(doc.memberAt(position), rename); target != nil {
-		return w.memberReferences(doc, *target, property.name, includeDeclaration), nil
+	if target := w.memberSymbolAt(doc, binding); target != nil {
+		return w.memberReferences(doc, *target, identifier.Name, includeDeclaration, false), nil
+	}
+	member := doc.memberAt(position)
+	if target, property := doc.memberReference(member, rename); target != nil {
+		_, extension := doc.Analysis.MemberExtension(member)
+		return w.memberReferences(doc, *target, property.name, includeDeclaration, extension), nil
 	}
 	if target, local := doc.referenceTypeAt(position, binding); target != nil && (!rename || local || target.renameable()) {
 		query := typeReferenceQuery{typeNavigation: target, includeDeclaration: includeDeclaration, rename: rename, localAlias: local}
@@ -555,31 +633,19 @@ func (w Workspace) referencesTo(doc *Document, binding *analysis.Binding, target
 			locations = append(locations, target.doc.referencesTo(target.binding, includeDeclaration)...)
 			continue
 		}
-		candidate := w.referenceDocument(doc, path, target.binding.Name.Name)
+		candidate := w.referenceDocument(doc, path, target.binding.Name.Name, true)
 		if candidate == nil || candidate.Analysis == nil {
 			continue
 		}
-		for _, statement := range candidate.Program.Body {
-			decl, ok := statement.(*syntax.Import)
-			if !ok {
-				continue
-			}
-			for _, specifier := range decl.Specifiers {
-				if specifier.Imported.Name != target.binding.Name.Name {
+		for _, specifier := range w.matchingImports(candidate, path, target.path, target.binding.Name.Name, false) {
+			if specifier.Local != nil {
+				locations = append(locations, Location{candidate.URI, LSPRange(specifier.Imported)})
+				if rename {
 					continue
 				}
-				if modulegraph.ModuleSource(path, decl.Path(), w.openProgram) != target.path {
-					break
-				}
-				if specifier.Local != nil {
-					locations = append(locations, Location{candidate.URI, LSPRange(specifier.Imported)})
-					if rename {
-						continue
-					}
-				}
-				bound := candidate.Analysis.Bindings[specifier.BoundName()]
-				locations = append(locations, candidate.referencesTo(bound, includeDeclaration)...)
 			}
+			bound := candidate.Analysis.Bindings[specifier.BoundName()]
+			locations = append(locations, candidate.referencesTo(bound, includeDeclaration)...)
 		}
 	}
 	if !seen[target.path] && len(locations) == 0 {

@@ -79,7 +79,7 @@ func (w Workspace) typeReferences(doc *Document, target typeReferenceQuery) []Lo
 			continue
 		}
 		seen[file] = true
-		if candidate := w.referenceDocument(doc, file, target.name); candidate != nil {
+		if candidate := w.referenceDocument(doc, file, target.name, true); candidate != nil {
 			locations = append(locations, candidate.typeReferences(target)...)
 		}
 	}

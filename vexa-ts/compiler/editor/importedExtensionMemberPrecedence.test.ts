@@ -95,13 +95,20 @@ describe("imported extension member precedence (class vs extension)", () => {
       sourceRoots: [root],
       getSessionForFilePath
     });
-    const session = createAnalysisSession(mainSource, {
-      externalDeclarations: collected.externalDeclarations,
-      importedSymbols: collected.importedSymbols,
-      invalidImportedBindings: collected.invalidImportedBindings
-    });
+    const session = createAnalysisSession(mainSource, collected);
 
     expect(session.semanticIssues).toEqual([]);
+    const context = { uri, session, sourceRoots: [root], getSessionForFilePath };
+    for (const receiver of ["ImportedTarget", "LocalTarget"]) {
+      const { line, character } = sourceWithCursor(mainSource.replace(
+        `addTo(${receiver}())`, `add^^^To(${receiver}())`
+      ));
+      const references = await resolveReferencesAcrossFiles({ ...context, line, character }, true);
+      const owner = receiver === "ImportedTarget" ? pathToFileURL(extPath).toString() : uri;
+      expect(references[0]?.uri).toBe(owner);
+      const calls = await resolveReferencesAcrossFiles({ ...context, line, character }, false);
+      expect(calls.map(ref => [ref.uri, ref.range.start.line])).toEqual([[uri, line]]);
+    }
   });
 
   it("definition, hover, and inferred type agree on the imported extension member", async () => {

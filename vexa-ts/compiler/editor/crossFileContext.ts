@@ -140,7 +140,7 @@ export interface ImportBinding {
 }
 
 /** Yields every binding a single import statement introduces. */
-export function* importStatementBindings(importStatement: ImportStatement): Generator<ImportBinding> {
+export function* importStatementBindings(importStatement: ImportStatement, runtimeOnly = false): Generator<ImportBinding> {
   const from = importStatement.from.value;
   const { defaultImport, namespaceImport } = importStatement;
   if (defaultImport) {
@@ -150,16 +150,17 @@ export function* importStatementBindings(importStatement: ImportStatement): Gene
     yield { kind: "namespace", localNode: namespaceImport, importedNode: namespaceImport, from, importedName: namespaceImport.name, localName: namespaceImport.name };
   }
   for (const specifier of importStatement.specifiers) {
+    if (runtimeOnly && specifier.typeOnly) continue;
     const localNode = specifier.local ?? specifier.imported;
     yield { kind: "named", localNode, importedNode: specifier.imported, from, importedName: specifier.imported.name, localName: localNode.name };
   }
 }
 
 /** Yields every import binding across a list of statements (direct imports only). */
-export function* importBindings(statements: readonly Statement[]): Generator<ImportBinding> {
+export function* importBindings(statements: readonly Statement[], runtimeOnly = false): Generator<ImportBinding> {
   for (const statement of statements) {
-    if (statement instanceof ImportStatement) {
-      yield* importStatementBindings(statement as ImportStatement);
+    if (statement instanceof ImportStatement && !(runtimeOnly && statement.typeOnly)) {
+      yield* importStatementBindings(statement, runtimeOnly);
     }
   }
 }

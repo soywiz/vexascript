@@ -38,6 +38,14 @@ func (extension Extension) SourcePath() string {
 	return extension.scope.filePath()
 }
 
+// NameIdentifier points to the source spelling, even for an imported alias.
+func (extension Extension) NameIdentifier() *syntax.Identifier {
+	if names := declarationNames(extension.Declaration); len(names) == 1 {
+		return names[0]
+	}
+	return nil
+}
+
 func (r *Result) MemberExtension(member *syntax.Member) (Extension, bool) {
 	extension, found := r.extensionMembers[member]
 	return extension, found

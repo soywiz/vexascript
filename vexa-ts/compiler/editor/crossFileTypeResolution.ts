@@ -9,7 +9,7 @@ import {
   UnionType,
   type AnalysisType
 } from "../analysis/types";
-import { ClassFieldMember, ClassStatement, EnumStatement, FunctionParameter, Identifier, ImportStatement, InterfacePropertyMember, InterfaceStatement, isNodeKind, MemberExpression, memberExpressionFromPropertyReference, nodeStartOffset, PropertyReferenceExpression, StringLiteral, TypeAliasStatement, VarStatement } from "compiler/syntax/ast";
+import { ClassFieldMember, ClassStatement, EnumStatement, FunctionParameter, FunctionStatement, Identifier, ImportStatement, InterfacePropertyMember, InterfaceStatement, isNodeKind, MemberExpression, memberExpressionFromPropertyReference, nodeStartOffset, PropertyReferenceExpression, StringLiteral, TypeAliasStatement, VarStatement } from "compiler/syntax/ast";
 import type { NodeKind, Program, Statement } from "compiler/syntax/ast";
 import { SourcePosition, SourceRange, Token, TokenType, tokenize } from "compiler/lexer/tokenizer";
 /**
@@ -23,15 +23,16 @@ import { classPropertyParameters } from "./classResolver";
 import {
   ambientDeclarationLocationForSymbol,
   effectiveSourceRoots,
+  importBindings,
   preferVirtualRuntimeDeclarationFilePath,
   readTextDocument
 } from "./crossFileContext";
 import type { ResolveContext } from "./crossFileContext";
 import { findTopLevelDeclarationInProgram, resolveTopLevelDeclarationAcrossFiles } from "./declarationResolver";
-import { resolveInScopeExtensionMemberDeclarationAcrossFiles, type ResolvedExtensionMemberDeclaration } from "./crossFileMemberDefinitionSources";
+import { resolveInScopeExtensionMemberDeclarationAcrossFiles } from "./crossFileMemberDefinitionSources";
 import { uriToFilePath } from "./importFixes";
 import { findBestMatchAtPosition } from "./nodeSearch";
-import { getNodeModuleTypings } from "./nodeModulesTypings";
+import { findExternalDeclarationMemberLocation, getNodeModuleTypings } from "./nodeModulesTypings";
 import { comparePosition, containsPosition, nodeRange, type NodeRange } from "./ranges";
 import { formatFunctionTypeLabel } from "./functionTypeDisplay";
 import { findMatchingTypeDelimiter, findTopLevelTypeCharacter, splitOptionalTypeSuffix, splitTopLevelDelimitedTypeText, splitTopLevelTypeText, stripEnclosingTypeParens } from "compiler/analysis/typeNames";
@@ -1307,6 +1308,16 @@ export function resolveEnumMemberSymbol(
   return null;
 }
 
+function extensionSymbol(declaration: Statement, filePath: string): CanonicalMemberSymbol | null {
+  if (!(declaration instanceof FunctionStatement || declaration instanceof VarStatement) ||
+      !declaration.receiverType || !(declaration.name instanceof Identifier)) return null;
+  const range = nodeRange(declaration.name);
+  return range && {
+    className: declaration.receiverType.name, memberName: declaration.name.name,
+    filePath, range, extension: true
+  };
+}
+
 export async function resolveCanonicalMemberSymbol(
   context: ResolveContext,
   knownAccess?: MemberExpression
@@ -1320,6 +1331,17 @@ export async function resolveCanonicalMemberSymbol(
   if (!knownAccess) {
     const filePath = uriToFilePath(context.uri);
     if (!filePath) return null;
+    for (const statement of context.session.ast.body) {
+      const symbol = extensionSymbol(unwrapExportedDeclaration(statement) ?? statement, filePath);
+      if (symbol && containsPosition(symbol.range, context)) return symbol;
+    }
+    for (const binding of importBindings(context.session.ast.body)) {
+      if (binding.kind !== "named" || binding.importedNode !== binding.localNode) continue;
+      const range = nodeRange(binding.importedNode);
+      if (!range || !containsPosition(range, context)) continue;
+      const origin = context.session.importedSymbols?.get(binding.localName)?.declarationOrigin;
+      if (origin) return extensionSymbol(origin.statement, origin.filePath);
+    }
     const declaration = findClassMemberDeclarationAtPosition(context.session.ast, context.line, context.character);
     if (declaration) {
       return {
@@ -1338,6 +1360,19 @@ export async function resolveCanonicalMemberSymbol(
   );
   const enumMember = resolveEnumMemberSymbol(context, memberExpression);
   if (enumMember) return enumMember;
+  // The checker records the chosen extension receiver for both bare calls
+  // inside receiver blocks and explicit accesses, including cascades.
+  const analysis = context.session.analysis;
+  const implicit = memberExpression ? undefined : analysis.getSymbolAt(context.line, context.character)?.symbol;
+  const extensionReceiver = memberExpression && !memberExpression.computed
+    ? analysis.getImplicitReceiverExtensionIdentifiers().get(memberExpression.property)
+    : implicit?.implicitReceiverExtensionReceiver;
+  const extensionName = memberExpression?.property instanceof Identifier
+    ? memberExpression.property.name : implicit?.name;
+  if (extensionReceiver && extensionName) {
+    const owner = await resolveInScopeExtensionMemberDeclarationAcrossFiles(context, extensionReceiver, extensionName);
+    if (owner) return extensionSymbol(owner.declaration, owner.filePath);
+  }
   if (!memberExpression) return null;
   const key = fieldKey(memberExpression.property, memberExpression.computed);
   if (!key) return null;
@@ -1351,29 +1386,6 @@ export async function resolveCanonicalMemberSymbol(
   const resolvedClassName = objectType instanceof ArrayType ? "Array" : objectType.name;
   const memberName = key.name;
 
-  // An in-scope extension member shadows the class member of the same name (the
-  // type checker resolves the extension), so references and rename must anchor on
-  // the extension declaration too — keeping every resolving surface (diagnostics,
-  // hover, definition, completion, references/rename) consistent about which
-  // member is in effect.
-  const inScopeExtension: ResolvedExtensionMemberDeclaration | null = memberExpression.computed
-    ? null
-    : await resolveInScopeExtensionMemberDeclarationAcrossFiles(
-      context, context.session.analysis.getImplicitReceiverExtensionIdentifiers().get(memberExpression.property), memberName
-    );
-  if (inScopeExtension) {
-    const extensionRange = nodeRange(inScopeExtension.declaration.name);
-    if (extensionRange) {
-      return {
-        className: resolvedClassName,
-        memberName,
-        filePath: inScopeExtension.filePath,
-        extension: true,
-        range: extensionRange
-      };
-    }
-  }
-
   const classResolution = await resolveTypeDefinitionAcrossFiles(context, resolvedClassName);
   if (!classResolution) {
     return null;
@@ -1382,7 +1394,16 @@ export async function resolveCanonicalMemberSymbol(
   if (memberExpression.computed && !(classResolution.declaration instanceof InterfaceStatement)) return null;
   const memberInfo = classMemberInfoByName(classResolution.declaration, memberName);
   if (!memberInfo) {
-    return null;
+    // An inherited package member belongs to the base declaration, even if
+    // a same-named extension is visible on another receiver in this file.
+    const { externalDeclarations, externalDeclarationLocations } = context.session;
+    if (!classResolution.filePath.endsWith(".d.ts") || !externalDeclarations || !externalDeclarationLocations) return null;
+    const inherited = findExternalDeclarationMemberLocation(
+      externalDeclarations, externalDeclarationLocations, resolvedClassName, memberName
+    );
+    return inherited && {
+      className: resolvedClassName, memberName, filePath: inherited.typingsPath, range: inherited.range
+    };
   }
 
   return {
