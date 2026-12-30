@@ -106,6 +106,29 @@ describe("collectAllImportedDeclarations — ambient module type resolution", ()
     expect(dependencies.has(join(root, "saved.ts"))).toBe(false);
   });
 
+  it("reuses the open provider analysis and still records its transitive dependencies", async () => {
+    const root = await mkdtemp(join(tmpdir(), "vexa-import-open-"));
+    const provider = join(root, "provider.vx");
+    const dep = join(root, "dep.vx");
+    await writeFile(dep, "export class Point");
+    await writeFile(provider, "export val size = 0");
+    const session = createAnalysisSession('import { Point } from "./dep"\nexport val size: string = "wide"');
+    const source = 'import { size } from "./provider"';
+    const dependencies = new Set<string>();
+    const workCounters = { importedAnalysisBuilds: 0, importedAnalysisCacheHits: 0 };
+    const imported = await collectAllImportedDeclarations(parseSource(source).ast!, {
+      uri: pathToFileURL(join(root, "main.vx")).href,
+      sourceRoots: [root],
+      getResolvedSession: path => path === provider ? session : undefined,
+      progress: { dependencies },
+      workCounters
+    });
+    expect(typeToString(imported.importedSymbols.get("size")!.type!)).toBe("string");
+    expect(dependencies.has(dep)).toBe(true);
+    expect(workCounters.importedAnalysisCacheHits).toBe(1);
+    expect(workCounters.importedAnalysisBuilds).toBe(1);
+  });
+
   it("reuses resolved analyses for shared local dependencies", async () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-import-analysis-cache-"));
     const sharedFile = join(root, "shared.vx");

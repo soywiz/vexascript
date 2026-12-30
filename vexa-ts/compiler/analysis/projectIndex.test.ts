@@ -1,8 +1,32 @@
 import { describe, expect, it, join, mkdir, mkdtemp, rm, tmpdir, writeFile } from "../test/expect";
 import { Vfs, VfsDirEntry } from "../vfs";
 import { getProjectIndex } from "./projectIndex";
+import { ReferenceIndex } from "./referenceIndex";
 
 describe("ProjectIndex", () => {
+  it("keeps reading other reference candidates while one file is slow", async () => {
+    const files = Array.from({ length: 130 }, (_, i) => "/root/" + i + ".vx");
+    let active = 0;
+    let peak = 0;
+    let completed = 0;
+    let firstFinishedAfter = 0;
+    const index = new ReferenceIndex();
+    await index.candidates(files[0]!, "x", async () => files, async path => {
+      peak = Math.max(peak, ++active);
+      if (path === files[0]) {
+        for (let i = 0; i < 20; i++) await Promise.resolve();
+        firstFinishedAfter = completed;
+      } else {
+        await Promise.resolve();
+      }
+      completed++;
+      active--;
+      return { source: "val x = 1" };
+    }, async () => ({}));
+    expect(peak).toBeLessThanOrEqual(64);
+    expect(firstFinishedAfter).toBe(129);
+  });
+
   it("evicts pending analyses through re-exports and retries after a failure", async t => {
     const root = await mkdtemp(join(tmpdir(), "vexa-reference-pending-"));
     t.after(() => rm(root, { recursive: true, force: true }));
@@ -21,6 +45,7 @@ describe("ProjectIndex", () => {
     expect(cancelled).toBeNull();
     let finish: ((value: typeof session) => void) | undefined;
     const pending = analyze(() => new Promise(resolve => { finish = resolve; }));
+    expect(index.peekClosedAnalysis(client)).toBeUndefined();
     index.invalidateFile(owner, false);
     await index.referenceCandidates(owner, "x");
     const current = { ...session };
@@ -28,6 +53,9 @@ describe("ProjectIndex", () => {
     finish!(session);
     await pending;
     expect(await analyze(failed)).toBe(current);
+    expect(index.peekClosedAnalysis(client)).toBe(current);
+    index.invalidateFile(owner, false);
+    expect(index.peekClosedAnalysis(client)).toBeUndefined();
     expect(index.getMetrics().referenceAnalysisBuilds).toBe(3);
   });
 
@@ -156,20 +184,25 @@ describe("ProjectIndex", () => {
   });
 
 
-  it("reads sibling directories in bounded batches without changing depth-first order", async () => {
+  it("reads across directory branches in bounded batches without changing depth-first order", async () => {
     let active = 0;
     let peak = 0;
+    let activeChildren = 0;
+    let peakChildren = 0;
     const directories = Array.from({ length: 40 }, (_, i) => new VfsDirEntry(String(i), false, true));
     const file = new VfsDirEntry("item.vx", true, false);
     class Tree extends Vfs {
       override async readDir(path: string): Promise<VfsDirEntry[]> {
         active++;
         peak = Math.max(peak, active);
+        const nested = path.endsWith("/child");
+        if (nested) peakChildren = Math.max(peakChildren, ++activeChildren);
         await Promise.resolve();
+        if (nested) activeChildren--;
         active--;
         if (path === "/root") return [file, ...directories];
         if (path === "/root/38") throw new Error("unreadable");
-        if (path === "/root/39") return [file, new VfsDirEntry("child", false, true)];
+        if (path === "/root/39" || path === "/root/37") return [file, new VfsDirEntry("child", false, true)];
         return [file];
       }
     }
@@ -177,9 +210,11 @@ describe("ProjectIndex", () => {
     const files = await index.scanMyFiles();
     expect(files).toEqual([
       "/root/item.vx", "/root/39/item.vx", "/root/39/child/item.vx",
-      ...directories.slice(0, 38).reverse().map(entry => "/root/" + entry.name + "/item.vx")
+      "/root/37/item.vx", "/root/37/child/item.vx",
+      ...directories.slice(0, 37).reverse().map(entry => "/root/" + entry.name + "/item.vx")
     ]);
     expect(peak > 1).toBe(true);
+    expect(peakChildren).toBe(2);
     expect(peak).toBeLessThanOrEqual(16);
   });
 

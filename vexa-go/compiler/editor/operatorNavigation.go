@@ -95,7 +95,7 @@ func (w Workspace) operatorReferences(doc *Document, target Location, name strin
 	uses := []Location{}
 	for _, candidate := range w.referencePrograms(doc, path, token) {
 		if candidate.Analysis == nil {
-			candidate = candidate.analyzedForReferences(w)
+			candidate = candidate.analyzedForReferences(w, doc)
 		}
 		for operator := range candidate.operators(nil) {
 			if operator.name.Name != name {

@@ -46,6 +46,7 @@ export interface SessionLike {
 export interface ResolveContext {
   referenceIndex?: import("compiler/analysis/projectIndex").ProjectIndex;
   getOpenAnalysis?: (uri: string) => Promise<SessionLike | undefined>;
+  getClosedAnalysis?: (uri: string, source: string) => Promise<SessionLike>;
   uri: string;
   line: number;
   character: number;

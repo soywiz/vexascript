@@ -1,6 +1,7 @@
 package modulegraph
 
 import (
+	"os"
 	"path/filepath"
 	"strconv"
 	"testing"
@@ -8,6 +9,29 @@ import (
 	"github.com/soywiz/vexascript/vexa-go/compiler/lexer"
 	"github.com/soywiz/vexascript/vexa-go/compiler/syntax"
 )
+
+func TestReferencesBorrowOnlySelfContainedDeclarationSyntax(t *testing.T) {
+	root := t.TempDir()
+	var resolver EditorDeclarations
+	sources := resolver.resolver(filepath.Join(root, "page.vx"), syntax.ParseDeclarations(""), nil)
+	for name, source := range map[string]string{
+		"api.d.ts":    "export interface User {}",
+		"local.vx":    "class User {}",
+		"linked.d.ts": "/// <reference path=\"./api.d.ts\" />\nexport interface Group {}",
+	} {
+		path := filepath.Join(root, name)
+		if err := os.WriteFile(path, []byte(source), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if resolver.CachedDeclaration(path) != nil {
+			t.Fatal("a cache probe read a new file")
+		}
+		program := sources.program(path)
+		if program == nil || (resolver.CachedDeclaration(path) == program) != (name == "api.d.ts") {
+			t.Fatalf("unexpected syntax reuse for %s", name)
+		}
+	}
+}
 
 func TestWatchedNamespaceMissesStayBounded(t *testing.T) {
 	root := t.TempDir()

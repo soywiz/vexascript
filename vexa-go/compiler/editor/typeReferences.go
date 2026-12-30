@@ -63,7 +63,7 @@ func (w Workspace) typeReferences(doc *Document, target typeReferenceQuery) []Lo
 	locations := make([]Location, 0)
 	for _, candidate := range w.referencePrograms(doc, path, target.name) {
 		if candidate.Analysis == nil {
-			candidate = candidate.analyzedForReferences(w)
+			candidate = candidate.analyzedForReferences(w, doc)
 		}
 		locations = append(locations, candidate.typeReferences(target)...)
 	}

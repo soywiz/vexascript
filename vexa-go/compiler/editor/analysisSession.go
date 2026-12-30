@@ -29,6 +29,7 @@ type Document struct {
 	Program                *syntax.Program
 	Analysis               *analysis.Result
 	ParseError             error
+	declarations           *modulegraph.EditorDeclarations
 	contextualFieldLookups atomic.Uint64
 }
 
@@ -52,6 +53,7 @@ func OpenWithImports(uri, source string, openProgram func(string) (*syntax.Progr
 }
 
 func (doc *Document) AnalyzeWithDeclarations(declarations *modulegraph.EditorDeclarations, openProgram func(string) (*syntax.Program, bool)) {
+	doc.declarations = declarations
 	path, ok := FilePath(doc.URI)
 	if !ok {
 		path = ""

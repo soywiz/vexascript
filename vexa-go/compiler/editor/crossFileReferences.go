@@ -246,10 +246,16 @@ func (w Workspace) watchedReferences() bool {
 	return w.Imports != nil && w.Imports.Watched && len(w.Roots) > 0 && (w.OpenURIs != nil || w.OpenDocument == nil)
 }
 
-func (d *Document) analyzedForReferences(w Workspace) *Document {
+func (d *Document) analyzedForReferences(w Workspace, owner *Document) *Document {
 	// A pending completion may still own the parse-only snapshot.
 	candidate := &Document{URI: d.URI, Source: d.Source, Program: d.Program, ParseError: d.ParseError}
-	candidate.AnalyzeWithDeclarations(nil, w.openProgram)
+	candidate.AnalyzeWithDeclarations(nil, func(path string) (*syntax.Program, bool) {
+		if program, open := w.openProgram(path); open {
+			return program, true
+		}
+		program := owner.declarations.CachedDeclaration(path)
+		return program, program != nil
+	})
 	if w.watchedReferences() {
 		index := w.Imports
 		index.referenceAnalysisBuilds++
@@ -412,7 +418,7 @@ func (w Workspace) memberReferences(doc *Document, target Location, name string,
 			}
 		}
 		if candidate.Analysis == nil {
-			candidate = candidate.analyzedForReferences(w)
+			candidate = candidate.analyzedForReferences(w, doc)
 		}
 		if candidate.Analysis == nil {
 			continue
@@ -818,7 +824,7 @@ func (w Workspace) referencesTo(doc *Document, binding *analysis.Binding, target
 		}
 		for _, specifier := range w.matchingImports(candidate, path, target.path, target.binding.Name.Name, false) {
 			if candidate.Analysis == nil {
-				candidate = candidate.analyzedForReferences(w)
+				candidate = candidate.analyzedForReferences(w, doc)
 				if candidate.Analysis == nil {
 					break
 				}

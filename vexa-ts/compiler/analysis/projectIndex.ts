@@ -328,6 +328,12 @@ function rootsKey(
 
 const WORKSPACE_BATCH_SIZE = 16;
 
+interface WorkspaceDirectory {
+  path: string;
+  children: WorkspaceDirectory[];
+  files: string[];
+}
+
 export class ProjectIndex {
   private readonly sourceRoots: string[];
   private readonly vfs: Vfs;
@@ -427,42 +433,40 @@ export class ProjectIndex {
   }
 
   private async readWorkspaceFiles(): Promise<string[]> {
-    const files: string[] = [];
-    const stack: Array<{ path: string; entries?: VfsDirEntry[] }> =
-      this.sourceRoots.map(path => ({ path }));
-
-    while (stack.length > 0) {
-      // Prefetch siblings together, but visit them in the original depth-first
-      // order. Discovery order can break ties between auto-import providers.
-      if (!stack[stack.length - 1]!.entries) {
-        const batch = [];
-        for (let i = stack.length - 1; i >= 0 && batch.length < WORKSPACE_BATCH_SIZE; i--) {
-          const directory = stack[i]!;
-          if (directory.entries) break;
-          batch.push(directory);
+    const directory = (path: string): WorkspaceDirectory => ({ path, children: [], files: [] });
+    const stack = this.sourceRoots.map(directory);
+    const queue = stack.slice();
+    // Batch across parent boundaries so a long tail of single-child
+    // directories does not serialize the first workspace search.
+    for (let i = 0; i < queue.length;) {
+      const batch = queue.slice(i, i + WORKSPACE_BATCH_SIZE);
+      i += batch.length;
+      await Promise.all(batch.map(async current => {
+        let entries: VfsDirEntry[];
+        try {
+          entries = await this.vfs.readDir(current.path);
+        } catch {
+          return;
         }
-        await Promise.all(batch.map(async directory => {
-          try {
-            directory.entries = await this.vfs.readDir(directory.path);
-          } catch {
-            directory.entries = [];
+        for (const entry of entries) {
+          if (entry.name === "node_modules" || entry.name.startsWith(".")) continue;
+          if (entry.isDirectory) {
+            current.children.push(directory(resolve(current.path, entry.name)));
+          } else if (entry.isFile && extname(entry.name) === ".vx") {
+            current.files.push(resolve(current.path, entry.name));
           }
-        }));
-      }
-      const current = stack.pop()!;
-      for (const entry of current.entries!) {
-        if (entry.name === "node_modules" || entry.name.startsWith(".")) {
-          continue;
         }
-        const fullPath = resolve(current.path, entry.name);
-        if (entry.isDirectory) {
-          stack.push({ path: fullPath });
-        } else if (entry.isFile && extname(entry.name) === ".vx") {
-          files.push(fullPath);
-        }
-      }
+      }));
+      for (const current of batch) for (const child of current.children) queue.push(child);
     }
 
+    // Depth-first order breaks ties between auto-import providers.
+    const files: string[] = [];
+    while (stack.length) {
+      const current = stack.pop()!;
+      for (const file of current.files) files.push(file);
+      for (const child of current.children) stack.push(child);
+    }
     return files;
   }
 
@@ -560,6 +564,10 @@ export class ProjectIndex {
       const disk = await this.getDiskSession(path, true);
       return disk?.session ?? disk;
     }, project);
+  }
+
+  peekClosedAnalysis(path: string): ProjectSessionLike | undefined {
+    return this.references?.peekClosedAnalysis(resolve(path));
   }
 
   referenceAnalysis(path: string, session: ProjectSessionLike, build: () => Promise<ProjectSessionLike>): Promise<ProjectSessionLike> {

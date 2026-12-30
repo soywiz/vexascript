@@ -227,12 +227,29 @@ interface PendingAnalysisSession {
   promise: Promise<AnalysisSession>;
 }
 
+interface ExternalResolution {
+  key: string;
+  dependencies: Set<string>;
+  resolved: ResolvedExternals;
+}
+
+interface CachedSession {
+  uri: string;
+  version: number;
+  source: string;
+  session: AnalysisSession;
+  external: ExternalResolution | undefined;
+}
+
 export class AnalysisSessionCache {
-  private readonly cache = new Map<string, { version: number; source: string; session: AnalysisSession }>();
+  private readonly cache = new Map<string, CachedSession>();
   // Pending stores both version and source so no-op version changes can reuse
   // the exact same in-flight semantic work.
   private readonly pending = new Map<string, PendingAnalysisSession>();
-  private readonly resolvedExternals = new Map<string, { key: string; dependencies: Set<string>; resolved: ResolvedExternals }>();
+  private readonly resolvedExternals = new Map<string, ExternalResolution>();
+  // One undo slot across the editor, valid only within the same import graph.
+  private previous: CachedSession | undefined;
+  private closed = new WeakMap<object, CachedSession>();
   private readonly pendingExternals = new Map<string, { key: string; dependencies: Set<string>; promise: Promise<ResolvedExternals> }>();
   private metrics = emptyAnalysisSessionCacheMetrics();
   private profileObserver: ((event: AnalysisSessionCacheProfileEvent) => void) | undefined;
@@ -319,10 +336,12 @@ export class AnalysisSessionCache {
     return cached.session;
   }
 
-  private cacheResolvedSession(document: TextDocument, source: string, session: AnalysisSession): void {
+  private cacheResolvedSession(document: TextDocument, source: string, session: AnalysisSession, external?: ExternalResolution): void {
     const current = this.cache.get(document.uri);
     if (!current || current.version <= document.version) {
-      this.cache.set(document.uri, { version: document.version, source, session });
+      if (current && external && current.external === external) this.previous = current;
+      else if (this.previous?.uri === document.uri) this.previous = undefined;
+      this.cache.set(document.uri, { uri: document.uri, version: document.version, source, session, external });
       this.sessionUpdatedObserver?.(document);
     }
   }
@@ -390,7 +409,8 @@ export class AnalysisSessionCache {
         this.metrics.resolvedSessionBuilds += 1;
         // TextDocument can be mutated in place or closed while imports load.
         if (this.pending.get(docUri)?.promise === pendingPromise && document.getText() === docText) {
-          this.cacheResolvedSession(document, docText, session);
+          const external = this.resolvedExternals.get(docUri);
+          this.cacheResolvedSession(document, docText, session, external?.resolved === resolved ? external : undefined);
         }
         return session;
       } catch (error) {
@@ -424,6 +444,14 @@ export class AnalysisSessionCache {
       this.metrics.pendingSessionReuses += 1;
       return { session: pending.baseSession, pending: pending.promise };
     }
+    const external = this.resolvedExternals.get(document.uri);
+    const previous = this.previous;
+    if (!pending && external && previous?.uri === document.uri && previous.external === external &&
+        previous.source === source) {
+      this.metrics.sessionCacheHits += 1;
+      this.cacheResolvedSession(document, source, previous.session, external);
+      return { session: previous.session };
+    }
 
     // One syntax tree serves the import key, local bindings and the final
     // analysis. Each analysis owns its own semantic state.
@@ -433,12 +461,11 @@ export class AnalysisSessionCache {
     const parsed = parseSource(source, editorParserOptions(document.uri));
     const resolver = snapshotResolver ?? this.resolveExternalDeclarations;
     const key = resolver ? externalResolutionKeyFromProgram(source, parsed.ast) : null;
-    const external = this.resolvedExternals.get(document.uri);
     if (external && key === external.key) {
       this.metrics.externalCacheHits += 1;
       const session = this.createTrackedSession(document, source, parsed, startedAt, external.resolved);
       this.metrics.resolvedSessionBuilds += 1;
-      this.cacheResolvedSession(document, source, session);
+      this.cacheResolvedSession(document, source, session, external);
       return { session };
     }
     const session = this.createTrackedSession(document, source, parsed, startedAt);
@@ -467,6 +494,25 @@ export class AnalysisSessionCache {
     return pending ?? session;
   }
 
+  // Use the same resolver (including ambient types) without publishing a
+  // disk snapshot to the live editor if the file opens during resolution.
+  async analyzeClosedDocument(document: TextDocument): Promise<AnalysisSession> {
+    const isolated = new AnalysisSessionCache(this.resolveExternalDeclarations);
+    const session = await isolated.getForDocumentAsync(document, this.resolveExternalDeclarations);
+    const entry = isolated.cache.get(document.uri);
+    if (entry?.external) this.closed.set(session, entry);
+    return session;
+  }
+
+  // Only the watched index owns the lifetime of a closed snapshot.
+  adoptClosedDocument(document: TextDocument, snapshot: object): void {
+    const entry = this.closed.get(snapshot);
+    const source = document.getText();
+    if (!entry?.external || entry.uri !== document.uri || entry.source !== source) return;
+    this.resolvedExternals.set(document.uri, entry.external);
+    this.cacheResolvedSession(document, source, entry.session, entry.external);
+  }
+
   invalidateImporters(filePath: string, changedUri: string): string[] {
     const affected = new Set<string>();
     const collect = (entry: { dependencies: Set<string> }, uri: string) => {
@@ -479,6 +525,7 @@ export class AnalysisSessionCache {
   }
 
   delete(uri: string): void {
+    if (this.previous?.uri === uri) this.previous = undefined;
     this.cache.delete(uri);
     const pending = this.pending.get(uri);
     if (pending) pending.invalidated = true;
@@ -488,6 +535,8 @@ export class AnalysisSessionCache {
   }
 
   clear(): void {
+    this.previous = undefined;
+    this.closed = new WeakMap();
     this.cache.clear();
     for (const pending of this.pending.values()) pending.invalidated = true;
     this.pending.clear();

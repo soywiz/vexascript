@@ -15,7 +15,7 @@ import {
   type InitializeParams
 } from "vscode-languageserver/node.js";
 import { TextDocument as LspTextDocument, type TextDocument } from "vscode-languageserver-textdocument";
-import { AnalysisSessionCache, createAnalysisSession, type ResolvedExternals } from "../editor/analysisSession";
+import { type AnalysisSession, AnalysisSessionCache, createAnalysisSession, type ResolvedExternals } from "../editor/analysisSession";
 import { collectAllImportedDeclarations, preparePackageImport } from "../editor/importedDeclarations";
 import { loadGlobalSymbolDeclarationFiles } from "compiler/modulegraph/moduleGraph";
 import { ensureDomProgram, getDomDeclarationFilePath } from "compiler/runtime/domDeclarations";
@@ -24,7 +24,7 @@ import { DEFAULT_CANONICAL_SYNTAX } from "compiler/project/canonicalSyntax";
 import { loadAmbientTypesForProject, type AmbientModuleLocation } from "../editor/ambientTypesLoader";
 import type { Statement } from "compiler/syntax/ast";
 import { getProjectIndex, type ProjectIndex } from "../editor/projectAnalysis";
-import { uriToFilePath } from "../editor/importFixes";
+import { pathToUri, uriToFilePath } from "../editor/importFixes";
 import { startLspServer } from "./serverCore";
 import type { LspServerEnvironment } from "./serverCore";
 import { recoverSourceForJsxTagCompletion } from "../editor/jsxOpening";
@@ -274,6 +274,11 @@ const analysisSessions = new AnalysisSessionCache(async (document, baseSession, 
     sourceRoots,
     importMappings: project?.importMappings ?? {},
     getSessionForFilePath: getSessionForFilePathFromOpenDocuments,
+    getResolvedSession: (path: string): AnalysisSession | undefined => {
+      if (!watchingFiles) return undefined;
+      const open = documents.get(pathToUri(path));
+      return open ? analysisSessions.peekForDocument(open) : undefined;
+    },
     ambientModuleDeclarations: ambientTypes.moduleDeclarations,
     ambientGlobalDeclarations: ambientTypes.globalDeclarations
   };

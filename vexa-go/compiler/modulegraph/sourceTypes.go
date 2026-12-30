@@ -95,6 +95,27 @@ type EditorDeclarations struct {
 	sources *declarationSources
 }
 
+// CachedDeclaration borrows immutable syntax from a watched document.
+// Files with triple-slash references need the resolver's additional edges.
+func (d *EditorDeclarations) CachedDeclaration(path string) *syntax.Program {
+	if d == nil || d.sources == nil {
+		return nil
+	}
+	key, ok := d.sources.identities[path]
+	if !ok {
+		return nil
+	}
+	lower := strings.ToLower(path)
+	if !strings.HasSuffix(lower, ".d.ts") && !strings.HasSuffix(lower, ".d.mts") && !strings.HasSuffix(lower, ".d.cts") {
+		return nil
+	}
+	program := d.sources.programs[key]
+	if len(d.sources.references[program]) != 0 {
+		return nil
+	}
+	return program
+}
+
 // Unresolved names come from arbitrary edits. Keep caching declared names
 // after the initial lookup budget, but stop growing the table with typos.
 func (sources *declarationSources) cacheLookup(found exportedDeclaration, size int) bool {

@@ -18,6 +18,34 @@ import { namedType } from "compiler/analysis/types";
 import { sourceWithCursor } from "../test/sourceWithCursor";
 
 describe("lsp analysis session", () => {
+  it("reuses watched reference work on open and edits until an import changes", async () => {
+    let runs = 0;
+    const cache = new AnalysisSessionCache((_document, _base, progress) => {
+      runs++;
+      progress.dependencies?.add("/src/point.vx");
+      return { externalDeclarations: [] };
+    });
+    const uri = "file:///src/use.vx";
+    const source = 'import { Point } from "./point"\nval n = Point(1).x';
+    const doc = (version: number, text = source) => TextDocument.create(uri, "vexa", version, text);
+    const snapshot = await cache.analyzeClosedDocument(doc(0));
+    expect(cache.peekForDocument(doc(1))).toBeUndefined();
+    cache.adoptClosedDocument(doc(1, source + "0"), snapshot);
+    expect(cache.peekForDocument(doc(1))).toBeUndefined();
+    cache.adoptClosedDocument(doc(1), snapshot);
+    expect(await cache.getForDocumentAsync(doc(1))).toBe(snapshot);
+    const edited = await cache.getForDocumentAsync(doc(2, source.replace("1", "2")));
+    expect(edited.source).toBe(source.replace("1", "2"));
+    expect(cache.getMetrics()).toMatchObject({ externalCacheHits: 1, baseSessionBuilds: 0 });
+    expect(await cache.getForDocumentAsync(doc(3))).toBe(snapshot);
+    expect(cache.getMetrics().resolvedSessionBuilds).toBe(1);
+    expect(runs).toBe(1);
+    expect(cache.invalidateImporters("/src/point.vx", "file:///src/point.vx")).toEqual([uri]);
+    expect(await cache.getForDocumentAsync(doc(4, edited.source))).not.toBe(edited);
+    await cache.getForDocumentAsync(doc(5, source.replace("./point", "./other")));
+    expect(runs).toBe(3);
+  });
+
   it("builds analysis even when parser recovered from syntax errors", () => {
     const source = dedent`
       let = 1

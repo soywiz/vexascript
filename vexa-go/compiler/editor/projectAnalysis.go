@@ -30,40 +30,50 @@ func readWorkspaceBatch(count int, read func(int)) {
 }
 
 func workspaceSources(roots []string) []string {
-	return appendWorkspaceSources(nil, roots)
-}
-
-// Read siblings together but visit them in the same depth-first order as
-// the directory stack. That order breaks ties between extension providers.
-func appendWorkspaceSources(files, dirs []string) []string {
-	for len(dirs) > 0 {
-		start := max(0, len(dirs)-64)
-		batch := dirs[start:]
-		dirs = dirs[:start]
-		entries := make([][]os.DirEntry, len(batch))
+	type directory struct {
+		path     string
+		children []*directory
+		files    []string
+	}
+	var stack []*directory
+	for _, path := range roots {
+		stack = append(stack, &directory{path: path})
+	}
+	// Batch across parents while keeping each worker's results private.
+	queue := append([]*directory(nil), stack...)
+	for len(queue) > 0 {
+		batch := queue[:min(len(queue), 64)]
 		readWorkspaceBatch(len(batch), func(i int) {
-			if found, err := os.ReadDir(batch[i]); err == nil {
-				entries[i] = found
+			current := batch[i]
+			entries, err := os.ReadDir(current.path)
+			if err != nil {
+				return
 			}
-		})
-		for i := len(batch) - 1; i >= 0; i-- {
-			var children []string
-			for _, entry := range entries[i] {
+			for _, entry := range entries {
 				name := entry.Name()
 				if name == "node_modules" || strings.HasPrefix(name, ".") {
 					continue
 				}
 				if entry.IsDir() {
-					children = append(children, filepath.Join(batch[i], name))
+					current.children = append(current.children, &directory{path: filepath.Join(current.path, name)})
 				} else if entry.Type().IsRegular() && filepath.Ext(name) == ".vx" {
-					files = append(files, filepath.Join(batch[i], name))
+					current.files = append(current.files, filepath.Join(current.path, name))
 				}
 			}
-			entries[i] = nil
-			if len(children) > 0 {
-				files = appendWorkspaceSources(files, children)
-			}
+		})
+		queue = queue[len(batch):]
+		for _, current := range batch {
+			queue = append(queue, current.children...)
 		}
+	}
+
+	// Depth-first order breaks ties between extension providers.
+	var files []string
+	for len(stack) > 0 {
+		current := stack[len(stack)-1]
+		stack = stack[:len(stack)-1]
+		files = append(files, current.files...)
+		stack = append(stack, current.children...)
 	}
 	return files
 }

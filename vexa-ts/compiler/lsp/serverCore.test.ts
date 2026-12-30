@@ -7,6 +7,7 @@ import {
   mkdir,
   mkdtemp,
   pathToFileURL,
+  rm,
   tmpdir,
   writeFile
 } from "../test/expect";
@@ -350,6 +351,7 @@ async function startWorkspaceBackedServer(workspaceRoot: string): Promise<Starte
 
   const environment: LspServerEnvironment = {
     getSourceRoots: () => [workspaceRoot],
+    getReferenceIndex: () => projectIndex,
     getSessionForFilePath,
     onDocumentOpenedOrChanged: (document) => {
       environmentEvents.push(`open-or-change:${document.uri}`);
@@ -391,6 +393,32 @@ async function startWorkspaceBackedServer(workspaceRoot: string): Promise<Starte
 }
 
 describe("LSP server core", () => {
+  it("hands a watched disk consumer to the editor without resolving its imports again", async t => {
+    const root = await mkdtemp(join(tmpdir(), "vexa-reference-open-"));
+    t.after(() => rm(root, { force: true, recursive: true }));
+    const { source, line, character } = sourceWithCursor("class Point(val ^^^x: number)");
+    const owner = join(root, "point.vx");
+    const client = join(root, "client.vx");
+    const consumer = 'import { Point } from "./point.vx"\nval n = Point(1).x';
+    await writeFile(owner, source);
+    await writeFile(client, consumer);
+    const server = await startWorkspaceBackedServer(root);
+    getProjectIndex([root]).enableFileWatching();
+    const doc = openedDocument(server, source, pathToFileURL(owner).href);
+    const search = async () => await server.fakeConnection.handlers.get("references")!({
+      textDocument: { uri: doc.uri }, position: { line, character }, context: { includeDeclaration: false }
+    }) as Array<{ uri: string; range: Range }>;
+    const clientUri = pathToFileURL(client).href;
+    assert.deepEqual((await search()).map(ref => ref.uri), [clientUri]);
+    const open = openedDocument(server, consumer, clientUri);
+    assert.ok(server.analysisSessions.peekForDocument(open)?.importedSymbols.has("Point"));
+    server.analysisSessions.resetMetrics();
+    server.fakeDocuments.change(TextDocument.create(clientUri, "vexa", 2, "\n" + consumer));
+    assert.deepEqual((await search()).map(ref => ref.range.start.line), [2]);
+    assert.equal(server.analysisSessions.getMetrics().externalResolverRuns, 0);
+    assert.equal(server.analysisSessions.getMetrics().externalCacheHits, 1);
+  });
+
   it("marks LSP timing observations above the slow and super-slow thresholds", () => {
     assert.equal(slowLspTimingWarning("textDocument/completion", 249.9), null);
     assert.equal(

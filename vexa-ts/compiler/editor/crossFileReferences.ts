@@ -124,7 +124,9 @@ async function analyzedForReferences(
   const open = await importer.getOpenAnalysis?.(importer.uri);
   if (open?.source === session.source && open.analysis) return open;
   const source = session.source;
-  const build = async () => createAnalysisSession(source, await collectAllImportedDeclarations(ast, importer));
+  const build = async () => importer.getClosedAnalysis
+    ? importer.getClosedAnalysis(importer.uri, source)
+    : createAnalysisSession(source, await collectAllImportedDeclarations(ast, importer));
   const path = uriToFilePath(importer.uri);
   return path && importer.referenceIndex ? importer.referenceIndex.referenceAnalysis(path, session, build) : build();
 }

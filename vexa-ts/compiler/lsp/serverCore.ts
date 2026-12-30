@@ -23,7 +23,7 @@ import type {
   TextDocuments,
   TextEdit
 } from "vscode-languageserver/node.js";
-import type { TextDocument } from "vscode-languageserver-textdocument";
+import { TextDocument } from "vscode-languageserver-textdocument";
 import type { ProjectIndex, ProjectSessionLike } from "compiler/analysis/projectIndex";
 import type { CanonicalSyntax } from "compiler/project/canonicalSyntax";
 import { COMPILER_VERSION } from "compiler/compilerVersion";
@@ -396,7 +396,11 @@ export function startLspServer(options: LspServerOptions): void {
       importMappings: environment.getImportMappings?.(uri) ?? {},
       ...(baseUrl ? { baseUrl } : {}),
       ...(canonicalSyntax ? { canonicalSyntax } : {}),
-      ...(environment.getReferenceIndex ? { referenceIndex: environment.getReferenceIndex() } : {}),
+      ...(environment.getReferenceIndex ? {
+        referenceIndex: environment.getReferenceIndex(),
+        getClosedAnalysis: (target: string, source: string) =>
+          analysisSessions.analyzeClosedDocument(TextDocument.create(target, "vexa", 0, source))
+      } : {}),
       getOpenAnalysis: async (target: string) => {
         const document = documents.get(target);
         return document ? getAnalysisSessionForRequest("textDocument/references", document) : undefined;
@@ -684,6 +688,9 @@ export function startLspServer(options: LspServerOptions): void {
     logTimedOperationSync("textDocument/didOpen", () => {
       memberCompletions.invalidate();
       invalidateImporters(event.document.uri);
+      const path = uriToFilePath(event.document.uri);
+      const snapshot = path && environment.getReferenceIndex?.().peekClosedAnalysis(path);
+      if (snapshot) analysisSessions.adoptClosedDocument(event.document, snapshot);
       documentSources.set(event.document.uri, event.document.getText());
       diagnosticIdleUntil.delete(event.document.uri);
       invalidateDocumentCaches(event.document.uri);

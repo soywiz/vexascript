@@ -79,7 +79,7 @@ import {
   type ImportedSymbolResolution
 } from "compiler/modulegraph/importedSymbols";
 import { Analysis, type AnalysisOptions } from "compiler/analysis/Analysis";
-import type { DeclarationLocation } from "./analysisSession";
+import type { AnalysisSession, DeclarationLocation } from "./analysisSession";
 
 /**
  * Top-level declarations that contribute a named type and whose members the
@@ -3175,6 +3175,7 @@ function checkImportedModule(
 }
 
 export interface CollectImportedDeclarationsContext extends ProjectContext {
+  getResolvedSession?: (filePath: string) => AnalysisSession | undefined;
   progress?: ImportProgress;
   uri?: string;
   ambientDeclarations?: readonly Statement[];
@@ -4117,7 +4118,10 @@ async function collectAllImportedDeclarationsUncached(
       continue;
     }
 
-    const targetSession = await getProjectSessionForFilePath(targetFilePath, context);
+    // Keep declaration identity and analysis together. Walk the imports
+    // even on a hit so a nested edit still invalidates this consumer.
+    const open = context.getResolvedSession?.(targetFilePath);
+    const targetSession = open ?? await getProjectSessionForFilePath(targetFilePath, context);
     if (targetSession?.ast && wantedNames.size > 0) {
       importStatement = await followReexports(statement, targetSession.ast, targetFilePath);
       if (importStatement !== statement) {
@@ -4170,7 +4174,7 @@ async function collectAllImportedDeclarationsUncached(
 
     let targetAnalysis: Analysis | null;
     if (targetSession?.ast && nestedImports) {
-      const cachedAnalysis = context.importedAnalysisCache?.get(targetFilePath);
+      const cachedAnalysis = open?.analysis ?? context.importedAnalysisCache?.get(targetFilePath);
       if (cachedAnalysis) {
         if (context.workCounters) {
           context.workCounters.importedAnalysisCacheHits =
