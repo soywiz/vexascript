@@ -164,7 +164,7 @@ import {
   foldEnumInteger, EnumResolvedValue, ConstantIntEnumResolvedValue, ConstantStringEnumResolvedValue,
   ComputedIntEnumResolvedValue, ComputedStringEnumResolvedValue, InvalidEnumResolvedValue
 } from "./enum";
-import { enclosingMethodName, declarationMemberName, addResolvedMemberType } from "./class";
+import { declaredBaseClass, enclosingMethodName, declarationMemberName, addResolvedMemberType } from "./class";
 import {
   isLValueExpression, isAssignmentTarget, isReadonlyExtension, isReadonlyIndexedAccess
 } from "./writeTargets";
@@ -271,6 +271,7 @@ export class TypeChecker {
   private readonly autoAwaitExpressions: Set<Node> = new Set();
   private readonly asyncForStatements: Set<Node> = new Set();
   private readonly narrowedScopes: Scope[] = [];
+  readonly classBases = new Map<Identifier, ClassStatement>();
   readonly classStatementsByName: Map<string, ClassStatement> = new Map();
   readonly functionStatementsByName: Map<string, FunctionStatement> = new Map();
   private readonly extensionOperatorsByReceiver: Map<string, FunctionStatement[]> = new Map();
@@ -417,6 +418,10 @@ export class TypeChecker {
     this.collectExtensionOperators(program);
     this.collectExtensionMethods(program);
     this.collectImportedBindingNames(program, externalDeclarations.length === 0 && importedSymbols.size === 0);
+    for (const statement of declarationIndexForStatements(program.body).classes) {
+      const parent = declaredBaseClass(statement, this.classStatementsByName);
+      if (parent && statement.extendsType) this.classBases.set(statement.extendsType, parent);
+    }
     this.collectUnresolvedImportedIdentifiers(program);
     this.collectEnumStatements(program.body, this.nonExternalNamedTypeNames);
     collectNamespaceStatements(this, program.body, this.nonExternalNamedTypeNames);
@@ -1787,9 +1792,16 @@ export class TypeChecker {
   }
 
   baseType(base: Identifier, substitutions?: Map<string, AnalysisType>): AnalysisType {
-    return this.expressionTypes.get(base) ?? (substitutions
+    const factory = this.expressionTypes.get(base);
+    if (factory) return factory;
+    const type = substitutions
       ? this.typeFromTypeNameLooseWithSubstitutions(base.name, substitutions)
-      : this.typeFromTypeNameLoose(base.name));
+      : this.typeFromTypeNameLoose(base.name);
+    const parent = this.classBases.get(base);
+    if (!parent || !(type instanceof NamedType) || this.classStatementsByName.get(type.name) === parent) return type;
+    const name = parent.name.name;
+    if (this.classStatementsByName.get(name) === parent) return namedType(name, type.typeArguments);
+    return this.qualifiedClassType(parent, this.externalDeclarationPath(parent) ?? name, type.typeArguments);
   }
 
   private visitClassStatement(statement: ClassStatement, scope: Scope): void {
@@ -11431,10 +11443,13 @@ export class TypeChecker {
 
   private ambientImportedClassType(name: string, node: Node): NamedType | null {
     const imported = getAmbientClassImport(node, name);
-    if (!imported) return null;
-    const qualifiedName = `import(${JSON.stringify(imported.moduleName)}).${imported.declaration.name.name}`;
-    this.classStatementsByName.set(qualifiedName, imported.declaration);
-    return namedType(qualifiedName);
+    return imported ? this.qualifiedClassType(imported.declaration, imported.moduleName) : null;
+  }
+
+  private qualifiedClassType(declaration: ClassStatement, source: string, typeArguments?: AnalysisType[]): NamedType {
+    const qualifiedName = `import(${JSON.stringify(source)}).${declaration.name.name}`;
+    this.classStatementsByName.set(qualifiedName, declaration);
+    return namedType(qualifiedName, typeArguments);
   }
 
   private ambientConditionalFallback(typeName: string, declaration: Node): AnalysisType | null {
@@ -12433,17 +12448,28 @@ export class TypeChecker {
         // A named import can use a different local spelling in annotations.
         // Share the resolved declaration so arity and member lookup follow it.
         const importedOrigin = this.importedSymbols.get(name)?.declarationOrigin;
-        if (importedOrigin && name !== importedOrigin.exportedName) {
+        if (importedOrigin) {
           const origin = importedOrigin.statement;
           const nominal = origin instanceof ExportStatement ? origin.declaration : origin;
-          if (nominal instanceof ClassStatement) this.classStatementsByName.set(name, nominal);
-          if (nominal instanceof InterfaceStatement) {
+          if (nominal instanceof ClassStatement) {
+            this.classStatementsByName.set(name, nominal);
+            // Follow only this import's ancestry. A private alias in the declaring
+            // module may have a completely different meaning in the consumer.
+            let base = nominal.extendsType;
+            while (base && !this.classBases.has(base)) {
+              const parent = importedOrigin.classBases?.get(base);
+              if (!parent) break;
+              this.classBases.set(base, parent);
+              base = parent.extendsType;
+            }
+          }
+          if (name !== importedOrigin.exportedName && nominal instanceof InterfaceStatement) {
             // The local spelling is private to this module. Keep its declaration
             // on exported signatures so callers can check their arguments.
             this.interfaceStatementsByName.set(name, nominal);
             this.privateModuleInterfaces.set(name, nominal);
           }
-          if (nominal instanceof EnumStatement) this.enumStatementsByName.set(name, nominal);
+          if (name !== importedOrigin.exportedName && nominal instanceof EnumStatement) this.enumStatementsByName.set(name, nominal);
         }
         if (allowUnresolvedExtensions && !statement.typeOnly && !specifier.typeOnly &&
             !this.invalidImportedBindings.has(name) && isUnknownType(this.bound.rootScope.symbols.get(name)?.type)) {

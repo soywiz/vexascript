@@ -320,6 +320,7 @@ sync fun demo(): void {
 Arguments can be passed by parameter name in any order, freely mixed with leading positional arguments.
 Their expressions run in the order written, even when the parameters are declared in a different order.
 The same convenience works through an import alias and when calling a subclass that inherits its constructor.
+You can import the subclass alone. Its base class keeps the meaning it had in the module that defined the subclass.
 
 ```vexa
 fun connect(host: string, port: number): void { }

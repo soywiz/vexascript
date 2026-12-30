@@ -432,6 +432,7 @@ export function transpile(source: string, options: TranspileOptions = {}): Trans
     contextProgram,
     {
       ...decoratorOptions(options),
+      classBases: artifacts.analysis.classBases,
       sourceLanguage: parserOptions.language ?? "vexa",
       ...(options.importedSymbols ? { importedSymbols: options.importedSymbols } : {}),
       extensionBindings: options.extensionBindings,

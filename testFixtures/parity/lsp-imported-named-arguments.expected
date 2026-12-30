@@ -1,4 +1,7 @@
 {"id":1,"result":{"serverInfo":{"name":"VexaScript","version":"@VERSION@"}}}
 {"id":2,"result":{"items":[],"kind":"full","resultId":"1"}}
 {"id":4,"result":{"activeParameter":1,"activeSignature":0,"signatures":[{"label":"new Child(title: string, count: number)","parameters":[{"label":"title: string"},{"label":"count: number"}]}]}}
+{"id":5,"result":{"activeParameter":1,"activeSignature":0,"signatures":[{"label":"new Forwarded(title: string, count: number)","parameters":[{"label":"title: string"},{"label":"count: number"}]}]}}
+{"id":6,"result":{"uri":"file://@WORK@/imported-named-arguments/cart.vx","range":{"start":{"line":0,"character":37},"end":{"line":0,"character":42}}}}
+{"id":7,"result":{"contents":{"kind":"markdown","value":"```typescript\ncount: number\n```"},"range":{"start":{"line":18,"character":53},"end":{"line":18,"character":58}}}}
 {"id":3,"result":null}

@@ -1,17 +1,11 @@
 import { ArrayType, NamedType, BuiltinType, FunctionType, isUnknownType } from "../analysis/types";
-import { ClassStatement, Identifier, InterfaceStatement, isOptionalChain, NodeKind, VarStatement } from "compiler/syntax/ast";
+import { ClassStatement, Identifier, isOptionalChain, VarStatement } from "compiler/syntax/ast";
 import { boxedPrimitiveTypeName } from "compiler/analysis/typeNames";
 import { formatCallType, typeToString } from "compiler/analysis/types";
 
 import type { Hover } from "vscode-languageserver/node.js";
 import { readDocumentationFromNamedNode } from "./documentation";
-import {
-  createClassResolverCache,
-  resolveClassStatementAcrossFiles,
-  resolveClassMember,
-  resolveInterfaceStatementAcrossFiles,
-  resolveInterfaceMember
-} from "./classResolver";
+import { type ClassResolverCache, resolveClassMember, resolveInterfaceMember } from "./classResolver";
 import type { ResolveContext } from "./crossFileContext";
 import {
   classMemberInfoByName,
@@ -19,7 +13,7 @@ import {
   findMemberExpressionAtPosition,
   localInterfaceProperty,
   parseObjectTypeMemberInfo,
-  resolveAmbientTypeDefinitionOfKind,
+  resolveMemberOwners,
   resolveTypeDefinitionAcrossFiles,
   type ClassMemberInfo,
   type TypeLikeDeclaration
@@ -29,7 +23,7 @@ import { nodeRange } from "./ranges";
 import { createHover, createTypedHoverContents } from "./navigation";
 
 export interface ResolveMemberHoverOptions {
-  classResolverCache?: ReturnType<typeof createClassResolverCache>;
+  classResolverCache?: ClassResolverCache;
 }
 
 function escapeRegExp(text: string): string {
@@ -202,88 +196,19 @@ export async function resolveMemberHoverAcrossFiles(
     };
   }
 
-  const resolverCache = options.classResolverCache ?? createClassResolverCache();
-  const resolverOptions = {
-    uri: context.uri,
-    sourceRoots: context.sourceRoots,
-    ...(context.getSessionForFilePath
-      ? { getSessionForFilePath: context.getSessionForFilePath }
-      : {})
-  };
-  const resolverContext = {
-    ast: context.session.ast,
-    options: resolverOptions,
-    analysis: context.session.analysis,
-    cache: resolverCache
-  };
-  const fallbackClassResolution = primaryResolution.declaration instanceof ClassStatement || !resolvedClassName
-    ? null
-    : await resolveClassStatementAcrossFiles(
-      context.session.ast,
-      resolvedClassName,
-      resolverOptions,
-      resolverCache
-    ) ?? await resolveAmbientTypeDefinitionOfKind(
-      context,
-      resolvedClassName,
-      NodeKind.ClassStatement,
-      primaryResolution.filePath
-    ).then((resolved) => resolved?.declaration instanceof ClassStatement
-      ? { classStatement: resolved.declaration, filePath: resolved.filePath }
-      : null);
-  const fallbackInterfaceResolution = primaryResolution.declaration instanceof InterfaceStatement || !resolvedClassName
-    ? null
-    : await resolveInterfaceStatementAcrossFiles(
-      context.session.ast,
-      resolvedClassName,
-      resolverOptions,
-      resolverCache
-    ) ?? await resolveAmbientTypeDefinitionOfKind(
-      context,
-      resolvedClassName,
-      NodeKind.InterfaceStatement,
-      primaryResolution.filePath
-    ).then((resolved) => resolved?.declaration instanceof InterfaceStatement
-      ? { interfaceStatement: resolved.declaration, filePath: resolved.filePath }
-      : null);
-
-  const resolvedClassMember = primaryResolution.declaration instanceof ClassStatement
-    ? await resolveClassMember(
-      primaryResolution.declaration,
-      memberName,
-      objectTypeName,
-      resolverContext
-    )
-    : fallbackClassResolution
-      ? await resolveClassMember(
-        fallbackClassResolution.classStatement,
-        memberName,
-        objectTypeName,
-        resolverContext
-      )
+  const { resolverContext, classOwner, interfaceOwner } = await resolveMemberOwners(
+    context, resolvedClassName!, primaryResolution, options.classResolverCache
+  );
+  const resolvedClassMember = classOwner
+    ? await resolveClassMember(classOwner.classStatement, memberName, objectTypeName, resolverContext)
     : null;
-  const resolvedInterfaceMember = primaryResolution.declaration instanceof InterfaceStatement
-    ? await resolveInterfaceMember(
-      primaryResolution.declaration,
-      memberName,
-      objectTypeName,
-      resolverContext
-    )
-    : fallbackInterfaceResolution
-      ? await resolveInterfaceMember(
-        fallbackInterfaceResolution.interfaceStatement,
-        memberName,
-        objectTypeName,
-        resolverContext
-      )
+  const resolvedInterfaceMember = interfaceOwner
+    ? await resolveInterfaceMember(interfaceOwner.interfaceStatement, memberName, objectTypeName, resolverContext)
     : null;
+  const secondary = primaryResolution.declaration instanceof ClassStatement
+    ? interfaceOwner?.interfaceStatement : classOwner?.classStatement;
   const fallbackMember = classMemberInfoByName(primaryResolution.declaration, memberName)
-    ?? (fallbackClassResolution
-      ? classMemberInfoByName(fallbackClassResolution.classStatement, memberName)
-      : null)
-    ?? (fallbackInterfaceResolution
-      ? classMemberInfoByName(fallbackInterfaceResolution.interfaceStatement, memberName)
-      : null);
+    ?? (secondary ? classMemberInfoByName(secondary, memberName) : null);
   const resolvedMember = resolvedClassMember ?? resolvedInterfaceMember;
   const memberRange = nodeRange(memberExpression.property) ?? nodeRange(memberExpression);
   if (
@@ -304,7 +229,7 @@ export async function resolveMemberHoverAcrossFiles(
       selectedCall !== null
       || property?.field.optional
       || referencesUnsubstitutedTypeParameter(resolvedTypeLabel, primaryResolution.declaration)
-      || referencesUnsubstitutedTypeParameter(fallbackTypeLabel, fallbackClassResolution?.classStatement ?? fallbackInterfaceResolution?.interfaceStatement ?? null)
+      || referencesUnsubstitutedTypeParameter(fallbackTypeLabel, secondary ?? null)
     );
   const typeLabel = shouldPreferInferredType
     ? inferredMemberTypeLabel!

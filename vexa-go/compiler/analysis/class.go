@@ -268,14 +268,16 @@ func classExtends(class *syntax.Class, origin *scope, target *syntax.Class) bool
 	return false
 }
 
-func (r *Result) member(class, name string) *Binding {
+func (r *Result) member(class, name string, origin *scope) *Binding {
 	class, _ = typeReference(class)
-	for checked := 0; checked < len(r.classes) && class != ""; checked++ {
-		info := r.classes[class]
-		if member := info.Members[name]; member != nil {
+	info := r.classes[class]
+	if binding := info.Members[name]; binding != nil || info.Parent == "" {
+		return binding
+	}
+	for ancestor := range r.classHierarchy(class, origin) {
+		if member := ancestor.Members[name]; member != nil {
 			return member
 		}
-		class = info.Parent
 	}
 	return nil
 }

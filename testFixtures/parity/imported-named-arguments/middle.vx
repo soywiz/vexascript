@@ -1,0 +1,2 @@
+import { Pair as Row } from "./cart.vx"
+class Forwarded extends Row<number> {}

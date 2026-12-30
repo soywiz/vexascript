@@ -14,7 +14,7 @@ function resolveCalleeParameterNames(e: Emitter, callee: Expr): string[] | null 
   if (callee instanceof Identifier) {
     const declaration = e.callableDeclarations.get(callee.name);
     if (declaration) {
-      const names = declaredParameterNames(declaration, e.callableDeclarations);
+      const names = declaredParameterNames(declaration, e.callableDeclarations, e.classBases);
       if (names) return names;
     }
   }

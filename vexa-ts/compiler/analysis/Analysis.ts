@@ -2,7 +2,7 @@ import { BinaryExpression, Identifier, JsxAttribute, JsxElement, nodeStartOffset
 import type { ClassStatement, Node, ObjectLiteral, Program, Statement } from "compiler/syntax/ast";
 
 import { childNodes } from "compiler/syntax/traversal";
-import { baseTypeName } from "./typeNames";
+import { declaredBaseClass } from "./class";
 import { unusedImports } from "./unusedImports";
 import { Binder } from "./Binder";
 import type {
@@ -123,6 +123,7 @@ export interface AnalysisProfileEvent {
 }
 
 export interface TopLevelTypes {
+  readonly classBases?: ReadonlyMap<Identifier, ClassStatement> | undefined;
   getTopLevelSymbolType(name: string): AnalysisType | undefined;
   getTopLevelTypeAlias(name: string): AnalysisType | undefined;
 }
@@ -156,6 +157,7 @@ export class Analysis {
   private readonly operatorResolutions: OperatorResolution[];
   private extensionReceivers?: ReadonlyMap<Node, string>;
   private readonly extensionPropertyResolutions: ExtensionPropertyResolution[];
+  readonly classBases?: ReadonlyMap<Identifier, ClassStatement>;
   readonly classDeclarations?: ReadonlyMap<string, ClassStatement>;
   private readonly expressionTypes: Map<Node, AnalysisType>;
   readonly canAccessClassMemberAt?: (line: number, character: number, owner: string, access: string) => boolean;
@@ -281,6 +283,7 @@ export class Analysis {
     this.operatorResolutions = checked.operatorResolutions;
     this.extensionPropertyResolutions = checked.extensionPropertyResolutions;
     this.classDeclarations = checked.classDeclarations;
+    this.classBases = checker.classBases;
     this.expressionTypes = checked.expressionTypes;
     this.contextualObjectLiteralProperties = checked.contextualObjectLiteralProperties;
     this.contextualObjectLiteralPropertyOwnerTypeNames = checked.contextualObjectLiteralPropertyOwnerTypeNames;
@@ -327,7 +330,7 @@ export class Analysis {
   // Only a factory call carries an inferred base expression type.
   inheritedClass(statement: ClassStatement): ClassStatement | undefined {
     if (!statement.extendsType) return undefined;
-    if (!statement.extendsArguments) return this.classDeclarations?.get(baseTypeName(statement.extendsType.name));
+    if (!statement.extendsArguments) return declaredBaseClass(statement, this.classDeclarations, this.classBases);
     const parent = this.expressionTypes.get(statement.extendsType);
     return parent instanceof NamedType ? this.classDeclarations?.get(parent.name) : undefined;
   }
@@ -424,6 +427,7 @@ export class Analysis {
     const symbols = this.rootScope.symbols;
     const aliases = this.topLevelTypeAliases;
     return {
+      classBases: this.classBases,
       getTopLevelSymbolType: (name: string) => symbols.get(name)?.type,
       getTopLevelTypeAlias: (name: string) => aliases.get(name)
     };

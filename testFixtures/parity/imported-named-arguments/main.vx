@@ -1,5 +1,6 @@
 import { Pair as Box, describe as show, label as first } from "./cart.vx"
 import { Pair as Other, describe as other, label as second } from "./other.vx"
+import { Forwarded } from "./middle.vx"
 class Derived extends Box<number>(count: 21, title: "order") {}
 val a = Box(count: 22, title: "order")
 val b = new Box(count: 23, title: "order")
@@ -13,3 +14,8 @@ fun local() {
 }
 local()
 console.log(first(1), first("2"), second(3))
+class Row(val count: string, val title: string)
+class Pair(val title: string, val count: string)
+console.log(new Forwarded(count: 35, title: "order").count)
+val actual: number = new Forwarded(title: "count", count: 36).count
+console.log(actual)

@@ -951,10 +951,11 @@ async function resolveParentClass(
   substitutions: Map<string, string>,
   context: ResolutionContext
 ): Promise<{ typeName: string; resolution: ResolvedClassStatement | null }> {
-  const factoryBase = statement.extendsArguments && context.analysis?.inheritedClass(statement);
-  const typeName = substituteTypeNameText(factoryBase?.name.name ?? declaredType.name, substitutions);
-  const resolution = factoryBase
-    ? { classStatement: factoryBase, filePath: context.options.uri ? uriToFilePath(context.options.uri) ?? "" : "" }
+  const parent = context.analysis?.inheritedClass(statement);
+  const typeName = substituteTypeNameText(statement.extendsArguments && parent ? parent.name.name : declaredType.name, substitutions);
+  const filePath = parent && context.options.externalDeclarationLocations?.get(parent)?.filePath;
+  const resolution = parent && (filePath || statement.extendsArguments)
+    ? { classStatement: parent, filePath: filePath ?? (context.options.uri ? uriToFilePath(context.options.uri) ?? "" : "") }
     : await resolveClassStatementAcrossFiles(context.ast, baseTypeName(typeName), context.options, context.cache);
   return { typeName, resolution };
 }

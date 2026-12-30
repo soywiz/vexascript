@@ -9,7 +9,7 @@ import {
   UnionType,
   type AnalysisType
 } from "../analysis/types";
-import { ClassFieldMember, ClassStatement, EnumStatement, FunctionParameter, FunctionStatement, Identifier, ImportStatement, InterfacePropertyMember, InterfaceStatement, MemberExpression, memberExpressionFromPropertyReference, nodeStartOffset, PropertyReferenceExpression, StringLiteral, TypeAliasStatement, VarStatement } from "compiler/syntax/ast";
+import { ClassFieldMember, ClassStatement, EnumStatement, FunctionParameter, FunctionStatement, Identifier, ImportStatement, InterfacePropertyMember, InterfaceStatement, MemberExpression, memberExpressionFromPropertyReference, NodeKind, nodeStartOffset, PropertyReferenceExpression, StringLiteral, TypeAliasStatement, VarStatement } from "compiler/syntax/ast";
 import { visitTypeAnnotations } from "./typeReferences";
 import type { Program, Statement } from "compiler/syntax/ast";
 import { SourcePosition, SourceRange, Token, TokenType, tokenize } from "compiler/lexer/tokenizer";
@@ -20,7 +20,9 @@ import { SourcePosition, SourceRange, Token, TokenType, tokenize } from "compile
  * declarations. Used by the definition/hover/references operations in
  * crossFileNavigation.ts.
  */
-import { classPropertyParameters } from "./classResolver";
+import {
+  classPropertyParameters, createClassResolverCache, resolveClassStatementAcrossFiles, resolveInterfaceStatementAcrossFiles
+} from "./classResolver";
 import {
   ambientDeclarationLocationForSymbol,
   effectiveSourceRoots,
@@ -410,6 +412,44 @@ export function parseObjectTypeMemberInfo(
   }
 
   return null;
+}
+
+/** Hover and definition must resolve the same class and any merged interface
+ * with the same declaration locations, including bases imported by an ancestor. */
+export async function resolveMemberOwners(
+  context: ResolveContext,
+  typeName: string,
+  primary: { declaration: TypeLikeDeclaration; filePath: string },
+  cache = createClassResolverCache()
+) {
+  const { externalDeclarationLocations } = context.session;
+  const options = {
+    uri: context.uri,
+    sourceRoots: context.sourceRoots,
+    ...(externalDeclarationLocations ? { externalDeclarationLocations } : {}),
+    ...(context.getSessionForFilePath ? { getSessionForFilePath: context.getSessionForFilePath } : {})
+  };
+  const ast = context.session.ast!;
+  const resolverContext = { ast, options, analysis: context.session.analysis!, cache };
+  let classOwner = primary.declaration instanceof ClassStatement
+    ? { classStatement: primary.declaration, filePath: primary.filePath }
+    : await resolveClassStatementAcrossFiles(ast, typeName, options, cache);
+  if (!classOwner) {
+    const ambient = await resolveAmbientTypeDefinitionOfKind(context, typeName, NodeKind.ClassStatement, primary.filePath);
+    if (ambient?.declaration instanceof ClassStatement) {
+      classOwner = { classStatement: ambient.declaration, filePath: ambient.filePath };
+    }
+  }
+  let interfaceOwner = primary.declaration instanceof InterfaceStatement
+    ? { interfaceStatement: primary.declaration, filePath: primary.filePath }
+    : await resolveInterfaceStatementAcrossFiles(ast, typeName, options, cache);
+  if (!interfaceOwner) {
+    const ambient = await resolveAmbientTypeDefinitionOfKind(context, typeName, NodeKind.InterfaceStatement, primary.filePath);
+    if (ambient?.declaration instanceof InterfaceStatement) {
+      interfaceOwner = { interfaceStatement: ambient.declaration, filePath: ambient.filePath };
+    }
+  }
+  return { resolverContext, classOwner, interfaceOwner };
 }
 
 export async function resolveTypeDefinitionAcrossFiles(

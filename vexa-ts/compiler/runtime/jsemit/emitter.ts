@@ -131,6 +131,7 @@ export const PREC_MEMBER = 17;
 const PREC_PRIMARY = 18;
 
 export interface EmitOptions extends DecoratorOptions {
+  classBases?: ReadonlyMap<Identifier, ClassStatement> | undefined;
   extensionBindings?: ModuleExtensionBindings | undefined;
   importedSymbols?: ReadonlyMap<string, ImportedSymbolResolution>;
   /** Source language semantics for constructs that differ between Vexa and TS/JS. */
@@ -1602,6 +1603,7 @@ export function emitProgram(
 }
 
 interface EmitProgramRuntimeContext extends DecoratorOptions {
+  classBases?: ReadonlyMap<Identifier, ClassStatement> | undefined;
   extensionBindings?: ModuleExtensionBindings | undefined;
   overloads: Map<string, RuntimeOverloadInfo[]>;
   operators: Map<string, RuntimeOperatorInfo[]>;
@@ -2125,6 +2127,7 @@ export function createEmitProgramRuntimeContext(
 
   return {
     overloads,
+    classBases: options.classBases,
     extensionBindings: options.extensionBindings,
     operators,
     extensionMethods,

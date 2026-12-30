@@ -1,17 +1,11 @@
 import { ArrayType, NamedType } from "../analysis/types";
-import { ClassStatement, ImportStatement, InterfaceStatement, NodeKind, TypeAliasStatement } from "compiler/syntax/ast";
+import { ImportStatement, InterfaceStatement, TypeAliasStatement } from "compiler/syntax/ast";
 import { boxedPrimitiveTypeName } from "compiler/analysis/typeNames";
 import { typeToString, type AnalysisType } from "compiler/analysis/types";
 
 import { unwrapExportedDeclaration } from "compiler/syntax/traversal";
 import type { Location } from "vscode-languageserver/node.js";
-import {
-  createClassResolverCache,
-  resolveClassMemberDeclaration,
-  resolveClassStatementAcrossFiles,
-  resolveInterfaceStatementAcrossFiles,
-  resolveInterfaceMemberDeclaration
-} from "./classResolver";
+import { resolveClassMemberDeclaration, resolveInterfaceMemberDeclaration } from "./classResolver";
 import type { ResolveContext } from "./crossFileContext";
 import {
   getSessionForFilePath,
@@ -24,7 +18,7 @@ import {
   fallbackTypeAliasMemberRangeInFile,
   parseObjectTypeMemberInfo,
   receiverTypeNamesForMember,
-  resolveAmbientTypeDefinitionOfKind,
+  resolveMemberOwners,
   resolveTypeAliasDefinitionAcrossFiles,
   resolveTypeDefinitionAcrossFiles
 } from "./crossFileTypeResolution";
@@ -58,68 +52,12 @@ async function resolveDeclaredMemberDefinitionForReceiverType(
       }
     }
 
-    const resolverCache = createClassResolverCache();
-    const resolverOptions = {
-      uri: context.uri,
-      sourceRoots: context.sourceRoots,
-      ...(context.getSessionForFilePath
-        ? { getSessionForFilePath: context.getSessionForFilePath }
-        : {})
-    };
-    const resolverContext = {
-      ast: context.session.ast!,
-      options: resolverOptions,
-      analysis: context.session.analysis!,
-      cache: resolverCache
-    };
-    const fallbackClassResolution = primaryResolution.declaration instanceof ClassStatement
-      ? null
-      : await resolveClassStatementAcrossFiles(
-        context.session.ast!,
-        resolvedReceiverTypeName,
-        resolverOptions,
-        resolverCache
-      ) ?? await resolveAmbientTypeDefinitionOfKind(
-        context,
-        resolvedReceiverTypeName,
-        NodeKind.ClassStatement,
-        primaryResolution.filePath
-      ).then((resolved) => resolved?.declaration instanceof ClassStatement
-        ? { classStatement: resolved.declaration, filePath: resolved.filePath }
-        : null);
-    const fallbackInterfaceResolution = primaryResolution.declaration instanceof InterfaceStatement
-      ? null
-      : await resolveInterfaceStatementAcrossFiles(
-        context.session.ast!,
-        resolvedReceiverTypeName,
-        resolverOptions,
-        resolverCache
-      ) ?? await resolveAmbientTypeDefinitionOfKind(
-        context,
-        resolvedReceiverTypeName,
-        NodeKind.InterfaceStatement,
-        primaryResolution.filePath
-      ).then((resolved) => resolved?.declaration instanceof InterfaceStatement
-        ? { interfaceStatement: resolved.declaration, filePath: resolved.filePath }
-        : null);
-    const classMemberDeclaration = primaryResolution.declaration instanceof ClassStatement
-      ? await resolveClassMemberDeclaration(
-        {
-          classStatement: primaryResolution.declaration,
-          filePath: primaryResolution.filePath
-        },
-        memberName,
-        objectTypeName,
-        resolverContext
-      )
-      : fallbackClassResolution
-        ? await resolveClassMemberDeclaration(
-          fallbackClassResolution,
-          memberName,
-          objectTypeName,
-          resolverContext
-        )
-        : null;
+    const { resolverContext, classOwner, interfaceOwner } = await resolveMemberOwners(
+      context, resolvedReceiverTypeName, primaryResolution
+    );
+    const classMemberDeclaration = classOwner
+      ? await resolveClassMemberDeclaration(classOwner, memberName, objectTypeName, resolverContext)
+      : null;
     if (classMemberDeclaration) {
       const memberFilePath = await preferVirtualRuntimeDeclarationFilePath(
         classMemberDeclaration.filePath,
@@ -144,24 +82,9 @@ async function resolveDeclaredMemberDefinitionForReceiverType(
       }
     }
 
-    const interfaceMemberDeclaration = primaryResolution.declaration instanceof InterfaceStatement
-      ? await resolveInterfaceMemberDeclaration(
-        {
-          interfaceStatement: primaryResolution.declaration,
-          filePath: primaryResolution.filePath
-        },
-        memberName,
-        objectTypeName,
-        resolverContext
-      )
-      : fallbackInterfaceResolution
-        ? await resolveInterfaceMemberDeclaration(
-          fallbackInterfaceResolution,
-          memberName,
-          objectTypeName,
-          resolverContext
-        )
-        : null;
+    const interfaceMemberDeclaration = interfaceOwner
+      ? await resolveInterfaceMemberDeclaration(interfaceOwner, memberName, objectTypeName, resolverContext)
+      : null;
     if (interfaceMemberDeclaration) {
       const memberFilePath = await preferVirtualRuntimeDeclarationFilePath(
         interfaceMemberDeclaration.filePath,

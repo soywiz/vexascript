@@ -678,7 +678,7 @@ func (r *Result) visitExpression(node syntax.Node, s *scope, preservePromise boo
 	case *syntax.PropertyReference:
 		owner := r.expression(node.Object, s)
 		target := "any"
-		if member := r.member(owner, node.Property.Name); member != nil {
+		if member := r.member(owner, node.Property.Name, r.expressionScope(node.Object, s)); member != nil {
 			target = member.Type
 			r.Bindings[node.Property] = member
 		}
@@ -718,7 +718,7 @@ func (r *Result) visitExpression(node syntax.Node, s *scope, preservePromise boo
 				} else if primitiveType(of) == "string" && (r.Types[node.Property] == "int" || r.Types[node.Property] == "number") {
 					valueType = "string"
 				} else if name := writePropertyName(node); name != "" {
-					if binding := r.member(of, name); binding != nil {
+					if binding := r.member(of, name, r.expressionScope(node.Object, s)); binding != nil {
 						valueType = binding.Type
 					} else if member, found := r.expressionMember(node.Object, name, s, syntax.IsOptionalChain(node)); found {
 						valueType = member.resolvedName(make(map[aliasReference]bool))
@@ -751,7 +751,7 @@ func (r *Result) visitExpression(node syntax.Node, s *scope, preservePromise boo
 				valueType = strings.TrimSuffix(propertyType, ">")
 			} else if property && name.Name == "name" {
 				valueType = "string"
-			} else if member := r.member(of, name.Name); member != nil {
+			} else if member := r.member(of, name.Name, r.expressionScope(node.Object, s)); member != nil {
 				r.Bindings[name] = member
 				if setterOnly(member) && node != r.pureWriteTarget {
 					r.addIssue(name, "MYL2000", "Property '%s' on type '%s' has no getter", name.Name, of)

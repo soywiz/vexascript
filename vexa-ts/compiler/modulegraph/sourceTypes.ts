@@ -5,7 +5,7 @@ import { bindingIdentifiers } from "compiler/syntax/bindingPatterns";
 import { unwrapExportedDeclaration } from "compiler/syntax/traversal";
 import { type ParseArtifacts } from "compiler/parse";
 import type { TopLevelTypes } from "compiler/analysis/Analysis";
-import { getImportedSymbolResolution, type ImportedSymbolResolution } from "compiler/modulegraph/importedSymbols";
+import { getImportedSymbolResolution, setImportedSymbolDeclarationOrigin, type ImportedSymbolResolution } from "compiler/modulegraph/importedSymbols";
 import { NamedType, type AnalysisType } from "compiler/analysis/types";
 import { collectImplicitVexaExportPlan } from "../runtime/jsmodule/implicitExports";
 import { parserOptionsForModulePath, type LocalImportDependency } from "./localModuleResolution";
@@ -28,6 +28,7 @@ interface ProjectExport {
   sourcePath: string;
   sourceName: string;
   declaration: Statement | undefined;
+  classBases?: TopLevelTypes["classBases"];
 }
 
 interface ProjectLocalExports {
@@ -106,7 +107,7 @@ export function projectExportType(
     const candidate = declaration && unwrapExportedDeclaration(declaration);
     const signature = !analysis && candidate instanceof FunctionStatement && candidate.returnType;
     return type || typeAlias || index?.extensions.has(localName) || signature
-      ? { type, typeAlias, sourcePath: filePath, sourceName: localName, declaration } : undefined;
+      ? { type, typeAlias, sourcePath: filePath, sourceName: localName, declaration, classBases: analysis?.classBases } : undefined;
   };
   const localName = index?.names.get(name);
   if (localName !== undefined) return localType(localName);
@@ -197,13 +198,16 @@ export function addImportedProjectTypes(
     const resolution = getImportedSymbolResolution(importedSymbols, localName);
     if (imported.type) resolution.type = imported.type;
     if (imported.typeAlias) resolution.typeAlias = imported.typeAlias;
-    // Each function's overload set belongs to its source module, even when
-    // multiple imports share the original spelling.
-    if (imported.declaration && (!imported.type || localName !== imported.sourceName && imported.type instanceof NamedType ||
-        unwrapExportedDeclaration(imported.declaration) instanceof FunctionStatement)) {
-      resolution.declarationOrigin = {
-        statement: imported.declaration, filePath: imported.sourcePath, exportedName: imported.sourceName
-      };
+    // Overloads and inherited members belong to the source module even
+    // when the consumer has declarations with the same spelling.
+    const declaration = imported.declaration;
+    if (!declaration) continue;
+    const candidate = unwrapExportedDeclaration(declaration);
+    if (!imported.type || localName !== imported.sourceName && imported.type instanceof NamedType ||
+        candidate instanceof FunctionStatement || candidate?.kind === NodeKind.ClassStatement) {
+      setImportedSymbolDeclarationOrigin(
+        importedSymbols, localName, declaration, imported.sourcePath, imported.sourceName, imported.classBases
+      );
     }
   }
 }

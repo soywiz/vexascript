@@ -202,7 +202,7 @@ func (c *definiteAssignments) class(class *syntax.Class, assigned assignmentStat
 	for _, field := range fields {
 		binding := c.result.Bindings[field.Name]
 		if binding == nil {
-			binding = c.result.member(class.Name.Name, field.Name.Name)
+			binding = c.result.classes[class.Name.Name].Members[field.Name.Name]
 		}
 		if declaration, registered := c.declarations[binding]; registered && !assigned[binding] {
 			c.result.Issues = append(c.result.Issues, Issue{Code: "MYL2030", Range: field.Name.Range, Data: declaration,

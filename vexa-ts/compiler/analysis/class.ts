@@ -2,7 +2,20 @@ import { ClassMethodMember, ClassStatement, EnumStatement, FunctionStatement, Id
 import { bindingIdentifiers, bindingNameText } from "compiler/syntax/bindingPatterns";
 import { Scope } from "./model";
 import { type AnalysisType, FunctionType, NamedType, UnionType, namedType, unionType } from "./types";
+import { baseTypeName } from "./typeNames";
 import { normalizePropertyName } from "./propertyNames";
+
+/** Resolve an ordinary extends clause in its declaring module before looking up local names. */
+export function declaredBaseClass(
+  statement: ClassStatement,
+  declarations?: ReadonlyMap<string, ClassStatement | FunctionStatement>,
+  classBases?: ReadonlyMap<Identifier, ClassStatement>
+): ClassStatement | undefined {
+  const base = statement.extendsType;
+  if (!base || statement.extendsArguments) return undefined;
+  const parent = classBases?.get(base) ?? declarations?.get(baseTypeName(base.name));
+  return parent instanceof ClassStatement ? parent : undefined;
+}
 
 export function enclosingMethodName(scope: Scope): string | null {
   let current: Scope | undefined = scope;

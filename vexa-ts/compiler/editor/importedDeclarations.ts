@@ -73,7 +73,7 @@ import {
   nodeModuleExportedNamesForStatement
 } from "compiler/modulegraph/packageTypes";
 import {
-  setImportedSymbolType, markInvalidImportedBinding, collectInvalidImportedBindings,
+  setImportedSymbolType, setImportedSymbolDeclarationOrigin, markInvalidImportedBinding, collectInvalidImportedBindings,
   getImportedSymbolResolution,
   inlineTypeImports,
   setDeclarationNamespaceInterfaces,
@@ -3305,20 +3305,6 @@ function setImportedSymbolDisplayType(
   getImportedSymbolResolution(importedSymbols, localName).displayType = displayType;
 }
 
-function setImportedSymbolDeclarationOrigin(
-  importedSymbols: Map<string, ImportedSymbolResolution>,
-  localName: string,
-  statement: Statement,
-  filePath: string,
-  exportedName: string
-): void {
-  const resolution = getImportedSymbolResolution(importedSymbols, localName);
-  if (resolution.declarationOrigin) {
-    return;
-  }
-  resolution.declarationOrigin = { statement, filePath, exportedName };
-}
-
 function shouldIncludeNodeModuleExternalDeclaration(
   statement: Statement,
   wantedNames: ReadonlySet<string>
@@ -4133,15 +4119,6 @@ async function collectAllImportedDeclarationsUncached(
         }
         if (importedType) {
           setImportedSymbolType(importedSymbols, localName, importedType);
-          if (declaration) {
-            setImportedSymbolDeclarationOrigin(
-              importedSymbols,
-              localName,
-              declaration,
-              targetFilePath,
-              specifier.imported.name
-            );
-          }
         } else if (!exportedNames.has(specifier.imported.name)) {
           markInvalidImportedBinding(importedSymbols, localName);
         }
@@ -4157,7 +4134,8 @@ async function collectAllImportedDeclarationsUncached(
             localName,
             declaration,
             targetFilePath,
-            specifier.imported.name
+            specifier.imported.name,
+            targetAnalysis?.classBases
           );
         }
         if (importedSymbols.get(localName)?.type) continue;

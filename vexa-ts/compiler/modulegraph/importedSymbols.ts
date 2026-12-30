@@ -1,6 +1,6 @@
-import { CallExpression, Identifier, ImportSpecifier, ImportStatement, StringLiteral } from "compiler/syntax/ast";
-import type { ClassStatement, InterfaceStatement, Node, Program, Statement } from "compiler/syntax/ast";
-import { walkAst } from "compiler/syntax/traversal";
+import { CallExpression, ClassStatement, Identifier, ImportSpecifier, ImportStatement, StringLiteral } from "compiler/syntax/ast";
+import type { InterfaceStatement, Node, Program, Statement } from "compiler/syntax/ast";
+import { unwrapExportedDeclaration, walkAst } from "compiler/syntax/traversal";
 import { inlineTypeReferences } from "compiler/analysis/typeNames";
 import type { AnalysisType } from "compiler/analysis/types";
 
@@ -33,6 +33,7 @@ export interface ImportedSymbolDeclarationOrigin {
   statement: Statement;
   filePath: string;
   exportedName: string;
+  classBases?: ReadonlyMap<Identifier, ClassStatement> | undefined;
 }
 
 export interface ImportedSymbolResolution {
@@ -64,6 +65,25 @@ export function getImportedSymbolResolution(
   const created: ImportedSymbolResolution = {};
   importedSymbols.set(localName, created);
   return created;
+}
+
+export function setImportedSymbolDeclarationOrigin(
+  importedSymbols: Map<string, ImportedSymbolResolution>,
+  localName: string,
+  statement: Statement,
+  filePath: string,
+  exportedName: string,
+  classBases?: ImportedSymbolDeclarationOrigin["classBases"]
+): void {
+  const resolution = getImportedSymbolResolution(importedSymbols, localName);
+  if (resolution.declarationOrigin) {
+    return;
+  }
+  const declaration = unwrapExportedDeclaration(statement);
+  resolution.declarationOrigin = {
+    statement, filePath, exportedName,
+    classBases: declaration instanceof ClassStatement && declaration.extendsType ? classBases : undefined
+  };
 }
 
 export function setImportedSymbolType(

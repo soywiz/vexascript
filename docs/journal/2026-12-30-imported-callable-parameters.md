@@ -67,6 +67,45 @@ inventory excludes tests and declaration files. The shared fixtures check
 behavior independently. Remaining analysis differences include runtime
 members, signature lookup, completion and project indexing.
 
+## Following a base through an intermediate module
+
+A three-file variant imports only a subclass. Its module imports the generic
+base under a private alias. Without a local class of that name, TypeScript
+rejected both parameter names and the inherited field. Defining an unrelated
+class with the alias in the caller hid the diagnostics but changed the emitted
+argument order. The shared case shadows both the alias and the original name,
+requires numeric results in both build modes and checks the LSP response.
+
+The TypeScript checker now records each resolved base by its heritage node.
+The lightweight module snapshot carries that ancestry without retaining the
+whole checker. Only edges reachable from the imported class are followed.
+The emitter, checker and signature provider use the same parent declaration.
+Go already resolved constructors in their declaring scopes, but a separate
+member lookup followed bare parent names in the caller. It now reuses the
+class hierarchy traversal for inherited bindings.
+
+Checking only the signature and runtime value missed two more failures.
+Both servers initially navigated to the unrelated local field. After fixing
+definition, the VS Code extension host still showed `count: string` on
+TypeScript. The hover path built a second resolver context without the
+declaration locations. One shared lookup now resolves both class and
+interface owners for definition and hover. The transcript checks the file,
+range and specialized field type in addition to the parameter label.
+
+Both VexaScript checkers retained an earlier nullish refinement after assigning
+a new declaration origin and immediately setting a field on it. Building the
+origin in one assignment also keeps the snapshot immutable after publication.
+The general narrowing behavior after a member write warrants a separate test.
+
+## Test discovery
+
+The browser rerun caught an unexpected duplicate class in the input.
+Node had discovered two temporary fixture generators named with the
+`-test.cjs` suffix even inside an ignored directory. Both ran during
+the full suite. Renaming those generators and comparing the fixture against
+the isolated VS Code copy restored the intended input. Keep generators out
+of the discovered test names and verify the source hashes across suite runs.
+
 ## Execution metadata
 
 - Provider — OpenAI

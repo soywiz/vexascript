@@ -124,7 +124,7 @@ func (r *Result) delegateValueType(expression syntax.Node, scope *scope) string 
 	if objectValue, property := strings.CutPrefix(valueType, "Property<"); property && strings.HasSuffix(objectValue, ">") {
 		return strings.TrimSuffix(objectValue, ">")
 	}
-	if member := r.member(valueType, "value"); member != nil {
+	if member := r.member(valueType, "value", r.expressionScope(expression, scope)); member != nil {
 		if setterOnly(member) {
 			r.addIssue(expression, "MYL2000", "Type '%s' is not a valid property delegate; property 'value' has no getter", valueType)
 		}

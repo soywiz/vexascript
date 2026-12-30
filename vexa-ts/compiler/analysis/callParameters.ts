@@ -1,8 +1,8 @@
 import { bindingNameText } from "compiler/syntax/bindingPatterns";
-import { baseTypeName } from "./typeNames";
+import { declaredBaseClass } from "./class";
 import {
   CallExpression, ClassMethodMember, ClassStatement, Expr, FunctionParameter, type FunctionStatement,
-  NamedArgument, type TypeParameter
+  type Identifier, NamedArgument, type TypeParameter
 } from "compiler/syntax/ast";
 import {
   type AnalysisType, ArrayType, BuiltinType, FunctionType, FunctionTypeParameter, TupleType, UnionType,
@@ -34,14 +34,11 @@ export function inheritedClassConstructor(
 
 export function declaredParameterNames(
   declaration: ClassStatement | FunctionStatement,
-  declarations: ReadonlyMap<string, ClassStatement | FunctionStatement>
+  declarations: ReadonlyMap<string, ClassStatement | FunctionStatement>,
+  classBases?: ReadonlyMap<Identifier, ClassStatement>
 ): string[] | undefined {
   const parameters = declaration instanceof ClassStatement
-    ? inheritedClassConstructor(declaration, current => {
-      if (!current.extendsType || current.extendsArguments) return undefined;
-      const parent = declarations.get(baseTypeName(current.extendsType.name));
-      return parent instanceof ClassStatement ? parent : undefined;
-    })
+    ? inheritedClassConstructor(declaration, current => declaredBaseClass(current, declarations, classBases))
     : declaration.parameters;
   return parameters?.filter(parameter => !(parameter instanceof FunctionParameter && parameter.thisParameter))
     .map(parameter => bindingNameText(parameter.name));

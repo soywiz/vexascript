@@ -2454,7 +2454,9 @@ constructor also inherits its parameter names. For example, given
 `class Pair<T>(val title: string, val count: T)`, a declaration of
 `class Child extends Pair<number> {}` accepts
 `new Child(count: 25, title: "order")`. The inherited `count` parameter has
-type `number`.
+type `number`. Resolve each `extends` clause in the module that declares it. If that module
+imports `Pair as Row`, a class named `Row` in the caller has no effect on
+the inherited argument order or field types.
 
 ```vexa
 fun connect(host: string, port: number) {}
