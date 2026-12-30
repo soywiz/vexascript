@@ -7,7 +7,7 @@ import { compileParsedSource } from "compiler/compile";
 import { parseSource, type ParseArtifacts } from "compiler/parse";
 import type { TextDocument } from "vscode-languageserver-textdocument";
 import type { ImportProgress } from "./importedDeclarations";
-import type { AmbientModuleLocation } from "./ambientTypesLoader";
+import type { AmbientModuleLocation } from "compiler/modulegraph/ambientTypes";
 import {
   inlineTypeImports,
   normalizeImportedSymbolSources,

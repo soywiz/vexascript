@@ -3,7 +3,7 @@ import type { Program, Statement } from "compiler/syntax/ast";
 
 import { bindingIdentifiers } from "compiler/syntax/bindingPatterns";
 import { parseFunctionTypeAnnotation, substituteTypeNameText } from "compiler/analysis/typeNames";
-import { getNodeModuleTypings, getNodeModuleTypingsForImportNames } from "./nodeModulesTypings";
+import { getNodeModuleTypings, getNodeModuleTypingsForImportNames } from "compiler/modulegraph/packageTypes";
 import { CompletionItemKind, matchesCompletionPrefix, type CompletionRequestOptions } from "./completionModel";
 import type { CompletionItem } from "vscode-languageserver/node.js";
 

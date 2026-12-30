@@ -2,11 +2,8 @@ import { Identifier, InterfaceStatement, NodeKind, Program } from "compiler/synt
 import type { ClassStatement, Statement } from "compiler/syntax/ast";
 import { compileSource } from "compiler/compile";
 import { describe, expect, it, join, mkdir, mkdtemp, resolve, tmpdir, writeFile } from "compiler/test/expect";
-import {
-  findTopLevelDeclarationInProgram,
-  resolveTopLevelDeclarationAcrossFiles,
-  topLevelDeclarationNames
-} from "./declarationResolver";
+import { findTopLevelDeclarationInProgram, topLevelDeclarationNames } from "compiler/modulegraph/navigation";
+import { resolveTopLevelDeclarationAcrossFiles } from "./declarationResolver";
 
 function isClassStatement(statement: unknown): statement is ClassStatement {
   return (statement as { kind?: unknown }).kind === NodeKind.ClassStatement;

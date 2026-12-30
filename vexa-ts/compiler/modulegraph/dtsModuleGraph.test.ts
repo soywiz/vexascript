@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "../test/expect";
 import { Vfs, VfsStat } from "../vfs";
-import { extractTripleSlashReferencePaths, loadDtsFile, resolveRelativeDtsPath } from "./dtsModuleGraph";
+import { extractTripleSlashReferencePaths, loadDtsFile, resolveRelativeDtsPath } from "compiler/modulegraph/dtsModuleGraph";
 
 describe("loadDtsFile", () => {
   it("shares a revision across simultaneous readers and keeps virtual workspaces separate", async () => {
@@ -48,6 +48,11 @@ describe("extractTripleSlashReferencePaths", () => {
 
   it("de-duplicates while preserving source order", () => {
     const source = `/// <reference path="./a" />\n/// <reference path="./b" />\n/// <reference path="./a" />\n`;
+    expect(extractTripleSlashReferencePaths(source)).toEqual(["./a", "./b"]);
+  });
+
+  it("trims paths, allows spaces around the equals sign and skips blank references", () => {
+    const source = `/// <reference path = " ./a " />\n/// <reference path= '   ' />\n/// <reference path="./a" />\n/// <reference path = './b'`;
     expect(extractTripleSlashReferencePaths(source)).toEqual(["./a", "./b"]);
   });
 

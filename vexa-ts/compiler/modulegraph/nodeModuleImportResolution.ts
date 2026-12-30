@@ -1,10 +1,12 @@
+import { loadAmbientTypesForProject } from "./ambientTypes";
 import { inlineTypeImports } from "compiler/modulegraph/importedSymbols";
 import { collectExtensionBindings, type ModuleExtensionBindings } from "../runtime/jsmodule/implicitExports";
 import { ExportStatement, ImportSpecifier, ImportStatement, Program, type Statement } from "compiler/syntax/ast";
 import type { ImportedSymbolResolution } from "compiler/modulegraph/importedSymbols";
 import type { Vfs } from "compiler/vfs";
 import { pathToFileURL } from "compiler/utils/path";
-import { isNodeBuiltin, resolveNodeModulesTypingsPath } from "compiler/modulegraph/moduleResolution";
+import { isNodeBuiltin } from "./nodeBuiltins";
+import { resolveNodeModulesTypingsPath } from "./nodeTypes";
 
 export interface ResolvedNodeModuleImports {
   extensionBindings?: ModuleExtensionBindings;
@@ -50,9 +52,7 @@ async function collectSourceImports(
   const { collectAllImportedDeclarations } = await import("compiler/editor/importedDeclarations");
   const collect = async (loadNodeAmbientTypes: boolean) => {
     const nodeAmbientTypes = loadNodeAmbientTypes
-      ? await import("compiler/editor/ambientTypesLoader").then(({ loadAmbientTypesForProject }) =>
-          loadAmbientTypesForProject(importerFilePath, ["node"], { vfs })
-        )
+      ? await loadAmbientTypesForProject(importerFilePath, ["node"], { vfs })
       : {
           globalDeclarations: [] as Statement[],
           moduleDeclarations: new Map<string, Statement[]>()

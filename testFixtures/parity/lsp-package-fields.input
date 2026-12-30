@@ -1,0 +1,9 @@
+{"jsonrpc":"2.0","method":"initialize","id":1,"params":{"rootUri":"@ROOT_URI@","capabilities":{}}}
+{"jsonrpc":"2.0","method":"initialized","params":{}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/main.vx","languageId":"vexascript","version":1,"text":"import { Book } from \"pkg\"\nimport { Intro } from \"pkg/read/intro\"\nimport { Page } from \"pkg/read/more/page\"\nimport { Plain } from \"plain\"\n"}}}
+{"jsonrpc":"2.0","method":"textDocument/definition","id":2,"params":{"textDocument":{"uri":"@ROOT_URI@/main.vx"},"position":{"line":0,"character":10}}}
+{"jsonrpc":"2.0","method":"textDocument/definition","id":3,"params":{"textDocument":{"uri":"@ROOT_URI@/main.vx"},"position":{"line":1,"character":10}}}
+{"jsonrpc":"2.0","method":"textDocument/definition","id":4,"params":{"textDocument":{"uri":"@ROOT_URI@/main.vx"},"position":{"line":2,"character":10}}}
+{"jsonrpc":"2.0","method":"textDocument/definition","id":5,"params":{"textDocument":{"uri":"@ROOT_URI@/main.vx"},"position":{"line":3,"character":10}}}
+{"jsonrpc":"2.0","method":"shutdown","id":6}
+{"jsonrpc":"2.0","method":"exit"}

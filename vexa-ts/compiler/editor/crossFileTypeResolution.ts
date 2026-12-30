@@ -29,11 +29,13 @@ import {
   readTextDocument
 } from "./crossFileContext";
 import type { ResolveContext } from "./crossFileContext";
-import { findTopLevelDeclarationInProgram, resolveTopLevelDeclarationAcrossFiles } from "./declarationResolver";
+import { findTopLevelDeclarationInProgram } from "compiler/modulegraph/navigation";
+import { resolveTopLevelDeclarationAcrossFiles } from "./declarationResolver";
 import { resolveInScopeExtensionMemberDeclarationAcrossFiles } from "./crossFileMemberDefinitionSources";
 import { uriToFilePath } from "./importFixes";
 import { findBestMatchAtPosition } from "./nodeSearch";
-import { findExternalDeclarationMemberLocation, getNodeModuleTypings } from "./nodeModulesTypings";
+import { findExternalDeclarationMemberLocation } from "./nodeModulesTypings";
+import { getNodeModuleTypings } from "compiler/modulegraph/packageTypes";
 import { comparePosition, containsPosition, nodeRange, type NodeRange } from "./ranges";
 import { formatFunctionTypeLabel } from "./functionTypeDisplay";
 import { findMatchingTypeDelimiter, findTopLevelTypeCharacter, splitOptionalTypeSuffix, splitTopLevelDelimitedTypeText, splitTopLevelTypeText, stripEnclosingTypeParens } from "compiler/analysis/typeNames";

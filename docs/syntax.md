@@ -1317,7 +1317,7 @@ through an explicit import. Local import graphs are memoized per analysis run,
 so shared dependencies and cycles are each collected at most once instead of
 being expanded repeatedly through every import path.
 
-Relative imports can target local `.ts`/`.tsx` files as well as `.vx` files. Extensionless resolution checks the direct path, then `.vx`, `.ts`, `.tsx`, `.json`, and `.txt`. During `vexa run` and CLI bundling, local TypeScript modules are parsed in TypeScript mode, type-checked with their exported declarations available to the importing VexaScript file, transpiled to JavaScript, and inlined into the same executable module. This supports TypeScript runtime declarations such as classes, functions, variables, enums, destructuring, arrow functions, and async functions; type-only constructs such as interfaces and type aliases remain analysis-only and are erased from emitted JavaScript. Local JSON and text assets can be imported as default imports; JSON imports are parsed and inlined as JavaScript values, while text imports are inlined as strings. Appending `?text` explicitly loads any local file as a string regardless of its extension. Text-module imports require exactly one default binding and work in JavaScript bundles.
+Relative imports can target local `.ts`/`.tsx` files as well as `.vx` files. Extensionless resolution checks `.vx`, `.ts`, `.tsx`, `.json`, and `.txt` before the direct path. During `vexa run` and CLI bundling, local TypeScript modules are parsed in TypeScript mode, type-checked with their exported declarations available to the importing VexaScript file, transpiled to JavaScript, and inlined into the same executable module. This supports TypeScript runtime declarations such as classes, functions, variables, enums, destructuring, arrow functions, and async functions; type-only constructs such as interfaces and type aliases remain analysis-only and are erased from emitted JavaScript. Local JSON and text assets can be imported as default imports; JSON imports are parsed and inlined as JavaScript values, while text imports are inlined as strings. Appending `?text` explicitly loads any local file as a string regardless of its extension. Text-module imports require exactly one default binding and work in JavaScript bundles.
 
 ```vexa
 import { Color, Person, describePerson } from "./helpers"
@@ -1331,6 +1331,8 @@ console.log(Color.Green)
 console.log(config.title)
 console.log(readme.trim())
 ```
+
+A default JSON import binds the whole value. A named import such as `import { label as title } from "./data.json"` binds the top-level property `label` to `title` and preserves its inferred type. The editor reports a missing property on the imported name. Array element types include all the values in the array. For example, `[1, "two"]` has type `(number | string)[]`, and an empty array has type `unknown[]`. The suffix `?text` takes precedence over JSON parsing, so `import raw from "./data.json?text"` binds the original text as a string.
 
 Bundled JSON keeps keys such as `__proto__` as own data properties, including in
 nested objects. They do not change the prototype of the containing object.

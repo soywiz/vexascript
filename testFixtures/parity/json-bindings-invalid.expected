@@ -1,0 +1,10 @@
+@WORK@/json-bindings/invalid.vx:2:5 - error MYL2002: Type 'string' is not assignable to type 'number'
+2 val wrong: number = title
+      ~~~~~
+@WORK@/json-bindings/invalid.vx:3:5 - error MYL2002: Type '(number | string)[]' is not assignable to type 'number[]'
+3 val ids: number[] = data.ids
+      ~~~
+@WORK@/json-bindings/invalid.vx:3:21 - error MYL2000: Nested type mismatch: expression 'data ... ids' is '(number | string)[]' but expected 'number[]'
+3 val ids: number[] = data.ids
+                      ~~~~
+Compilation failed for @WORK@/json-bindings/invalid.vx

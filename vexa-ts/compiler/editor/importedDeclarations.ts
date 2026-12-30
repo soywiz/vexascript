@@ -1,17 +1,19 @@
+import { bindAssetImports, isAsset, isTextAsset, readJSONAssetValue } from "compiler/modulegraph/assetTypes";
 import { BooleanLiteral, ClassMethodMember, ClassStatement, EnumStatement, FloatLiteral, ExportStatement, FunctionStatement, Identifier, ImportSpecifier, ImportStatement, InterfaceMethodMember, InterfaceStatement, NamespaceStatement, NodeKind, StringLiteral, IntLiteral, TypeAliasStatement, VarStatement } from "compiler/syntax/ast";
 import type { FunctionParameter, InterfaceMember, Program, Statement, TypeParameter } from "compiler/syntax/ast";
 
 import { bindingIdentifiers } from "compiler/syntax/bindingPatterns";
 import { getProjectSessionForFilePath, type ProjectContext } from "./projectAnalysis";
 import { uriToFilePath } from "./importFixes";
-import { isNodeBuiltin, nodeBuiltinSpecifierCandidates, resolveImportTargetFilePath } from "compiler/modulegraph/moduleResolution";
-import { extname } from "compiler/utils/path";
+import { isNodeBuiltin, nodeBuiltinSpecifierCandidates } from "compiler/modulegraph/nodeBuiltins";
+import { resolveDeclarationImport } from "compiler/modulegraph/moduleResolution";
 import { pathToFileURL } from "compiler/utils/path";
 import { vfs } from "compiler/vfs";
-import { resolveTextModuleImportPath, textModuleSourceSpecifier } from "compiler/runtime/textModuleImports";
-import { importableTopLevelDeclarationNames, projectExportResolver, projectReexports } from "./declarationResolver";
+import { importableTopLevelDeclarationNames, projectReexports } from "compiler/modulegraph/navigation";
+import { projectExportResolver } from "./declarationResolver";
 import { unwrapExportedDeclaration } from "compiler/syntax/traversal";
-import { detectAmbientExportEqualsName, findAmbientNamespaceBody, findImportBindingByLocalName, importBindings, importStatementBindings } from "./crossFileContext";
+import { detectAmbientExportEqualsName, findAmbientNamespaceBody } from "compiler/modulegraph/ambientTypes";
+import { findImportBindingByLocalName, importBindings, importStatementBindings } from "./crossFileContext";
 import {
   renderAmbientFunctionDisplayFromStatement,
   renderAmbientInterfaceMemberDisplay,
@@ -69,9 +71,9 @@ import {
   type NodeModuleTypingsWorkCounters,
   type NodeModuleTypings,
   nodeModuleExportedNamesForStatement
-} from "./nodeModulesTypings";
+} from "compiler/modulegraph/packageTypes";
 import {
-  collectInvalidImportedBindings,
+  setImportedSymbolType, markInvalidImportedBinding, collectInvalidImportedBindings,
   getImportedSymbolResolution,
   inlineTypeImports,
   setDeclarationNamespaceInterfaces,
@@ -3197,16 +3199,7 @@ async function resolveImportTargetInContext(
   importPath: string,
   context: CollectImportedDeclarationsContext
 ): Promise<string | null> {
-  const textTarget = await resolveTextModuleImportPath(
-    importerFilePath,
-    importPath,
-    context.vfs ?? vfs(),
-    context.importMappings ?? {}
-  );
-  if (textTarget) {
-    return textTarget;
-  }
-  return resolveImportTargetFilePath(importerFilePath, importPath, {
+  return resolveDeclarationImport(importerFilePath, importPath, {
     vfs: context.vfs,
     dependencies: context.progress?.dependencies,
     baseUrl: context.baseUrl,
@@ -3304,16 +3297,6 @@ function importableDeclarationName(statement: Statement): string | null {
   return null;
 }
 
-function setImportedSymbolType(
-  importedSymbols: Map<string, ImportedSymbolResolution>,
-  localName: string,
-  type: AnalysisType
-): void {
-  const resolution = getImportedSymbolResolution(importedSymbols, localName);
-  resolution.type = type;
-  delete resolution.invalid;
-}
-
 function setImportedSymbolDisplayType(
   importedSymbols: Map<string, ImportedSymbolResolution>,
   localName: string,
@@ -3334,56 +3317,6 @@ function setImportedSymbolDeclarationOrigin(
     return;
   }
   resolution.declarationOrigin = { statement, filePath, exportedName };
-}
-
-function markInvalidImportedBinding(
-  importedSymbols: Map<string, ImportedSymbolResolution>,
-  localName: string
-): void {
-  const resolution = getImportedSymbolResolution(importedSymbols, localName);
-  if (resolution.type || resolution.typeAlias || resolution.displayType || resolution.declarationOrigin) {
-    return;
-  }
-  resolution.invalid = true;
-}
-
-function jsonValueAnalysisType(value: unknown): AnalysisType {
-  if (value === null) {
-    return builtinType("null");
-  }
-  if (Array.isArray(value)) {
-    return arrayType(
-      value.length === 0
-        ? UNKNOWN_TYPE
-        : combineTypes(value.map((element) => jsonValueAnalysisType(element)))
-    );
-  }
-  switch (typeof value) {
-    case "string":
-      return builtinType("string");
-    case "number":
-      return builtinType("number");
-    case "boolean":
-      return builtinType("boolean");
-    case "object":
-      return objectTypeWithProperties(
-        new Map(Object.entries(value as Record<string, unknown>).map(([name, member]) => [
-          name,
-          jsonValueAnalysisType(member)
-        ]))
-      );
-    default:
-      return UNKNOWN_TYPE;
-  }
-}
-
-async function jsonModuleAnalysisType(filePath: string, context: ProjectContext): Promise<AnalysisType | null> {
-  try {
-    const source = await (context.vfs ?? vfs()).readFile(filePath);
-    return jsonValueAnalysisType(JSON.parse(source) as unknown);
-  } catch {
-    return null;
-  }
 }
 
 function shouldIncludeNodeModuleExternalDeclaration(
@@ -4082,39 +4015,17 @@ async function collectAllImportedDeclarationsUncached(
       continue;
     }
 
-    if (extname(targetFilePath).toLowerCase() === ".json") {
-      const jsonType = await jsonModuleAnalysisType(targetFilePath, context);
-      if (jsonType) {
-        if (importStatement.defaultImport) {
-          setImportedSymbolType(importedSymbols, importStatement.defaultImport.name, jsonType);
-        }
-        if (importStatement.namespaceImport) {
-          setImportedSymbolType(importedSymbols, importStatement.namespaceImport.name, jsonType);
-        }
-      } else {
-        if (importStatement.defaultImport) {
-          markInvalidImportedBinding(importedSymbols, importStatement.defaultImport.name);
-        }
-        if (importStatement.namespaceImport) {
-          markInvalidImportedBinding(importedSymbols, importStatement.namespaceImport.name);
+    const specifier = importStatement.from.value;
+    if (isAsset(specifier, targetFilePath)) {
+      let type: AnalysisType | null = builtinType("string");
+      if (!isTextAsset(specifier, targetFilePath)) {
+        try {
+          type = readJSONAssetValue(JSON.parse(await (context.vfs ?? vfs()).readFile(targetFilePath)));
+        } catch {
+          type = null;
         }
       }
-      for (const specifier of importStatement.specifiers) {
-        markInvalidImportedBinding(importedSymbols, (specifier.local ?? specifier.imported).name);
-      }
-      continue;
-    }
-
-    if (textModuleSourceSpecifier(importStatement.from.value) !== null || extname(targetFilePath).toLowerCase() === ".txt") {
-      if (importStatement.defaultImport) {
-        setImportedSymbolType(importedSymbols, importStatement.defaultImport.name, builtinType("string"));
-      }
-      if (importStatement.namespaceImport) {
-        setImportedSymbolType(importedSymbols, importStatement.namespaceImport.name, builtinType("string"));
-      }
-      for (const specifier of importStatement.specifiers) {
-        markInvalidImportedBinding(importedSymbols, (specifier.local ?? specifier.imported).name);
-      }
+      bindAssetImports(importStatement, type, importedSymbols);
       continue;
     }
 

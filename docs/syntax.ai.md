@@ -727,6 +727,9 @@ Inside JSX children, control blocks are expressions:
 - Runtime namespaces: `namespace Foo { export func bar() {} }` creates a real JS object.
 - `vexa test` discovers `.test.vx`; `test("name") { ... }` and strict
   `assert(condition)` are available without imports.
+- JSON default imports bind the whole value. Named JSON imports select top-level
+  keys before aliasing. Infer arrays from all elements and use `unknown[]` for
+  empty arrays. An explicit `?text` suffix bypasses JSON parsing.
 - Local `.ts`, `.tsx`, `.json`, and `.txt` files can be imported. Add `?text` to
   load any local file through one default string binding in JavaScript. A named
   import can carry both a TypeScript value and a same-name type alias. The

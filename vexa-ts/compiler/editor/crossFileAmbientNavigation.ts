@@ -16,7 +16,7 @@ import {
   type ResolveContext
 } from "./crossFileContext";
 import { buildFunctionTypeFromStatement } from "./importedDeclarations";
-import { nodeBuiltinSpecifierCandidates } from "compiler/modulegraph/moduleResolution";
+import { nodeBuiltinSpecifierCandidates } from "compiler/modulegraph/nodeBuiltins";
 import type { Location } from "vscode-languageserver/node.js";
 
 export function findAmbientImportedOverloadRange(

@@ -4,7 +4,7 @@ import { createAnalysisSession } from "./analysisSession";
 import { createInlayHints } from "./inlayHints";
 import { builtinType, functionType, namedType } from "compiler/analysis/types";
 import { collectAllImportedDeclarations } from "./importedDeclarations";
-import { loadAmbientTypesForProject } from "./ambientTypesLoader";
+import { loadAmbientTypesForProject } from "compiler/modulegraph/ambientTypes";
 import { ensureDomProgram } from "compiler/runtime/domDeclarations";
 
 function inlayFixture(path: string): Promise<string> {

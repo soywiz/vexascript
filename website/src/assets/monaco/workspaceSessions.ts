@@ -4,12 +4,12 @@ import {
   type AnalysisSession,
   type ExternalDeclarationsResolver,
 } from "compiler/editor/analysisSession";
-import { clearNodeModuleTypingsCache } from "compiler/editor/nodeModulesTypings";
+import { clearNodeModuleTypingsCache } from "compiler/modulegraph/packageTypes";
 import { playgroundDecoratorDirectives, type WorkspaceVfs } from "./workspaceVfs";
 import { normalizeWorkspacePath } from "./workspacePaths";
 import { TextDocument } from "vscode-languageserver-textdocument";
 import type { Statement } from "compiler/syntax/ast";
-import type { AmbientModuleLocation } from "compiler/editor/ambientTypesLoader";
+import type { AmbientModuleLocation } from "compiler/modulegraph/ambientTypes";
 import { collectTopLevelDeclarationsFromAst } from "compiler/analysis/projectIndex";
 import type { SymbolExport } from "compiler/editor/importFixes";
 import { parseSource } from "compiler/parse";

@@ -145,7 +145,7 @@ func (sources *declarationSources) resolveModuleSource(importer, specifier strin
 		}
 	}
 	if packages {
-		return packageDeclarationEntry(importer, specifier)
+		return resolveNodeModulesTypingsPath(importer, specifier)
 	}
 	return ""
 }

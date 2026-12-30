@@ -1,0 +1,19 @@
+{
+  "name": "pkg",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./lib/root.d.ts"
+      }
+    },
+    "./read/*": {
+      "types": [
+        "./missing/*.d.ts",
+        "./lib/*.d.ts"
+      ]
+    },
+    "./read/more/*": {
+      "types": "./lib/special/*.d.ts"
+    }
+  }
+}

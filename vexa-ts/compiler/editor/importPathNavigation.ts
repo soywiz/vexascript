@@ -1,6 +1,6 @@
 import { ExportStatement, ExprStatement, Identifier, ImportStatement } from "compiler/syntax/ast";
 import type { Program } from "compiler/syntax/ast";
-import { resolveNodeModulesTypingsPath } from "compiler/modulegraph/moduleResolution";
+import { resolveNodeModulesTypingsPath } from "compiler/modulegraph/nodeTypes";
 
 import type { Hover, Location } from "vscode-languageserver/node.js";
 import { pathToUri, uriToFilePath } from "./importFixes";
@@ -15,8 +15,8 @@ import {
   type ImportBinding,
   type ResolveContext
 } from "./crossFileContext";
-import { topLevelDeclarationNames } from "./declarationResolver";
-import { loadDtsFile, resolveRelativeDtsPath } from "./dtsModuleGraph";
+import { topLevelDeclarationNames } from "compiler/modulegraph/navigation";
+import { loadDtsFile, resolveRelativeDtsPath } from "compiler/modulegraph/dtsModuleGraph";
 
 function identifierLocation(filePath: string, identifier: Identifier): Location | null {
   const range = nodeRange(identifier);

@@ -149,7 +149,7 @@ func Load(entry string, options Options, read ReadModule) (*Graph, error) {
 			}
 			var err error
 			if dependencyPath != "" && isAsset(specifier, dependencyPath) && statement != nil && module.Static {
-				asset, err := readAsset(dependencyPath, strings.HasSuffix(specifier, "?text"))
+				asset, err := readAsset(dependencyPath, specifier)
 				if err != nil {
 					return nil, err
 				}
@@ -296,7 +296,7 @@ func visitAssetGraphModule(graph *Graph, modules map[string]*Module, path, speci
 		return nil, err
 	}
 	code := bytes.TrimSpace(content)
-	if text || isTextAsset(path) {
+	if isTextAsset(specifier, path) {
 		code, _ = lexer.Text(utf16.Encode([]rune(string(content)))).MarshalJSON()
 	} else if !json.Valid(code) {
 		return nil, fmt.Errorf("Invalid JSON asset %s", path)
@@ -567,21 +567,12 @@ func (g *Graph) analyze(options AnalysisOptions, staged bool) *declarationSource
 	return sources
 }
 
-func isTextAsset(path string) bool {
-	extension := filepath.Ext(path)
-	return strings.EqualFold(extension, ".txt") || strings.EqualFold(extension, ".css")
-}
-
-func isAsset(specifier, path string) bool {
-	return strings.HasSuffix(specifier, "?text") || isTextAsset(path) || strings.EqualFold(filepath.Ext(path), ".json")
-}
-
-func readAsset(path string, text bool) (Asset, error) {
+func readAsset(path, specifier string) (Asset, error) {
 	content, err := os.ReadFile(path)
 	if err != nil {
 		return Asset{}, err
 	}
-	if text || isTextAsset(path) {
+	if isTextAsset(specifier, path) {
 		value := string(content)
 		return Asset{Path: path, Text: &value}, nil
 	}

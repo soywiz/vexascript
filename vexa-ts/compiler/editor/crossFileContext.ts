@@ -1,3 +1,4 @@
+import { detectAmbientExportEqualsName, findAmbientNamespaceBody } from "compiler/modulegraph/ambientTypes";
 import { AnnotationStatement, ArrowFunctionExpression, BlockStatement, CallExpression, ClassStatement, EnumStatement, ExportStatement, ExprStatement, FunctionStatement, Identifier, ImportStatement, InterfaceStatement, NamespaceStatement, TypeAliasStatement, VarStatement } from "compiler/syntax/ast";
 import type { Program, Statement } from "compiler/syntax/ast";
 /**
@@ -7,7 +8,8 @@ import type { Program, Statement } from "compiler/syntax/ast";
  * navigation operation.
  */
 import type { Location, Range, WorkspaceEdit } from "vscode-languageserver/node.js";
-import { findTopLevelDeclarationInProgram, projectExportResolver, topLevelDeclarationNames } from "./declarationResolver";
+import { findTopLevelDeclarationInProgram, topLevelDeclarationNames } from "compiler/modulegraph/navigation";
+import { projectExportResolver } from "./declarationResolver";
 import { uriToFilePath } from "./importFixes";
 import { getProjectSessionForFilePath } from "./projectAnalysis";
 import { findNodeModuleExportLocation } from "./nodeModulesTypings";
@@ -18,9 +20,10 @@ import type { Analysis } from "compiler/analysis/Analysis";
 import { bindingIdentifiers } from "compiler/syntax/bindingPatterns";
 import { unwrapExportedDeclaration } from "compiler/syntax/traversal";
 import type { ImportedSymbolResolution } from "compiler/modulegraph/importedSymbols";
-import type { AmbientModuleLocation } from "./ambientTypesLoader";
+import type { AmbientModuleLocation } from "compiler/modulegraph/ambientTypes";
 import type { DeclarationLocation } from "./analysisSession";
-import { nodeBuiltinSpecifierCandidates, resolveImportTargetFilePath } from "compiler/modulegraph/moduleResolution";
+import { nodeBuiltinSpecifierCandidates } from "compiler/modulegraph/nodeBuiltins";
+import { resolveImportTargetFilePath } from "compiler/modulegraph/moduleResolution";
 import { getDomDeclarationFilePath, isDomRuntimeNode } from "compiler/runtime/domDeclarations";
 import {
   getEcmaScriptRuntimeDeclarationFilePath,
@@ -654,51 +657,6 @@ export function findImportStringLiteralAtPosition(
   return null;
 }
 
-/**
- * Scans ambient module declarations for an `export = name` pattern (represented
- * as an ExprStatement whose expression is an Identifier) and returns the
- * identifier name. Used by both cross-file navigation and signature help to
- * follow the ambient module's export alias.
- */
-export function detectAmbientExportEqualsName(declarations: readonly Statement[]): string | null {
-  for (const statement of declarations) {
-    if (!(statement instanceof ExprStatement)) {
-      continue;
-    }
-    const expression = (statement as ExprStatement).expression;
-    if (expression instanceof Identifier) {
-      return (expression as Identifier).name;
-    }
-  }
-  return null;
-}
-
-/**
- * Scans ambient module declarations for a NamespaceStatement with the given
- * name and returns its body statements. Used by both cross-file navigation and
- * signature help to look up members within an ambient namespace.
- */
-export function findAmbientNamespaceBody(
-  declarations: readonly Statement[],
-  namespaceName: string
-): Statement[] | null {
-  const body: Statement[] = [];
-  for (const statement of declarations) {
-    const candidate =
-      statement instanceof ExportStatement
-        ? (statement as ExportStatement).declaration ?? statement
-        : statement;
-    if (!(candidate instanceof NamespaceStatement)) {
-      continue;
-    }
-    const namespaceStatement = candidate as NamespaceStatement;
-    if (namespaceStatement.names?.[0]?.name === namespaceName) {
-      body.push(...namespaceStatement.body.body);
-    }
-  }
-  return body.length > 0 ? body : null;
-}
-
 export function findAmbientNamespaceMemberRange(
   declarations: readonly Statement[],
   namespaceName: string,
@@ -791,7 +749,7 @@ export function findAmbientNamespaceLocation(
  *    `global { ... }` block for a direct declaration. In the AST, this syntax is
  *    parsed as an ExprStatement whose expression is a CallExpression with callee
  *    `"global"` and a single ArrowFunctionExpression body. Note: when ambient
- *    types are loaded via `ambientTypesLoader.ts`, `global {}` content inside
+ *    types are loaded via `ambientTypes.ts`, `global {}` content inside
  *    `declare module` blocks is already flattened into the global declarations
  *    list, so this branch primarily helps declarations assembled directly
  *    (e.g. in editor virtual workspaces or unit tests).
@@ -884,7 +842,7 @@ export function findAmbientNamedExportRange(
   // ExprStatement wrapping a CallExpression with callee named "global" and a
   // single ArrowFunctionExpression argument whose body is a BlockStatement.
   // This handles cases where the declarations were not pre-flattened by
-  // ambientTypesLoader (which extracts global block content into globalDeclarations).
+  // ambientTypes (which extracts global block content into globalDeclarations).
   for (const statement of declarations) {
     if (!(statement instanceof ExprStatement)) {
       continue;

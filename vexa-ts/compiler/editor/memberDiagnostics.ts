@@ -27,7 +27,7 @@ import {
 import { resolveExtensionMemberDeclarationAcrossFiles } from "./crossFileMemberDefinitionSources";
 import { collectMemberExpressions } from "./crossFileTypeResolution";
 import { VEXA_DIAGNOSTIC_CODES } from "./diagnosticCodes";
-import { findTopLevelDeclarationInProgram } from "./declarationResolver";
+import { findTopLevelDeclarationInProgram } from "compiler/modulegraph/navigation";
 import { uriToFilePath } from "./importFixes";
 import { parseTypeNameShape } from "compiler/analysis/typeNames";
 

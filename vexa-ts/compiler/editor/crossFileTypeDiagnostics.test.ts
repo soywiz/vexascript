@@ -4,7 +4,7 @@ import dedent from "compiler/utils/dedent";
 import { createAnalysisSession } from "./analysisSession";
 import { collectCrossFileTypeDiagnostics, collectModuleNotFoundDiagnostics } from "./crossFileTypeDiagnostics";
 import { collectAllImportedDeclarations } from "./importedDeclarations";
-import { loadAmbientTypesForProject } from "./ambientTypesLoader";
+import { loadAmbientTypesForProject } from "compiler/modulegraph/ambientTypes";
 import { getEcmaScriptRuntimeProgram } from "compiler/runtime/ecmascriptDeclarations";
 
 describe("cross-file type diagnostics", () => {

@@ -6,7 +6,7 @@ import dedent from "compiler/utils/dedent";
 import { createAnalysisSession } from "./analysisSession";
 import { ProjectIndex } from "compiler/analysis/projectIndex";
 import { ensureDomProgram, getDomDeclarationFilePath } from "compiler/runtime/domDeclarations";
-import { loadAmbientTypesForProject } from "./ambientTypesLoader";
+import { loadAmbientTypesForProject } from "compiler/modulegraph/ambientTypes";
 import { collectAllImportedDeclarations, collectImportedTypeDeclarations } from "./importedDeclarations";
 import {
   resolveDefinitionAcrossFiles,

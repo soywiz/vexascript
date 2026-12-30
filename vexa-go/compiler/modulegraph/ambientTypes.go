@@ -1,11 +1,9 @@
 package modulegraph
 
 import (
-	"bytes"
 	"maps"
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strings"
 
@@ -14,8 +12,6 @@ import (
 	"github.com/soywiz/vexascript/vexa-go/compiler/project"
 	"github.com/soywiz/vexascript/vexa-go/compiler/syntax"
 )
-
-var declarationReferences = regexp.MustCompile(`(?m)^\s*///\s*<reference\s+path\s*=\s*["']([^"']+)["'][^\r\n]*>`)
 
 type ambientDeclarations struct {
 	globals []syntax.Node
@@ -223,22 +219,7 @@ func ambientEntry(importer, entry string) string {
 		}
 		return ""
 	}
-	return packageDeclarationEntry(importer, entry)
-}
-
-func referencedPaths(path string, source []byte) []string {
-	var paths []string
-	if !bytes.Contains(source, []byte("<reference")) {
-		return nil
-	}
-	for _, match := range declarationReferences.FindAllSubmatch(source, -1) {
-		target := filepath.FromSlash(string(match[1]))
-		if !filepath.IsAbs(target) {
-			target = filepath.Join(filepath.Dir(path), target)
-		}
-		paths = append(paths, target)
-	}
-	return paths
+	return resolveNodeModulesTypingsPath(importer, entry)
 }
 
 // A package entry can reference files containing global augmentations.
@@ -292,7 +273,7 @@ func (declarations *ambientDeclarations) collect(file string, seen map[string]bo
 	if err != nil {
 		return
 	}
-	for _, reference := range referencedPaths(file, content) {
+	for _, reference := range extractTripleSlashReferencePaths(file, content) {
 		declarations.collect(reference, seen)
 	}
 	if program := syntax.ParseDeclarations(string(content)); program != nil {

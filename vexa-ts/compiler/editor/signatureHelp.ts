@@ -24,11 +24,12 @@ import {
 } from "./documentation";
 import { formatParameterLabel } from "./functionTypeDisplay";
 import { uriToFilePath } from "./importFixes";
-import { getNodeModuleTypings } from "./nodeModulesTypings";
+import { getNodeModuleTypings } from "compiler/modulegraph/packageTypes";
 import { findBestMatch } from "./nodeSearch";
 import { resolveCursorTarget, type CursorTarget } from "./navigation";
 import { comparePosition, containsPosition, nodeRange, rangeSize, type NodeRange, type Position } from "./ranges";
-import { collectAmbientFunctionStatements, detectAmbientExportEqualsName, findAmbientModuleReceiverCandidates, findAmbientNamespaceBody } from "./crossFileContext";
+import { collectAmbientFunctionStatements, findAmbientModuleReceiverCandidates } from "./crossFileContext";
+import { detectAmbientExportEqualsName, findAmbientNamespaceBody } from "compiler/modulegraph/ambientTypes";
 import { findBaseConstructorInvocation } from "./baseConstructorInvocation";
 
 interface InvocationContext {

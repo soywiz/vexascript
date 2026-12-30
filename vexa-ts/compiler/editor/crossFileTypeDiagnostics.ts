@@ -18,8 +18,7 @@ import {
   type ClassResolverSessionLike
 } from "./classResolver";
 import { getProjectSessionForFilePath } from "./projectAnalysis";
-import { importableTopLevelDeclarationNames } from "./declarationResolver";
-import { isNodeBuiltin, resolveImportTargetFilePath, resolveNodeModulesTypingsPath } from "compiler/modulegraph/moduleResolution";
+import { diagnoseImports, diagnoseMissingModules } from "compiler/modulegraph/importDiagnostics";
 import { uriToFilePath } from "./importFixes";
 import { ambientModuleHasNamedExport } from "./importedDeclarations";
 
@@ -40,14 +39,6 @@ export interface CollectModuleNotFoundDiagnosticsParams {
   getSessionForFilePath?: (filePath: string) => ClassResolverSessionLike | null | Promise<ClassResolverSessionLike | null>;
 }
 
-function hasAmbientModuleForImportPath(
-  ambientModuleDeclarations: ReadonlyMap<string, unknown>,
-  importPath: string
-): boolean {
-  return ambientModuleDeclarations.has(importPath)
-    || (importPath.startsWith("node:") && ambientModuleDeclarations.has(importPath.slice("node:".length)));
-}
-
 function isExternalDeclarationFilePath(filePath: string): boolean {
   return filePath.endsWith(".d.ts") || /(^|[/\\])node_modules([/\\]|$)/.test(filePath);
 }
@@ -64,27 +55,12 @@ export async function collectModuleNotFoundDiagnostics(
     return [];
   }
   const diagnostics: Diagnostic[] = [];
-  const resolutionOptions = {
-    importMappings: params.importMappings,
-    baseUrl: params.baseUrl,
-    getSessionForFilePath: params.getSessionForFilePath
-  };
-  for (const importStatement of collectImportStatements(session.ast)) {
-    const importPath = importStatement.from.value;
-    const targetFilePath =
-      await resolveImportTargetFilePath(currentFilePath, importPath, resolutionOptions)
-      ?? await resolveNodeModulesTypingsPath(currentFilePath, importPath, resolutionOptions)
-      ?? (hasAmbientModuleForImportPath(params.session.ambientModuleDeclarations, importPath) ? "ambient" : null);
-    if (!targetFilePath && !isNodeBuiltin(importPath)) {
-      const diagnostic = diagnosticForNode(
-        importStatement.from,
-        `Cannot find module '${importPath}'`,
-        VEXA_DIAGNOSTIC_CODES.IMPORT_MODULE_NOT_FOUND
-      );
-      if (diagnostic) {
-        diagnostics.push(diagnostic);
-      }
-    }
+  const issues = await diagnoseMissingModules(
+    currentFilePath, collectImportStatements(session.ast), params, session.ambientModuleDeclarations
+  );
+  for (const { node, message } of issues) {
+    const diagnostic = diagnosticForNode(node, message, VEXA_DIAGNOSTIC_CODES.IMPORT_MODULE_NOT_FOUND);
+    if (diagnostic) diagnostics.push(diagnostic);
   }
   return diagnostics;
 }
@@ -197,7 +173,6 @@ export async function collectCrossFileTypeDiagnostics(
   const currentFilePath = uriToFilePath(params.uri);
   const expressionTypeNameCache = new WeakMap<Expr, Promise<string | null>>();
   const constructorSignatureCache = new WeakMap<Expr, Promise<Awaited<ReturnType<typeof resolveConstructorSignature>>>>();
-  const exportedNamesByTargetFilePath = new Map<string, Promise<Set<string>>>();
   const classResolutionByTypeName = new Map<string, Promise<Awaited<ReturnType<typeof resolveClassStatementAcrossFiles>>>>();
   const classMemberByKey = new Map<string, Promise<Awaited<ReturnType<typeof resolveClassMember>>>>();
 
@@ -227,27 +202,6 @@ export async function collectCrossFileTypeDiagnostics(
       callNode
     );
     constructorSignatureCache.set(callNode, pending);
-    return pending;
-  };
-
-  const exportedNamesForTarget = async (
-    targetFilePath: string
-  ): Promise<Set<string>> => {
-    const cached = exportedNamesByTargetFilePath.get(targetFilePath);
-    if (cached) {
-      return cached;
-    }
-    const pending = (async () => {
-      const targetSession = await getProjectSessionForFilePath(targetFilePath, options);
-      const exportedNames = new Set<string>();
-      for (const statement of targetSession?.ast?.body ?? []) {
-        for (const name of importableTopLevelDeclarationNames(statement, targetFilePath)) {
-          exportedNames.add(name);
-        }
-      }
-      return exportedNames;
-    })();
-    exportedNamesByTargetFilePath.set(targetFilePath, pending);
     return pending;
   };
 
@@ -306,84 +260,14 @@ export async function collectCrossFileTypeDiagnostics(
     diagnostics.push(diagnostic);
   };
 
-  const hasResolvedImportedBinding = (localName: string): boolean => {
-    const resolution = session.importedSymbols?.get(localName);
-    return !!resolution && !resolution.invalid &&
-      !!(resolution.type || resolution.displayType || resolution.typeAlias || resolution.declarationOrigin);
-  };
-
-  for (const importStatement of collectImportStatements(session.ast)) {
-    if (!currentFilePath) {
-      continue;
-    }
-    const importPath = importStatement.from.value;
-    const targetFilePath = await resolveImportTargetFilePath(currentFilePath, importPath, params);
-    if (!targetFilePath) {
-      if (!session.ambientModuleDeclarations || importStatement.specifiers.length === 0) {
-        continue;
-      }
-      for (const specifier of importStatement.specifiers) {
-        const localName = (specifier.local ?? specifier.imported).name;
-        if (hasResolvedImportedBinding(localName)) {
-          continue;
-        }
-        if (session.invalidImportedBindings.has(localName)) {
-          pushDiagnostic(
-            diagnosticForNode(
-              specifier.imported,
-              `Module '${importPath}' has no exported symbol '${specifier.imported.name}'`,
-              VEXA_DIAGNOSTIC_CODES.IMPORT_MISSING_EXPORT
-            )
-          );
-          continue;
-        }
-        if (ambientModuleHasNamedExport(importPath, specifier.imported.name, session.ambientModuleDeclarations)) {
-          continue;
-        }
-        pushDiagnostic(
-          diagnosticForNode(
-            specifier.imported,
-            `Module '${importPath}' has no exported symbol '${specifier.imported.name}'`,
-            VEXA_DIAGNOSTIC_CODES.IMPORT_MISSING_EXPORT
-          )
-        );
-      }
-      continue;
-    }
-    if (importStatement.specifiers.length === 0) {
-      continue;
-    }
-    for (const specifier of importStatement.specifiers) {
-      const localName = (specifier.local ?? specifier.imported).name;
-      if (hasResolvedImportedBinding(localName)) {
-        continue;
-      }
-      if (session.invalidImportedBindings.has(localName)) {
-        pushDiagnostic(
-          diagnosticForNode(
-            specifier.imported,
-            `Module '${importPath}' has no exported symbol '${specifier.imported.name}'`,
-            VEXA_DIAGNOSTIC_CODES.IMPORT_MISSING_EXPORT
-          )
-        );
-      }
-    }
-    const exportedNames = await exportedNamesForTarget(targetFilePath);
-    for (const specifier of importStatement.specifiers) {
-      const localName = (specifier.local ?? specifier.imported).name;
-      if (hasResolvedImportedBinding(localName)) {
-        continue;
-      }
-      if (exportedNames.has(specifier.imported.name)) {
-        continue;
-      }
-      pushDiagnostic(
-        diagnosticForNode(
-          specifier.imported,
-          `Module '${importPath}' has no exported symbol '${specifier.imported.name}'`,
-          VEXA_DIAGNOSTIC_CODES.IMPORT_MISSING_EXPORT
-        )
-      );
+  if (currentFilePath) {
+    const issues = await diagnoseImports(
+      currentFilePath, collectImportStatements(session.ast), params, session,
+      async target => (await getProjectSessionForFilePath(target, options))?.ast ?? null,
+      ambientModuleHasNamedExport
+    );
+    for (const { node, message } of issues) {
+      pushDiagnostic(diagnosticForNode(node, message, VEXA_DIAGNOSTIC_CODES.IMPORT_MISSING_EXPORT));
     }
   }
 

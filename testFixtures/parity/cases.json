@@ -307,6 +307,15 @@
     {"source": "type-navigation/class/packages/preact/src/index.d.ts", "destination": "class/node_modules/preact/src/index.d.ts"}
   ]},
   {"name": "lsp-call-navigation", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-call-navigation.input", "capabilities": ["diagnosticProvider"], "setup": [{"source": "call-navigation/GameObject.vx", "destination": "base/GameObject.vx"}, {"source": "call-navigation/geometry.vx", "destination": "function/geometry.vx"}]},
+  {"name": "lsp-package-fields", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-package-fields.input", "setup": [
+    {"source": "package-fields/root.d.ts", "destination": "node_modules/pkg/lib/root.d.ts"},
+    {"source": "package-fields/intro.d.ts", "destination": "node_modules/pkg/lib/intro.d.ts"},
+    {"source": "package-fields/more/page.d.ts", "destination": "node_modules/pkg/lib/special/page.d.ts"},
+    {"source": "package-fields/plain.d.ts", "destination": "node_modules/plain/lib/plain.d.ts"},
+    {"source": "package-fields/pkg.json", "destination": "node_modules/pkg/package.json"},
+    {"source": "package-fields/plain.json", "destination": "node_modules/plain/package.json"}
+  ]},
+  {"name": "lsp-json-bindings", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-json-bindings.input", "capabilities": ["diagnosticProvider"], "setup": ["json-bindings"]},
   {"name": "lsp-builtin-module-diagnostics", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-builtin-module-diagnostics.input", "capabilities": ["diagnosticProvider"], "setup": []},
   {"name": "lsp-dom-cascade-diagnostics", "args": ["lsp", "--stdio"], "protocol": "lsp", "input": "lsp-dom-cascade-diagnostics.input", "setup": [
     {"source": "game-dom/vexascript.json", "destination": "vexascript.json"}
@@ -1988,6 +1997,8 @@
   {"name": "raw-json-inline-transpile-only", "args": ["bundle", "raw-json/main.vx", "--platform", "node", "--out", "raw.mjs", "--transpile-only"], "setup": ["raw-json/main.vx", "raw-json/settings.json", {"source": "raw-json/reader.ts", "destination": "raw-json/reader.ts"}], "expected": "raw-json.expected", "files": {"raw.mjs": "raw-json-inline.output.expected"}, "execute": {"file": "raw.mjs", "expected": "raw-json.run.expected"}},
   {"name": "raw-json-external-checked", "args": ["bundle", "raw-json/main.vx", "--platform", "node", "--out", "raw.mjs"], "setup": ["raw-json/main.vx", "raw-json/settings.json", {"source": "raw-json/reader.ts", "destination": "raw-json/reader.js"}], "expected": "raw-json.expected", "files": {"raw.mjs": "raw-json-external.output.expected"}, "execute": {"file": "raw.mjs", "expected": "raw-json.run.expected"}},
   {"name": "raw-json-external-transpile-only", "args": ["bundle", "raw-json/main.vx", "--platform", "node", "--out", "raw.mjs", "--transpile-only"], "setup": ["raw-json/main.vx", "raw-json/settings.json", {"source": "raw-json/reader.ts", "destination": "raw-json/reader.js"}], "expected": "raw-json.expected", "files": {"raw.mjs": "raw-json-external.output.expected"}, "execute": {"file": "raw.mjs", "expected": "raw-json.run.expected"}},
+  {"name": "json-bindings", "args": ["bundle", "json-bindings/main.vx", "--platform", "node", "--out", "main.mjs"], "setup": ["json-bindings"], "execute": {"file": "main.mjs", "expected": "json-bindings.run.expected"}},
+  {"name": "json-bindings-invalid", "args": ["bundle", "json-bindings/invalid.vx", "--platform", "node", "--out", "main.mjs"], "exitCode": 1, "setup": ["json-bindings"]},
   {"name": "json-data-keys", "args": ["bundle", "json-data-keys/main.vx", "--platform", "node", "--out", "data.mjs"], "setup": ["json-data-keys"], "files": {"data.mjs": "json-data-keys.output.expected"}, "execute": {"file": "data.mjs", "expected": "json-data-keys.run.expected"}},
   {"name": "bootstrap-assets-bundle", "args": ["bundle", "bootstrap-assets/main.ts", "--transpile-only", "--platform", "node", "--out", "bootstrap-assets.mjs"], "setup": ["bootstrap-assets"], "files": {"bootstrap-assets.mjs": "bootstrap-assets-bundle.output.expected"}, "execute": {"file": "bootstrap-assets.mjs", "expected": "bootstrap-assets-bundle.run.expected"}},
   {"name": "delegation-ast", "args": ["ast", "delegation.input.vx"]},

@@ -8,7 +8,8 @@ import type { Location } from "vscode-languageserver/node.js";
 import { resolveTypeDefinitionAcrossFiles } from "./crossFileTypeResolution";
 import type { ResolveContext } from "./crossFileContext";
 import { effectiveSourceRoots, findModuleReceiverImport } from "./crossFileContext";
-import { findTopLevelDeclarationInProgram, resolveTopLevelDeclarationAcrossFiles } from "./declarationResolver";
+import { findTopLevelDeclarationInProgram } from "compiler/modulegraph/navigation";
+import { resolveTopLevelDeclarationAcrossFiles } from "./declarationResolver";
 import { pathToUri, uriToFilePath } from "./importFixes";
 import {
   findExternalDeclarationMemberLocation,

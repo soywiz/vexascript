@@ -8,7 +8,7 @@ import {
 } from "../vexa-ts/compiler/editor/analysisSession";
 import { collectAllImportedDeclarations } from "../vexa-ts/compiler/editor/importedDeclarations";
 import { ensureDomProgram, getDomDeclarationFilePath } from "../vexa-ts/compiler/runtime/domDeclarations";
-import { loadAmbientTypesForProject } from "../vexa-ts/compiler/editor/ambientTypesLoader";
+import { loadAmbientTypesForProject } from "../vexa-ts/compiler/modulegraph/ambientTypes";
 import { getProjectIndex, type ProjectIndex } from "../vexa-ts/compiler/editor/projectAnalysis";
 import type { ProjectIndexMetrics } from "../vexa-ts/compiler/analysis/projectIndex";
 import { uriToFilePath } from "../vexa-ts/compiler/editor/importFixes";

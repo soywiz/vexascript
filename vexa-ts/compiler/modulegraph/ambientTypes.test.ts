@@ -1,6 +1,6 @@
 import { NodeKind } from "compiler/syntax/ast";
 import { describe, expect, it, join, mkdir, mkdtemp, tmpdir, writeFile } from "../test/expect";
-import { clearAmbientTypesCache, loadAmbientTypesForProject } from "./ambientTypesLoader";
+import { clearAmbientTypesCache, loadAmbientTypesForProject } from "compiler/modulegraph/ambientTypes";
 
 describe("loadAmbientTypesForProject", () => {
   it("returns empty result when types list is empty", async () => {

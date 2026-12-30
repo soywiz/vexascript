@@ -15,15 +15,11 @@ import {
 } from "compiler/analysis/typeNames";
 import { typeToString } from "compiler/analysis/types";
 
-import { getNodeModuleTypings, resolveImportedNamespaceInterface } from "./nodeModulesTypings";
+import { getNodeModuleTypings, resolveImportedNamespaceInterface } from "compiler/modulegraph/packageTypes";
 import { uriToFilePath } from "./importFixes";
 import { readDocumentationForSymbol } from "./documentation";
-import {
-  findTopLevelDeclarationInProgram,
-  isClassStatement,
-  isInterfaceStatement,
-  resolveTopLevelDeclarationAcrossFiles
-} from "./declarationResolver";
+import { findTopLevelDeclarationInProgram, isClassStatement, isInterfaceStatement } from "compiler/modulegraph/navigation";
+import { resolveTopLevelDeclarationAcrossFiles } from "./declarationResolver";
 import { getEcmaScriptRuntimeProgram } from "compiler/runtime/ecmascriptDeclarations";
 import { ensureDomProgram, getDomDeclarationFilePath } from "compiler/runtime/domDeclarations";
 import {
@@ -42,7 +38,7 @@ import {
   type ProjectContext,
   type ProjectSessionLike
 } from "./projectAnalysis";
-import { resolveNodeModulesTypingsPath } from "compiler/modulegraph/moduleResolution";
+import { resolveNodeModulesTypingsPath } from "compiler/modulegraph/nodeTypes";
 import type { DeclarationLocation } from "./analysisSession";
 
 const BUILTIN_TYPE_NAMES = new Set([

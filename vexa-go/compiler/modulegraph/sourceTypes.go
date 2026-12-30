@@ -333,15 +333,9 @@ func (sources *declarationSources) addImports(path string, paths project.ImportP
 	if entry == "" {
 		return
 	}
-	if !packageImport && (decl.DefaultImport != nil || decl.NamespaceImport != nil) {
-		if asset := assetImportType(entry, strings.HasSuffix(specifier, "?text")); asset.Type != "" {
-			for _, name := range []*syntax.Identifier{decl.DefaultImport, decl.NamespaceImport} {
-				if name != nil && !decl.TypeOnly {
-					values[name.Name] = asset
-				}
-			}
-			return
-		}
+	if !packageImport && isAsset(specifier, entry) {
+		bindAssetImports(decl, entry, values)
+		return
 	}
 	if decl.NamespaceImport != nil {
 		types[decl.NamespaceImport.Name] = sources.typeImport(exportedDeclaration{namespace: entry})
@@ -449,7 +443,7 @@ func (sources *declarationSources) resolveDeclarationImport(path, specifier stri
 	}
 	packageImport := target == "" && !strings.HasPrefix(specifier, ".") && !filepath.IsAbs(specifier)
 	if packageImport {
-		return packageDeclarationEntry(path, specifier), true
+		return resolveNodeModulesTypingsPath(path, specifier), true
 	}
 	return target, false
 }
@@ -622,7 +616,7 @@ func (sources *declarationSources) program(path string) *syntax.Program {
 		if strings.HasSuffix(strings.ToLower(path), suffix) && ext != ".vx" {
 			program = syntax.ParseDeclarations(string(source))
 			if program != nil {
-				if references := referencedPaths(path, source); len(references) != 0 {
+				if references := extractTripleSlashReferencePaths(path, source); len(references) != 0 {
 					sources.references[program] = references
 				}
 			}

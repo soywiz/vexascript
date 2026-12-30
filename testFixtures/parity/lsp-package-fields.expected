@@ -1,0 +1,6 @@
+{"id":1,"result":{"serverInfo":{"name":"VexaScript","version":"@VERSION@"}}}
+{"id":2,"result":{"range":{"end":{"character":21,"line":0},"start":{"character":17,"line":0}},"uri":"file://@WORK@/node_modules/pkg/lib/root.d.ts"}}
+{"id":3,"result":{"range":{"end":{"character":22,"line":0},"start":{"character":17,"line":0}},"uri":"file://@WORK@/node_modules/pkg/lib/intro.d.ts"}}
+{"id":4,"result":{"range":{"end":{"character":21,"line":0},"start":{"character":17,"line":0}},"uri":"file://@WORK@/node_modules/pkg/lib/special/page.d.ts"}}
+{"id":5,"result":{"range":{"end":{"character":22,"line":0},"start":{"character":17,"line":0}},"uri":"file://@WORK@/node_modules/plain/lib/plain.d.ts"}}
+{"id":6,"result":null}

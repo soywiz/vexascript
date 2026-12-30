@@ -25,7 +25,7 @@ import { createSignatureHelp } from "compiler/editor/signatureHelp";
 import { createDocumentSymbols } from "compiler/editor/symbols";
 import { createSemanticTokens } from "compiler/editor/semanticTokens";
 import { setVfs } from "compiler/vfs";
-import type { AmbientModuleLocation } from "compiler/editor/ambientTypesLoader";
+import type { AmbientModuleLocation } from "compiler/modulegraph/ambientTypes";
 import * as runtimeUrls from "../../generated/embed-asset-manifest";
 import { createEmbeddedRuntime, isRuntimeDeclarationPath } from "./embeddedRuntime";
 import { WorkspaceVfs } from "./workspaceVfs";

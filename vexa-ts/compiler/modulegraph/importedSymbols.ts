@@ -66,6 +66,27 @@ export function getImportedSymbolResolution(
   return created;
 }
 
+export function setImportedSymbolType(
+  importedSymbols: Map<string, ImportedSymbolResolution>,
+  localName: string,
+  type: AnalysisType
+): void {
+  const resolution = getImportedSymbolResolution(importedSymbols, localName);
+  resolution.type = type;
+  delete resolution.invalid;
+}
+
+export function markInvalidImportedBinding(
+  importedSymbols: Map<string, ImportedSymbolResolution>,
+  localName: string
+): void {
+  const resolution = getImportedSymbolResolution(importedSymbols, localName);
+  if (resolution.type || resolution.typeAlias || resolution.displayType || resolution.declarationOrigin) {
+    return;
+  }
+  resolution.invalid = true;
+}
+
 export function collectInvalidImportedBindings(
   importedSymbols: ReadonlyMap<string, ImportedSymbolResolution>
 ): Set<string> {

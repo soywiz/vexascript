@@ -1,14 +1,8 @@
 import { getAmbientClassImport } from "compiler/modulegraph/importedSymbols";
 import { Identifier, NodeKind, VarStatement } from "compiler/syntax/ast";
 import { describe, expect, it, join, mkdir, mkdtemp, tmpdir, writeFile } from "../test/expect";
-import {
-  clearNodeModuleTypingsCache,
-  getNodeModuleTypings,
-  getNodeModuleTypingsForImportNames,
-  getNodeModulePublicExports,
-  findNodeModuleExportLocation,
-  findNodeModuleMemberLocation
-} from "./nodeModulesTypings";
+import { clearNodeModuleTypingsCache, getNodeModuleTypings, getNodeModuleTypingsForImportNames, getNodeModulePublicExports } from "compiler/modulegraph/packageTypes";
+import { findNodeModuleExportLocation, findNodeModuleMemberLocation } from "./nodeModulesTypings";
 import { collectImportedTypeDeclarations, collectAllImportedDeclarations } from "./importedDeclarations";
 import { createAnalysisSession } from "./analysisSession";
 import dedent from "compiler/utils/dedent";

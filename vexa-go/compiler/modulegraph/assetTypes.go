@@ -10,7 +10,17 @@ import (
 	"strings"
 
 	"github.com/soywiz/vexascript/vexa-go/compiler/analysis"
+	"github.com/soywiz/vexascript/vexa-go/compiler/syntax"
 )
+
+func isTextAsset(specifier, path string) bool {
+	extension := filepath.Ext(path)
+	return strings.HasSuffix(specifier, "?text") || strings.EqualFold(extension, ".txt") || strings.EqualFold(extension, ".css")
+}
+
+func isAsset(specifier, path string) bool {
+	return isTextAsset(specifier, path) || strings.EqualFold(filepath.Ext(path), ".json")
+}
 
 type jsonMember struct {
 	name       string
@@ -101,18 +111,48 @@ func (value jsonAssetValue) member(path []string) (jsonMember, bool) {
 	return jsonMember{}, false
 }
 
-func assetImportType(path string, asText bool) analysis.ImportedType {
-	if asText || isTextAsset(path) {
-		return analysis.ImportedType{Type: "string"}
+func loadAsset(specifier, path string) (jsonAssetValue, bool) {
+	if isTextAsset(specifier, path) {
+		return jsonAssetValue{typeName: "string"}, true
 	}
-	if strings.EqualFold(filepath.Ext(path), ".json") {
-		if source, err := os.ReadFile(path); err == nil {
-			if value, ok := parseJSONAsset(source); ok {
-				return analysis.ImportedType{Type: value.typeName}
-			}
+	source, err := os.ReadFile(path)
+	if err != nil {
+		return jsonAssetValue{}, false
+	}
+	return parseJSONAsset(source)
+}
+
+func (value jsonAssetValue) exportedField(name string) (jsonMember, bool) {
+	// JSON.parse keeps the last value when a key is repeated.
+	for i := len(value.fields) - 1; i >= 0; i-- {
+		if field := value.fields[i]; field.name == name {
+			return field, true
 		}
 	}
-	return analysis.ImportedType{}
+	return jsonMember{}, false
+}
+
+func bindAssetImports(decl *syntax.Import, path string, values map[string]analysis.ImportedType) {
+	if decl.TypeOnly {
+		return
+	}
+	asset, ok := loadAsset(decl.Path(), path)
+	if !ok {
+		return
+	}
+	for _, name := range []*syntax.Identifier{decl.DefaultImport, decl.NamespaceImport} {
+		if name != nil {
+			values[name.Name] = analysis.ImportedType{Type: asset.typeName}
+		}
+	}
+	for _, binding := range decl.Specifiers {
+		if binding.TypeOnly {
+			continue
+		}
+		if field, ok := asset.exportedField(binding.Imported.Name); ok {
+			values[binding.BoundName().Name] = analysis.ImportedType{Type: field.value.typeName}
+		}
+	}
 }
 
 // JSONPropertyLocation returns the byte span of a key in an imported JSON asset.

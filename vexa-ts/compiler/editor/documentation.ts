@@ -12,7 +12,7 @@ import {
   Statement
 } from "compiler/syntax/ast";
 import { TokenCommentKind } from "compiler/lexer/tokenizer";
-import { nodeBuiltinSpecifierCandidates } from "compiler/modulegraph/moduleResolution";
+import { nodeBuiltinSpecifierCandidates } from "compiler/modulegraph/nodeBuiltins";
 
 export interface DocumentationInfo {
   text: string;

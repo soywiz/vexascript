@@ -1,6 +1,6 @@
 import { ExportStatement, FunctionStatement, NodeKind } from "compiler/syntax/ast";
 import { describe, expect, it, join, mkdir, mkdtemp, pathToFileURL, tmpdir, writeFile } from "../test/expect";
-import { getNodeModuleTypingsForImportNames } from "./nodeModulesTypings";
+import { getNodeModuleTypingsForImportNames } from "compiler/modulegraph/packageTypes";
 import { createAnalysisSession } from "./analysisSession";
 import { collectAllImportedDeclarations } from "./importedDeclarations";
 import { parseSource } from "compiler/parse";
@@ -173,6 +173,19 @@ describe("collectAllImportedDeclarations — ambient module type resolution", ()
     expect(typeToString(imported.importedSymbols.get("data")!.type!)).toBe(
       "{ title: string, count: number, enabled: boolean }"
     );
+  });
+
+  it("distinguishes JSON keys, aliases, mixed arrays and an explicit text view", async () => {
+    const root = await mkdtemp(join(tmpdir(), "vexa-json-views-"));
+    await writeFile(join(root, "data.json"), '{"label":"ok","ids":[1,"two"]}', "utf8");
+    const source = 'import { label as title, ids, missing } from "./data.json"\nimport raw from "./data.json?text"';
+    const imported = await collectAllImportedDeclarations(parseSource(source, {}).ast!, {
+      uri: pathToFileURL(join(root, "main.vx")).toString(),
+      sourceRoots: [root]
+    });
+    expect([...imported.invalidImportedBindings]).toEqual(["missing"]);
+    expect(["title", "ids", "raw"].map(name => typeToString(imported.importedSymbols.get(name)!.type!)))
+      .toEqual(["string", "(number | string)[]", "string"]);
   });
 
   it("types a local text default import as string", async () => {

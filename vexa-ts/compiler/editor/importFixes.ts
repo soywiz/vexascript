@@ -10,9 +10,9 @@ import {
   parseUndefinedVariableDiagnostic,
   parseUnknownTypeDiagnostic
 } from "./diagnosticCodes";
-import { detectAmbientExportEqualsName, findAmbientNamespaceBody } from "./crossFileContext";
-import { getNodeModulePublicExports } from "./nodeModulesTypings";
-import type { AmbientModuleLocation } from "./ambientTypesLoader";
+import { detectAmbientExportEqualsName, findAmbientNamespaceBody } from "compiler/modulegraph/ambientTypes";
+import { getNodeModulePublicExports } from "compiler/modulegraph/packageTypes";
+import type { AmbientModuleLocation } from "compiler/modulegraph/ambientTypes";
 import { loadProject } from "compiler/project/project";
 
 export interface SymbolExport {

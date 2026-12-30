@@ -1,11 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, join, mkdir, mkdtemp, resolve, rm, tmpdir, writeFile } from "../test/expect";
-import {
-  clearNodeModulesTypingsPathCache,
-  nodeBuiltinSpecifierCandidates,
-  resolveImportTargetFilePath,
-  resolveNodeModulesTypingsPath,
-  stripNodeBuiltinPrefix
-} from "./moduleResolution";
+import { clearNodeModulesTypingsPathCache, resolveNodeModulesTypingsPath } from "./nodeTypes";
+import { nodeBuiltinSpecifierCandidates, stripNodeBuiltinPrefix } from "./nodeBuiltins";
+import { resolveImportTargetFilePath } from "./moduleResolution";
 import { compileSource } from "../compile";
 import { Vfs, VfsStat } from "../vfs";
 

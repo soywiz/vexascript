@@ -1,0 +1,4 @@
+import data, { label as title } from "./data.json"
+val wrong: number = title
+val ids: number[] = data.ids
+console.log(wrong, ids)

@@ -39,7 +39,7 @@ func (d *EditorDeclarations) DiagnoseImports(path string, program *syntax.Progra
 				continue
 			}
 		}
-		entry, _ := sources.declarationImportEntry(path, specifier, paths)
+		entry, packageImport := sources.declarationImportEntry(path, specifier, paths)
 		if entry == "" {
 			if runtime, _ := resolve(path, specifier, paths, false); runtime == "" {
 				if ambient := ambientModule(program, specifier); ambient != nil {
@@ -59,7 +59,20 @@ func (d *EditorDeclarations) DiagnoseImports(path string, program *syntax.Progra
 			}
 			continue
 		}
-		if len(decl.Specifiers) == 0 || sources.program(entry) == nil {
+		if len(decl.Specifiers) == 0 {
+			continue
+		}
+		if !packageImport && isAsset(specifier, entry) {
+			if asset, ok := loadAsset(specifier, entry); ok {
+				for _, binding := range decl.Specifiers {
+					if _, found := asset.exportedField(binding.Imported.Name); !found {
+						issues.missingExport(specifier, binding.Imported)
+					}
+				}
+			}
+			continue
+		}
+		if sources.program(entry) == nil {
 			continue
 		}
 		for _, binding := range decl.Specifiers {

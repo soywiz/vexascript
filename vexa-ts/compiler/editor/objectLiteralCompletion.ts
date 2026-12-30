@@ -42,7 +42,8 @@ import {
 import { formatFunctionTypeLabel } from "./functionTypeDisplay";
 import { containsPosition, nodeRange } from "./ranges";
 import { fileURLToPath } from "compiler/utils/path";
-import { findNodeModuleMemberLocation, findNodeModuleStructuralMemberLocation, getNodeModuleTypings } from "./nodeModulesTypings";
+import { findNodeModuleMemberLocation, findNodeModuleStructuralMemberLocation } from "./nodeModulesTypings";
+import { getNodeModuleTypings } from "compiler/modulegraph/packageTypes";
 import { createTypedHoverContents } from "./navigation";
 
 type ObjectLiteralExpectedTypeSource =

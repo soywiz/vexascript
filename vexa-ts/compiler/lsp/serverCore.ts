@@ -51,12 +51,12 @@ import {
 import { candidateCharacters } from "../editor/navigation";
 import { createSignatureHelp, hasSignatureHelpContext } from "../editor/signatureHelp";
 import { createInlayHints } from "../editor/inlayHints";
-import { clearAmbientTypesCache } from "../editor/ambientTypesLoader";
+import { clearAmbientTypesCache } from "compiler/modulegraph/ambientTypes";
 import { createAutoAwaitDecorations, type AutoAwaitDecoration } from "../editor/autoAwaitDecorations";
 import { createDocumentSymbols, createWorkspaceSymbols } from "../editor/symbols";
 export { candidateCharacters } from "../editor/navigation";
 import { VEXA_SEMANTIC_TOKENS_LEGEND } from "../editor/semanticTokens";
-import { clearNodeModuleTypingsCache } from "../editor/nodeModulesTypings";
+import { clearNodeModuleTypingsCache } from "compiler/modulegraph/packageTypes";
 import { monotonicNow } from "compiler/utils/time";
 import { ClientSettings } from "./clientSettings";
 import { type DependencyCommands, executeCommand } from "./dependencyCommands";

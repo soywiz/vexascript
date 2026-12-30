@@ -1311,7 +1311,10 @@ TypeScript namespaces are erased to IIFEs and are primarily a compile-time const
 ## Module imports
 
 In addition to `.vx`, local runtime imports may target `.ts`, `.tsx`, `.json`,
-and `.txt`. Appending `?text` loads any local file as a string in JavaScript:
+and `.txt`. VexaScript can bind a top-level JSON property directly with
+`import { label as title } from "./data.json"`. The alias keeps the property
+type. Mixed arrays keep the union of their element types. Appending `?text`
+loads the original source as a string, even for JSON.
 
 ```vexa
 import declarationSource from "./runtime.d.ts?text"

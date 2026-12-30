@@ -1,0 +1,10 @@
+{"jsonrpc":"2.0","method":"initialize","params":{"processId":null,"rootUri":"@ROOT_URI@","capabilities":{}},"id":1}
+{"jsonrpc":"2.0","method":"initialized","params":{}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/json-bindings/main.vx","languageId":"vexa","version":1}},"sourceFixture":"json-bindings/main.vx"}
+{"jsonrpc":"2.0","method":"textDocument/diagnostic","params":{"textDocument":{"uri":"@ROOT_URI@/json-bindings/main.vx"}},"id":2}
+{"jsonrpc":"2.0","method":"textDocument/didClose","params":{"textDocument":{"uri":"@ROOT_URI@/json-bindings/main.vx"}}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"@ROOT_URI@/json-bindings/missing.vx","languageId":"vexa","version":1,"text":"import { absent as alias } from \"./data.json\"\nconsole.log(alias)\n"}}}
+{"jsonrpc":"2.0","method":"textDocument/diagnostic","params":{"textDocument":{"uri":"@ROOT_URI@/json-bindings/missing.vx"}},"id":3}
+{"jsonrpc":"2.0","method":"textDocument/didClose","params":{"textDocument":{"uri":"@ROOT_URI@/json-bindings/missing.vx"}}}
+{"jsonrpc":"2.0","method":"shutdown","id":4}
+{"jsonrpc":"2.0","method":"exit"}

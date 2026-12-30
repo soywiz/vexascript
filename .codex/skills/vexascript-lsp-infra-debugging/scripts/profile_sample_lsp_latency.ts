@@ -11,7 +11,7 @@ import {
 import { collectAllImportedDeclarations } from "compiler/editor/importedDeclarations";
 import { ensureDomProgram, getDomDeclarationFilePath } from "compiler/runtime/domDeclarations";
 import { loadProject } from "compiler/project/project";
-import { loadAmbientTypesForProject } from "compiler/editor/ambientTypesLoader";
+import { loadAmbientTypesForProject } from "compiler/modulegraph/ambientTypes";
 import { getProjectIndex, type ProjectIndex } from "compiler/editor/projectAnalysis";
 import { uriToFilePath } from "compiler/editor/importFixes";
 import {

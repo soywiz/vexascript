@@ -1,13 +1,12 @@
 import { ArrowFunctionExpression, BlockStatement, CallExpression, ClassStatement, ExportStatement, ExprStatement, Identifier, ImportStatement, NamespaceStatement } from "compiler/syntax/ast";
-import type { Statement } from "compiler/syntax/ast";
+import type { Program, Statement } from "compiler/syntax/ast";
 import { setAmbientClassImports, type AmbientClassImport } from "compiler/modulegraph/importedSymbols";
 
 import {
   clearDtsModuleGraphCache,
-  loadDtsFile
+  type DtsFile, loadDtsFile
 } from "./dtsModuleGraph";
-import { resolveNodeModulesTypingsPath } from "compiler/modulegraph/moduleResolution";
-import { detectAmbientExportEqualsName, findAmbientNamespaceBody } from "./crossFileContext";
+import { resolveNodeModulesTypingsPath } from "./nodeTypes";
 import { dirname, resolve } from "compiler/utils/path";
 import { vfs, type Vfs } from "compiler/vfs";
 
@@ -24,18 +23,62 @@ export interface AmbientTypesResult {
   moduleDeclarationLocations: Map<string, AmbientModuleLocation>;
 }
 
-interface CacheEntry {
-  entryPath: string;
-  mtimeMs: number;
+/**
+ * Scans ambient module declarations for an `export = name` pattern (represented
+ * as an ExprStatement whose expression is an Identifier) and returns the
+ * identifier name. Used by both cross-file navigation and signature help to
+ * follow the ambient module's export alias.
+ */
+export function detectAmbientExportEqualsName(declarations: readonly Statement[]): string | null {
+  for (const statement of declarations) {
+    if (!(statement instanceof ExprStatement)) {
+      continue;
+    }
+    const expression = (statement as ExprStatement).expression;
+    if (expression instanceof Identifier) {
+      return (expression as Identifier).name;
+    }
+  }
+  return null;
+}
+
+/**
+ * Scans ambient module declarations for a NamespaceStatement with the given
+ * name and returns its body statements. Used by both cross-file navigation and
+ * signature help to look up members within an ambient namespace.
+ */
+export function findAmbientNamespaceBody(
+  declarations: readonly Statement[],
+  namespaceName: string
+): Statement[] | null {
+  const body: Statement[] = [];
+  for (const statement of declarations) {
+    const candidate =
+      statement instanceof ExportStatement
+        ? (statement as ExportStatement).declaration ?? statement
+        : statement;
+    if (!(candidate instanceof NamespaceStatement)) {
+      continue;
+    }
+    const namespaceStatement = candidate as NamespaceStatement;
+    if (namespaceStatement.names?.[0]?.name === namespaceName) {
+      body.push(...namespaceStatement.body.body);
+    }
+  }
+  return body.length > 0 ? body : null;
+}
+
+interface AmbientProject {
+  entries: readonly AmbientTypesResult[];
   result: AmbientTypesResult;
 }
 
-const cache = new Map<string, CacheEntry>();
-const projectCache = new Map<string, AmbientTypesResult>();
+let entries = new WeakMap<Program, AmbientTypesResult>();
+let projects = new WeakMap<Vfs, Map<string, AmbientProject>>();
 
 export function clearAmbientTypesCache(): void {
-  cache.clear();
-  projectCache.clear();
+  entries = new WeakMap();
+  projects = new WeakMap();
   clearDtsModuleGraphCache();
 }
 
@@ -47,14 +90,15 @@ async function parseAndCollect(
   moduleDeclarations: Map<string, Statement[]>,
   moduleDeclarationLocations: Map<string, AmbientModuleLocation>,
   lexicalScopes: Map<Statement, readonly Statement[]>,
-  vfs: Vfs
+  vfs: Vfs,
+  parsed?: DtsFile
 ): Promise<void> {
   if (visited.has(filePath)) {
     return;
   }
   visited.add(filePath);
 
-  const { ast, references } = await loadDtsFile(filePath, { vfs });
+  const { ast, references } = parsed ?? await loadDtsFile(filePath, { vfs });
 
   // Follow /// <reference path="..."> directives before adding statements from this file
   const dir = dirname(filePath);
@@ -202,7 +246,7 @@ function ambientClassImports(
   return imports;
 }
 
-async function loadFromEntry(entryPath: string, vfs: Vfs): Promise<AmbientTypesResult> {
+async function loadFromEntry(entryPath: string, vfs: Vfs, parsed: DtsFile): Promise<AmbientTypesResult> {
   const globalDeclarations: Statement[] = [];
   const globalDeclarationLocations = new Map<Statement, AmbientModuleLocation>();
   const moduleDeclarations = new Map<string, Statement[]>();
@@ -216,7 +260,8 @@ async function loadFromEntry(entryPath: string, vfs: Vfs): Promise<AmbientTypesR
     moduleDeclarations,
     moduleDeclarationLocations,
     lexicalScopes,
-    vfs
+    vfs,
+    parsed
   );
   const importsByScope = new Map<readonly Statement[], ReadonlyMap<string, AmbientClassImport>>();
   for (const [statement, scope] of lexicalScopes) {
@@ -230,7 +275,7 @@ async function loadFromEntry(entryPath: string, vfs: Vfs): Promise<AmbientTypesR
   return { globalDeclarations, globalDeclarationLocations, moduleDeclarations, moduleDeclarationLocations };
 }
 
-async function resolveAmbientTypeEntryPath(
+async function ambientEntry(
   importerFilePath: string,
   typeEntry: string,
   activeVfs: Vfs
@@ -280,31 +325,27 @@ export async function loadAmbientTypesForProject(
 
   const resolvedEntries: Array<{ entryPath: string; result: AmbientTypesResult }> = [];
   for (const typePkg of types) {
-    const entryPath = await resolveAmbientTypeEntryPath(importerFilePath, typePkg, activeVfs);
+    const entryPath = await ambientEntry(importerFilePath, typePkg, activeVfs);
     if (!entryPath) {
       continue;
     }
 
-    const mtimeMs = (await activeVfs.stat(entryPath))?.mtimeMs ?? -1;
-    const cached = cache.get(entryPath);
-    const result = cached && cached.mtimeMs === mtimeMs
-      ? cached.result
-      : await (async () => {
-          const r = await loadFromEntry(entryPath, activeVfs);
-          cache.set(entryPath, { entryPath, mtimeMs, result: r });
-          return r;
-        })();
+    const parsed = await loadDtsFile(entryPath, { vfs: activeVfs });
+    const cached = parsed.ast && entries.get(parsed.ast);
+    const result = cached ?? await loadFromEntry(entryPath, activeVfs, parsed);
+    if (!cached && parsed.ast) entries.set(parsed.ast, result);
     resolvedEntries.push({ entryPath, result });
   }
 
-  const projectCacheKey = [
-    dirname(importerFilePath),
-    ...resolvedEntries.map(({ entryPath }) => entryPath)
-  ].join("\0");
-  const cachedProject = projectCache.get(projectCacheKey);
-  if (cachedProject) {
-    return cachedProject;
+  if (resolvedEntries.length === 1) return resolvedEntries[0]!.result;
+  let cache = projects.get(activeVfs);
+  if (!cache) {
+    cache = new Map<string, AmbientProject>();
+    projects.set(activeVfs, cache);
   }
+  const key = resolvedEntries.map(entry => entry.entryPath).join("\0");
+  const cached = cache.get(key);
+  if (cached && resolvedEntries.every((entry, index) => entry.result === cached.entries[index])) return cached.result;
 
   for (const { result } of resolvedEntries) {
     for (const stmt of result.globalDeclarations) {
@@ -331,6 +372,6 @@ export async function loadAmbientTypesForProject(
   }
 
   const projectResult = { globalDeclarations, globalDeclarationLocations, moduleDeclarations, moduleDeclarationLocations };
-  projectCache.set(projectCacheKey, projectResult);
+  cache.set(key, { entries: resolvedEntries.map(entry => entry.result), result: projectResult });
   return projectResult;
 }

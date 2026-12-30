@@ -4,7 +4,7 @@ import { describe, expect, it, join, mkdir, mkdtemp, pathToFileURL, tmpdir, writ
 import { sourceWithCursor } from "../test/sourceWithCursor";
 import { createAnalysisSession } from "./analysisSession";
 import { createSignatureHelp } from "./signatureHelp";
-import { loadAmbientTypesForProject } from "./ambientTypesLoader";
+import { loadAmbientTypesForProject } from "compiler/modulegraph/ambientTypes";
 import { collectAllImportedDeclarations } from "./importedDeclarations";
 import { parseSource } from "compiler/parse";
 import type { Statement } from "compiler/syntax/ast";

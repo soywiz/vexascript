@@ -17,11 +17,11 @@ import {
 import { TextDocument as LspTextDocument, type TextDocument } from "vscode-languageserver-textdocument";
 import { type AnalysisSession, AnalysisSessionCache, createAnalysisSession, type ResolvedExternals } from "../editor/analysisSession";
 import { collectAllImportedDeclarations, preparePackageImport } from "../editor/importedDeclarations";
-import { loadGlobalSymbolDeclarationFiles } from "compiler/modulegraph/moduleGraph";
+import { loadGlobalSymbolDeclarationFiles } from "compiler/modulegraph/globalSymbols";
 import { ensureDomProgram, getDomDeclarationFilePath } from "compiler/runtime/domDeclarations";
 import { loadProject, type VexaProject } from "compiler/project/project";
 import { DEFAULT_CANONICAL_SYNTAX } from "compiler/project/canonicalSyntax";
-import { loadAmbientTypesForProject, type AmbientModuleLocation } from "../editor/ambientTypesLoader";
+import { loadAmbientTypesForProject, type AmbientModuleLocation } from "compiler/modulegraph/ambientTypes";
 import type { Statement } from "compiler/syntax/ast";
 import { getProjectIndex, type ProjectIndex } from "../editor/projectAnalysis";
 import { pathToUri, uriToFilePath } from "../editor/importFixes";

@@ -1,4 +1,4 @@
-import { isNodeBuiltin } from "../compiler/modulegraph/moduleResolution";
+import { isNodeBuiltin } from "../compiler/modulegraph/nodeBuiltins";
 import BUNDLE_RUNTIME from "./bundle-runtime.txt?text";
 import { ClassStatement, EnumStatement, ExportStatement, FunctionStatement, VarStatement } from "compiler/syntax/ast";
 import type { Program, Statement } from "../compiler/syntax/ast";

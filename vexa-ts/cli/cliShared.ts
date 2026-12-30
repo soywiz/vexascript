@@ -65,7 +65,7 @@ export async function ambientDeclarationsForProject(sourcePath: string, project:
   }
 
   if ((project?.types ?? []).length > 0) {
-    const { loadAmbientTypesForProject } = await import("../compiler/editor/ambientTypesLoader");
+    const { loadAmbientTypesForProject } = await import("../compiler/modulegraph/ambientTypes");
     const ambientTypes = await loadAmbientTypesForProject(sourcePath, project?.types ?? []);
     declarations.push(...ambientTypes.globalDeclarations);
   }
@@ -77,7 +77,7 @@ export async function globalDeclarationsForProject(project: VexaProject | null):
   if (!project?.globalSymbols || project.globalSymbols.paths.length === 0) {
     return [];
   }
-  const { loadGlobalSymbolDeclarations } = await import("../compiler/modulegraph/moduleGraph");
+  const { loadGlobalSymbolDeclarations } = await import("../compiler/modulegraph/globalSymbols");
   return loadGlobalSymbolDeclarations(project.globalSymbols.paths);
 }
 

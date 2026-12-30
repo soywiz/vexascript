@@ -1,0 +1,4 @@
+{"id":1,"result":{"serverInfo":{"name":"VexaScript","version":"@VERSION@"},"capabilities":{"diagnosticProvider":{"interFileDependencies":true,"workspaceDiagnostics":true}}}}
+{"id":2,"result":{"kind":"full","items":[],"resultId":"1"}}
+{"id":3,"result":{"kind":"full","items":[{"code":"MYL2020","severity":1,"range":{"start":{"line":0,"character":9},"end":{"line":0,"character":15}},"message":"Module './data.json' has no exported symbol 'absent'","source":"vexa-sema"}],"resultId":"1"}}
+{"id":4,"result":null}
