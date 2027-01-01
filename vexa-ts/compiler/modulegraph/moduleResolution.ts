@@ -3,6 +3,7 @@ import { hasRecognizedModuleFileExtension, LANGUAGE_FILE_EXTENSION } from "../la
 import { dirname, isAbsolutePath, resolve } from "../utils/path";
 import { vfs, type Vfs } from "../vfs";
 import { isNodeBuiltin } from "./nodeBuiltins";
+import { resolveRelativeDtsPath } from "./dtsModuleGraph";
 
 export function candidateImportTargetFilePaths(
   importerFilePath: string,
@@ -109,7 +110,9 @@ export async function resolveDeclarationImport(
   options: ModuleResolutionOptions
 ): Promise<string | null> {
   if (textModuleSourceSpecifier(specifier) === null) {
-    return resolveImportTargetFilePath(importerFilePath, specifier, options);
+    const source = await resolveImportTargetFilePath(importerFilePath, specifier, options);
+    if (source || !specifier.startsWith(".")) return source;
+    return resolveRelativeDtsPath(importerFilePath, specifier, options);
   }
   const path = await resolveTextModuleImportPath(
     importerFilePath, specifier, options.vfs ?? vfs(), options.importMappings, options.baseUrl

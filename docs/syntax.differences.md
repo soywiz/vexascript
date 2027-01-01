@@ -1360,6 +1360,10 @@ TypeScript namespaces are erased to IIFEs and are primarily a compile-time const
 
 ## Module imports
 
+As in TypeScript, a relative type-only import can resolve an extensionless
+specifier to a local `.d.ts`. For example, `import type { Shape } from "./shape"`
+can load `shape.d.ts` for checking. It adds no runtime import.
+
 In addition to `.vx`, local runtime imports may target `.ts`, `.tsx`, `.json`,
 and `.txt`. VexaScript can bind a top-level JSON property directly with
 `import { label as title } from "./data.json"`. The alias keeps the property

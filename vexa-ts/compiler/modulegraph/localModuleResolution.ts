@@ -2,7 +2,8 @@ import { ExportStatement, ImportStatement } from "compiler/syntax/ast";
 import { inlineTypeImports, moduleImportReferences } from "compiler/modulegraph/importedSymbols";
 import type { Program } from "compiler/syntax/ast";
 
-import { resolveImportTargetFilePath } from "compiler/modulegraph/moduleResolution";
+import { resolveDeclarationImport, resolveImportTargetFilePath } from "compiler/modulegraph/moduleResolution";
+import { importHasRuntimeBindings } from "../runtime/jsmodule/implicitExports";
 import type { ParserOptions } from "compiler/syntax/parser";
 import { extname, resolve } from "compiler/utils/path";
 import type { Vfs } from "compiler/vfs";
@@ -24,7 +25,7 @@ export function parserOptionsForModulePath(filePath: string): ParserOptions {
   return {};
 }
 
-type LocalModuleResolver = (importerFilePath: string, importPath: string) => Promise<string | null>;
+type LocalModuleResolver = (importerFilePath: string, importPath: string, typeOnly?: boolean) => Promise<string | null>;
 
 export function createLocalModuleResolver(
   vfs: Vfs,
@@ -32,14 +33,15 @@ export function createLocalModuleResolver(
   baseUrl?: string
 ): LocalModuleResolver {
   const fileExistsCache = new Map<string, Promise<boolean>>();
-  return async (importerFilePath, importPath) => {
+  return async (importerFilePath, importPath, typeOnly: boolean = false) => {
     const relative = importPath.startsWith(".");
     const hasImportMapping = importPath in importMappings;
     if (!relative && !hasImportMapping && baseUrl === undefined) return null;
     const effectiveImportMappings = !relative && baseUrl !== undefined && !hasImportMapping
       ? { ...importMappings, [importPath]: resolve(baseUrl, importPath) }
       : importMappings;
-    const targetPath = await resolveImportTargetFilePath(importerFilePath, importPath, {
+    const findTarget = typeOnly ? resolveDeclarationImport : resolveImportTargetFilePath;
+    const targetPath = await findTarget(importerFilePath, importPath, {
       vfs,
       importMappings: effectiveImportMappings,
       fileExistsCache
@@ -58,7 +60,7 @@ export async function localImportSpecifiers(
   const imports = statements.filter((statement): statement is ImportStatement => statement instanceof ImportStatement);
   const targets = await Promise.all(imports.map(async (statement) => ({
     statement,
-    targetPath: await resolveModule(importerFilePath, statement.from.value)
+    targetPath: await resolveModule(importerFilePath, statement.from.value, includeTypeReferences && !importHasRuntimeBindings(statement))
   })));
   return targets.filter((target): target is LocalImportDependency => target.targetPath !== null);
 }

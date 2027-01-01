@@ -1326,6 +1326,11 @@ import type { Shape } from "./types"
 ```
 
 Type-only imports participate in semantic analysis as bindings but are omitted from emitted JavaScript output.
+For a relative type-only import such as `import type { Shape } from "./types"`,
+both compilers can resolve `types.d.ts` when no local source file matches.
+The declaration supplies types without adding a runtime module. A
+`Promise<undefined>` is assignable to `Promise<void>`, as when discarding both
+outcomes of an asynchronous operation with `.then(() => undefined, () => undefined)`.
 
 The word `type` is contextual. In `import type from "./values"` it names the default
 binding. In `import { type as local, type Token } from "./values"` the first

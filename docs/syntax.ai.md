@@ -781,4 +781,7 @@ Inside JSX children, control blocks are expressions:
   load any local file through one default string binding in JavaScript. A named
   import can carry both a TypeScript value and a same-name type alias. The
   alias target is resolved in its source module, including after an `as` rename.
+- For a relative type-only import, fall back to a local `.d.ts` when source
+  resolution fails. Use its types during checking and omit it at runtime.
+  Accept `Promise<undefined>` where `Promise<void>` is expected.
 - Delegated variables: `var count by useState(0)` routes reads/writes through the delegate.

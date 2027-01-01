@@ -5284,6 +5284,9 @@ export class TypeChecker {
 
   private computeTypeAssignable(sourceType: AnalysisType, targetType: AnalysisType): boolean {
     typeCheckerWorkMetrics.assignabilityComputations += 1;
+    if (isBuiltinTypeNamed(sourceType, "undefined") && isBuiltinTypeNamed(targetType, "void")) {
+      return true;
+    }
     if (isSameType(sourceType, targetType)) {
       return true;
     }

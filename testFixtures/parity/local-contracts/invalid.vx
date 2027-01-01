@@ -1,0 +1,2 @@
+import type { Source } from "./contracts.public"
+val item: Source = { data: 42 }

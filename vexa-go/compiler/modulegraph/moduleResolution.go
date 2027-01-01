@@ -88,6 +88,9 @@ func (exists moduleLookup) mappedModulePath(specifier string, paths project.Impo
 func (sources *declarationSources) resolveDeclarationImport(path, specifier string, paths project.ImportPaths) (string, bool) {
 	target, err := sources.moduleLookup().resolve(path, specifier, paths, true)
 	if err != nil {
+		if strings.HasPrefix(specifier, "./") || strings.HasPrefix(specifier, "../") {
+			return declarationFile(importerPath(path, specifier)), false
+		}
 		return "", false
 	}
 	packageImport := target == "" && !strings.HasPrefix(specifier, ".") && !filepath.IsAbs(specifier)

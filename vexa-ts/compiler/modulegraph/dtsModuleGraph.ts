@@ -106,6 +106,7 @@ export async function resolveRelativeDtsPath(
   ].filter(Boolean);
 
   for (const candidate of candidates) {
+    options.dependencies?.add(candidate);
     const stat = await declarationStat(candidate, options).catch(() => null);
     if (!stat || stat.isDirectory) {
       continue;

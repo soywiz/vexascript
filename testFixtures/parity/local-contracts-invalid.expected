@@ -1,0 +1,7 @@
+@WORK@/main.vx:2:5 - error MYL2002: Type '{ data: number }' is not assignable to type 'Source'
+2 val item: Source = { data: 42 }
+      ~~~~
+@WORK@/main.vx:2:20 - error MYL2000: Nested type mismatch: expression '{ ... }' is '{ data: number }' but expected 'Source'
+2 val item: Source = { data: 42 }
+                     ~
+Compilation failed for @WORK@/main.vx

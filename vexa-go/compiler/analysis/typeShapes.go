@@ -27,7 +27,16 @@ func (r *Result) checkVariableInitializer(declaration *syntax.Variable, actual, 
 			return
 		}
 	}
-	if compatible, checked := r.assignObjectLiteral(source, target, nil); checked {
+	compatible, checked := r.assignObjectLiteral(source, target, nil)
+	if !checked && source.shape != nil {
+		if object := objectLiteralForExpression(expression); object != nil && target.canCheckImportedObject(object, source.shape) {
+			_, owner := resolveInterfaceContract(target.name, target.scope)
+			if owner != nil && declarationModule(owner.filePath()) && !owner.packageDependency {
+				compatible, checked = r.assignInterfaceFields(source, target, nil)
+			}
+		}
+	}
+	if checked {
 		if !compatible {
 			r.assignmentMismatch(declaration, structuralAssignmentDiagnostic(source), target.diagnosticLabel(target.objectLiteralLabel()))
 		}

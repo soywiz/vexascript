@@ -1,0 +1,2 @@
+import { create } from "./plugin"
+console.log(create().name)
