@@ -1,5 +1,11 @@
 # Language design decisions after the compiler parity audit
 
+## Status
+
+* [ ] Active
+
+## Scope
+
 The examples in the first section use existing syntax. The remaining sections
 describe design options. They do not reserve keywords or introduce globals.
 

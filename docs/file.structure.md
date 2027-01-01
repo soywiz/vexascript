@@ -250,6 +250,8 @@ The root `tsconfig.json` resolves bare `compiler/` imports relative to `vexa-ts/
 - Native bundle emission lowers modules concurrently and writes them in graph order in `vexa-go/compiler/runtime/jsemit/bundle.go`. The parser supplies a dynamic-import hint for graph discovery in `vexa-go/compiler/syntax/parser.go` and `vexa-go/compiler/modulegraph/moduleGraph.go`.
 - Foreign library and struct emission is implemented in `vexa-ts/compiler/runtime/jsemit/foreignLibrary.ts`, `vexa-ts/compiler/runtime/jsemit/foreignStruct.ts`, `vexa-ts/compiler/runtime/jsemit/emitter.ts`, and the Go files `vexa-go/compiler/runtime/jsemit/foreignLibrary.go` and `vexa-go/compiler/runtime/jsemit/foreignStruct.go`. Both compilers embed the loader and pointer wrappers from `vexa-ts/compiler/runtime/foreign-library-runtime.txt`. The shared parser and bundle cases live in `testFixtures/parity/foreign-interface/`.
 - Both emitters load the environment detection expressions from `vexa-ts/compiler/runtime/host-intrinsics.json`. Native JavaScript emission warnings are collected in `vexa-go/compiler/analysis/loweringWarnings.go`.
+- The npm adapters in `vexa-ts/cli/esbuildPlugin.ts` and `vexa-ts/cli/vitePlugin.ts` share the transform and dependency tracking. Their public declaration files are staged by `scripts/build.ts`.
+- `validation/declarations.test.ts` checks declaration consumers. `validation/vscode.ts` runs the editor and debugger checks in disposable VS Code profiles.
 - Shared CLI contract cases, input files, generated artifact snapshots, and JSON-RPC recordings live in `testFixtures/parity/` and are executed by `vexa-ts/cli/parity.test.ts` against both backends. Runtime cases share the log-capture harness in `vexa-ts/compiler/test/runtimeFixtures.ts`. Lexer fixtures hold full token streams and lexical diagnostics in `testFixtures/parity/lexer/`. The TypeScript and Go lexer tests read those files directly.
 - The standalone analysis suites read the sources and diagnostic snapshots in `testFixtures/parity/semantics/`. TypeScript tests reuse those sources through `vexa-ts/compiler/test/semanticFixtures.ts`.
 - Both CLIs embed the same fast-path help, MCP tool definitions and JavaScript bundle runtime from `vexa-ts/cli/`. The TypeScript syntax generators create the checked-in editor syntax output embedded by Go in `shared/syntax-assets/`.
@@ -488,7 +490,7 @@ The root `tsconfig.json` resolves bare `compiler/` imports relative to `vexa-ts/
   - Task-management workflow skill for creating, updating, and completing repository task docs: `.codex/skills/manage-vexascript-tasks/SKILL.md`
   - Evidence-based technical blog workflow for reconstructing milestones from Git, journals, implementation, and measurements, then validating the rendered result: `.codex/skills/write-vexascript-technical-blog/SKILL.md`
 - LSP services status: `docs/lsp.services.md`
-- Production checks and outstanding language decisions live in `docs/tasks/production-readiness.md` and `docs/tasks/language-design.md`.
+- Production checks and outstanding language decisions live in `docs/tasks/completed/production-readiness.md` and `docs/tasks/language-design.md`.
 - Completed LSP unification task list: `docs/tasks/completed/lsp.unifications.md`
 - LSP post-unification cleanup tasks: `docs/tasks/completed/lsp-post-unification-cleanup.md`
 - Completed compiler hotspot helper-decomposition pass: `docs/tasks/completed/compiler-hotspots-decomposition.md`
