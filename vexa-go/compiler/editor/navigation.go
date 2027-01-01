@@ -1,6 +1,8 @@
 package editor
 
 import (
+	"strings"
+
 	"github.com/soywiz/vexascript/vexa-go/compiler/modulegraph"
 	"github.com/soywiz/vexascript/vexa-go/compiler/syntax"
 )
@@ -77,7 +79,17 @@ func (w Workspace) localHover(d *Document, p Position) *Hover {
 	if imported, ok := binding.Declaration.(*syntax.Import); ok {
 		if signatures := d.Analysis.ImportedFunctionSignatures(id); len(signatures) > 0 {
 			selected := signatures[0]
-			label := "function " + binding.Name.Name + ": " + formatFunctionTypeLabel(selected.Parameters, selected.ReturnType)
+			kind := "function "
+			if len(d.Analysis.ImportedOverloads[binding.Name]) != 0 {
+				kind = "const "
+			} else {
+				signatures = signatures[:1]
+			}
+			types := make([]string, len(signatures))
+			for i, signature := range signatures {
+				types[i] = formatFunctionTypeLabel(signature.Parameters, signature.ReturnType, signature.TypeParameters...)
+			}
+			label := kind + binding.Name.Name + ": " + strings.Join(types, " | ")
 			return markdownHover(label, readDocumentation(selected.Comments), LSPRange(id))
 		}
 		if binding.Type == "any" && modulegraph.IsNodeBuiltin(imported.Path()) {

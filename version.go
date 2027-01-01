@@ -64,7 +64,7 @@ var StandardCompletionSymbols []byte
 //go:embed vexa-ts/compiler/runtime/vexascript.d.vx
 var RuntimeDeclarations string
 
-//go:embed vexa-ts/cli/test-declarations.txt
+//go:embed vexa-ts/compiler/runtime/test-declarations.txt
 var TestDeclarations string
 
 //go:embed vexa-ts/cli/test-flags.txt

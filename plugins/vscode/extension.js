@@ -2,6 +2,7 @@ const path = require("node:path");
 const { commands, languages, Location, Position, Range, Selection, Uri, workspace, window } = require("vscode");
 const { LanguageClient } = require("vscode-languageclient/node");
 const { startServer } = require("./server.js");
+const { registerTestExplorer } = require("./testExplorer.js");
 const { referenceProgress } = require("./referenceProgress.js");
 
 const SELECT_CODE_ACTION_RANGE_COMMAND = "vexa.selectCodeActionRange";
@@ -143,7 +144,12 @@ function activate(context) {
   registerVexaTagAutoClosing(context, client, ready);
   registerAutoAwaitGutterIcons(context, client, ready);
   registerDeprecatedDiagnosticDecorations(context);
-  return { get backend() { return activeBackend; } };
+  const vscode = require("vscode");
+  const explorer = registerTestExplorer(vscode, context, () => activeBackend ?? workspace.getConfiguration("vexa").get("lsp.backend", "go"));
+  return {
+    get backend() { return activeBackend; },
+    ...(context.extensionMode === vscode.ExtensionMode.Test ? { explorer } : {})
+  };
 }
 
 /**

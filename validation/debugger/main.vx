@@ -1,0 +1,12 @@
+import { twice } from "./lib/math.vx"
+
+async fun solve(seed: number): Promise<number> {
+    val base = await Promise.resolve(seed)
+
+    // Break here after the asynchronous suspension.
+    val answer = twice(base)
+    console.log("got", answer)
+    return answer
+}
+
+await solve(21)

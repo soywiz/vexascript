@@ -89,11 +89,35 @@ func checksTupleElements(target string) bool {
 	return false
 }
 
+func expressionEdge(node syntax.Node, first bool) lexer.Position {
+	for {
+		var left, right syntax.Node
+		switch n := node.(type) {
+		case *syntax.Binary:
+			left, right = n.Left, n.Right
+		case *syntax.Conditional:
+			left, right = n.Test, n.Alternate
+		default:
+			if first {
+				return node.Location().Start
+			}
+			return node.Location().End
+		}
+		if first {
+			node = left
+		} else {
+			node = right
+		}
+	}
+}
+
 func (r *Result) nestedTypeMismatch(expression syntax.Node, actual, expected string) {
 	if _, identifier := expression.(*syntax.Identifier); identifier {
 		return
 	}
-	location := expression.Location()
+	// A binary span can include the grouping parentheses of its operands.
+	// Match the CLI's first token and the editor's complete expression span.
+	location := lexer.Range{Start: expressionEdge(expression, true), End: expressionEdge(expression, false)}
 	first, last, found := r.program.BoundaryTokens(location)
 	if !found {
 		return
@@ -110,7 +134,7 @@ func (r *Result) nestedTypeMismatch(expression syntax.Node, actual, expected str
 		return
 	}
 	r.Issues = append(r.Issues, Issue{
-		Code: CodeSemanticError, Range: location,
+		Code: CodeSemanticError, Range: first.Range, EditorRange: &location,
 		Message: fmt.Sprintf("Nested type mismatch: expression '%v' is '%s' but expected '%s'", label, actual, expected),
 	})
 }

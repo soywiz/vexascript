@@ -168,6 +168,7 @@ func (sources *declarationSources) findExport(path, name string, visiting map[de
 
 	var reexports []*syntax.Export
 	var local exportedDeclaration
+	var umd *syntax.Identifier
 	implicitExports := strings.EqualFold(filepath.Ext(path), ".vx")
 	for index, statement := range program.Body {
 		decl, ok := statement.(*syntax.Export)
@@ -188,6 +189,9 @@ func (sources *declarationSources) findExport(path, name string, visiting map[de
 		}
 		source := decl.Path()
 		if decl.NamespaceExport != nil {
+			if !decl.ExportAll && name == "default" {
+				umd = decl.NamespaceExport
+			}
 			if decl.ExportAll && name == decl.NamespaceExport.Name {
 				return exportedDeclaration{namespace: sources.declarationEntry(path, source), location: decl.NamespaceExport, path: path, typeOnly: decl.TypeOnly}
 			}
@@ -254,6 +258,11 @@ func (sources *declarationSources) findExport(path, name string, visiting map[de
 			return found
 		}
 	}
+	// A UMD declaration exports its module object as a global namespace.
+	// An explicit default or export assignment above takes precedence.
+	if umd != nil {
+		return exportedDeclaration{namespace: path, location: umd, path: path}
+	}
 	var exported exportedDeclaration
 	for _, decl := range reexports {
 		if other := sources.exportedDeclaration(sources.declarationEntry(path, decl.Path()), name, visiting); other.exists() || (sources.navigation && other.location != nil) {
@@ -300,9 +309,9 @@ func (sources *declarationSources) localDeclaration(path string, program *syntax
 			for _, specifier := range imported.Specifiers {
 				if specifier.BoundName().Name == name {
 					var found exportedDeclaration
-					if module := sources.projectAmbientTypes(path).module(imported.Path()); module != nil && !sources.navigation &&
+					if ambient := sources.projectAmbientTypes(path); ambient.module(imported.Path()) != nil && !sources.navigation &&
 						sources.importPaths(path).Mappings[imported.Path()] == "" {
-						found = nestedDeclaration(exportedDeclaration{path: path, program: module}, specifier.Imported.Name)
+						found = ambient.namedExport(path, imported.Path(), specifier.Imported.Name, visiting)
 					} else {
 						found = sources.exportedDeclaration(sources.declarationEntry(path, imported.Path()), specifier.Imported.Name, visiting)
 					}

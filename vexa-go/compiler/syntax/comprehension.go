@@ -54,9 +54,8 @@ func (p *parser) array(start lexer.Position) Node {
 		default:
 			elements = append(elements, p.listElement())
 		}
-		if !p.take(",") {
-			p.expect("]")
-			break
+		if !p.take(",") && !p.is("]") {
+			p.fail("Expected ',' or ']' in array literal")
 		}
 	}
 	return &Array{p.location(ArrayLiteral, start), elements}

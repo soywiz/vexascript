@@ -1,0 +1,22 @@
+@WORK@/invalid.vx:6:8 - error MYL2008: Argument 1 of type 'boolean' is not assignable to parameter 'value' of type 'number'
+6 choose(true)
+         ~~~~
+@WORK@/invalid.vx:6:8 - error MYL2000: Nested type mismatch: expression 'true' is 'boolean' but expected 'number'
+6 choose(true)
+         ~~~~
+@WORK@/invalid.vx:7:11 - error MYL2008: Argument 1 of type 'boolean' is not assignable to parameter 'value' of type 'number'
+7 operation(false)
+            ~~~~~
+@WORK@/invalid.vx:7:11 - error MYL2000: Nested type mismatch: expression 'false' is 'boolean' but expected 'number'
+7 operation(false)
+            ~~~~~
+@WORK@/invalid.vx:8:1 - error MYL2005: Expected at least 1 argument(s), but got 0
+8 choose()
+  ~~~~~~
+@WORK@/invalid.vx:9:1 - error MYL2006: Expected at most 1 argument(s), but got 2
+9 choose("word", 2)
+  ~~~~~~
+@WORK@/invalid.vx:9:16 - error MYL2007: Unexpected argument 2; function expects at most 1 argument(s)
+9 choose("word", 2)
+                 ~
+Compilation failed for @WORK@/invalid.vx

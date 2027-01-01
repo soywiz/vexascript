@@ -1,0 +1,14 @@
+type Choice = { tag: "a", a: number } | { tag: "b", b: string }
+fun read(v: Choice) {
+  if (v.tag === "a") {
+    val fit: number = v.a
+    val absent = v.b
+  } else {
+    val other: string = v.b
+    val missing = v.a
+  }
+}
+
+fun lookup(v: { [key: string]: number }) {
+  val ok = v.extra
+}

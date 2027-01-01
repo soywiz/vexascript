@@ -1,0 +1,1 @@
+type Model<T> = { readonly [K in keyof T]-?: T[K] }

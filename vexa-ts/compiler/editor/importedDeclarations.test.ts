@@ -6,7 +6,7 @@ import { collectAllImportedDeclarations } from "./importedDeclarations";
 import { parseSource } from "compiler/parse";
 import type { Statement } from "compiler/syntax/ast";
 import { AnalysisTypeKind, typeToString } from "compiler/analysis/types";
-import { readFile } from "node:fs/promises";
+import { readFile, rm } from "node:fs/promises";
 
 function parseAmbientModule(src: string, moduleName: string): Statement[] {
   // Parse `declare module "<name>" { ... }` and return the body statements
@@ -18,6 +18,61 @@ function parseAmbientModule(src: string, moduleName: string): Statement[] {
 }
 
 describe("collectAllImportedDeclarations — ambient module type resolution", () => {
+  it("resolves a callable's parameter alias in its own declaration file", async () => {
+    const root = await mkdtemp(join(tmpdir(), "vexa-umd-alias-"));
+    try {
+      for (const [name, declarations] of Object.entries({
+        api: `export as namespace Api;
+export const render: Renderer;
+export type Destination = number;
+export interface Renderer { (value: Destination | null): void; }`,
+        other: "export type Destination = string; export declare function run(): void;"
+      })) {
+        const pkg = join(root, "node_modules", name);
+        await mkdir(pkg, { recursive: true });
+        await writeFile(join(pkg, "package.json"), JSON.stringify({ types: "index.d.ts" }));
+        await writeFile(join(pkg, "index.d.ts"), declarations);
+      }
+      const source = 'import lib from "api"\nimport other from "other"\nlib.render(1)\nlib.render("bad")';
+      const imported = await collectAllImportedDeclarations(parseSource(source, {}).ast!, {
+        uri: pathToFileURL(join(root, "consumer.vx")).href
+      });
+      const session = createAnalysisSession(source, imported);
+      expect(session.semanticIssues.map(issue => issue.message)).toEqual([
+        "Argument 1 of type 'string' is not assignable to parameter 'value' of type 'number | null'",
+        "Nested type mismatch: expression 'bad' is 'string' but expected 'number | null'"
+      ]);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it("uses only the UMD module's public members for a synthetic default import", async () => {
+    const root = await mkdtemp(join(tmpdir(), "vexa-umd-"));
+    try {
+      const pkg = join(root, "node_modules", "pkg");
+      await mkdir(pkg, { recursive: true });
+      await writeFile(join(pkg, "package.json"), JSON.stringify({ types: "index.d.ts" }));
+      await writeFile(join(pkg, "index.d.ts"), [
+        "export as namespace Api;",
+        "export declare function render(): void;",
+        "declare function hidden(): void;"
+      ].join("\n"));
+      const source = 'import lib from "pkg"\nlib.render()\nlib.hidden()';
+      const imported = await collectAllImportedDeclarations(parseSource(source, {}).ast!, {
+        uri: pathToFileURL(join(root, "consumer.vx")).href
+      });
+      const session = createAnalysisSession(source, {
+        externalDeclarations: imported.externalDeclarations, importedSymbols: imported.importedSymbols
+      });
+      expect(session.semanticIssues.map(issue => issue.message)).toEqual([
+        "Property 'hidden' does not exist on type '{ render: () => void }'"
+      ]);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
   it("shares the selected package export across local aliases", async () => {
     const root = await mkdtemp(join(tmpdir(), "vexa-import-types-"));
     const pkg = join(root, "node_modules", "pkg");

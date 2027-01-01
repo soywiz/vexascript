@@ -1,6 +1,46 @@
 package jsemit
 
-import "strings"
+import (
+	"path/filepath"
+	"strings"
+
+	"github.com/soywiz/vexascript/vexa-go/compiler/syntax"
+)
+
+type emittedStatement struct {
+	statement syntax.Node
+	emitted   string
+}
+
+func mapStatement(lines []int, statement syntax.Node) {
+	source := statement.Location()
+	for i := range lines {
+		lines[i] = min(source.Start.Line+i, source.End.Line)
+	}
+	if len(lines) > 1 {
+		lines[len(lines)-1] = source.End.Line
+	}
+}
+
+func appendSourceLines(lines []int, statement syntax.Node, code string, children []emittedStatement) []int {
+	line := len(lines)
+	lines = append(lines, make([]int, 1+strings.Count(code, "\n"))...)
+	mapStatement(lines[line:], statement)
+	// Match complete block children in emission order, including repeated statements.
+	for _, child := range children {
+		if child.emitted == "" {
+			continue
+		}
+		index := strings.Index(code, "\n"+child.emitted+"\n")
+		if index < 0 {
+			continue
+		}
+		line += strings.Count(code[:index+1], "\n")
+		code = code[index+1:]
+		mapStatement(lines[line:line+1+strings.Count(child.emitted, "\n")], child.statement)
+	}
+	return lines
+}
 
 type sourceMap struct {
 	Version        int      `json:"version"`
@@ -37,5 +77,9 @@ func (o Output) SourceMap(input, output, source string) ([]byte, error) {
 		mappings.WriteByte('A')
 		previous = line
 	}
-	return Stringify(sourceMap{3, output, []string{input}, []string{source}, []string{}, mappings.String()})
+	path, err := filepath.Rel(filepath.Dir(output), input)
+	if err != nil {
+		path = input // Source and output may be on different volumes.
+	}
+	return Stringify(sourceMap{3, filepath.Base(output), []string{filepath.ToSlash(path)}, []string{source}, []string{}, mappings.String()})
 }

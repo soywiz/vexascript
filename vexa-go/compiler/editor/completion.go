@@ -26,6 +26,23 @@ func (w Workspace) Completions(d *Document, position Position, trigger string) [
 	return w.CompletionsWithSession(d, position, trigger, nil)
 }
 
+// The parser may retain valid neighbours but skip the statement containing
+// the cursor. Only repair the source if the current statement is missing.
+func (d *Document) needsCompletionRecovery(position Position) bool {
+	if d.Program == nil {
+		return true
+	}
+	if len(d.Program.RecoveredErrors) == 0 {
+		return false
+	}
+	for _, statement := range d.Program.Body {
+		if LSPRange(statement).contains(position) {
+			return false
+		}
+	}
+	return true
+}
+
 func (w Workspace) CompletionsWithSession(d *Document, position Position, trigger string, session *MemberSession) []CompletionItem {
 	session.Clear()
 	if d == nil {
@@ -63,7 +80,7 @@ func (w Workspace) CompletionsWithSession(d *Document, position Position, trigge
 	}
 	start := completionPrefixStart(d.Source, offset)
 	prefix := symbolPrefix.FindString(d.Source[start:offset])
-	if d.Program == nil {
+	if d.needsCompletionRecovery(position) {
 		line := d.Source[byteOffset(d.Source, Position{Line: position.Line}):offset]
 		if incompleteFunctionName.MatchString(line) {
 			return appendRankedKeywords(nil, nil)
@@ -73,7 +90,7 @@ func (w Workspace) CompletionsWithSession(d *Document, position Position, trigge
 		}
 		edited := d.Source[:start] + "__vexa_completion__" + d.Source[offset:]
 		d = OpenWithImports(d.URI, edited, w.openProgram)
-		if d.Program == nil {
+		if d.needsCompletionRecovery(position) {
 			return keywordCompletions()
 		}
 	}

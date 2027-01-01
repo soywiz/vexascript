@@ -110,9 +110,8 @@ export function collectImplicitVexaExportPlan(ast: Program | null, filePath: str
 
   const overloadCounts = new Map<string, number>();
   for (const statement of ast.body) {
-    if (statement instanceof FunctionStatement && !(statement as FunctionStatement).declared) {
-      const fn = statement as FunctionStatement;
-      overloadCounts.set(fn.name.name, (overloadCounts.get(fn.name.name) ?? 0) + 1);
+    if (statement instanceof FunctionStatement && !statement.declared && !statement.missingBody && !statement.receiverType) {
+      overloadCounts.set(statement.name.name, (overloadCounts.get(statement.name.name) ?? 0) + 1);
     }
   }
 

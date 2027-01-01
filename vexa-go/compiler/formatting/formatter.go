@@ -18,6 +18,7 @@ const (
 	joined separator = iota
 	spaced
 	lineBreak
+	continuation
 	blankLine
 )
 
@@ -218,6 +219,10 @@ func markBody(node syntax.Node, starts map[int]separator) {
 }
 
 func gap(b *strings.Builder, kind separator, depth int) {
+	if kind == continuation {
+		kind = lineBreak
+		depth++
+	}
 	if b.Len() == 0 {
 		b.WriteString(strings.Repeat("  ", max(0, depth)))
 		return

@@ -185,6 +185,11 @@ func (r *Result) call(node *syntax.Call, s *scope, expected typeMember) string {
 		}
 	}
 	signature, origin := r.invocationSignatureForCall(node, s)
+	if member, _ := r.getSelectedCallResolution(node.Callee); member.methodOwner != nil {
+		if selected := discriminatedMethod(node, member); selected != nil {
+			signature, origin = genericSignatureOf(selected), member.scope
+		}
+	}
 	if signature.returnType == nil {
 		// Callable objects can infer their result from ordinary arguments
 		// even without a trailing callback or explicit type arguments.
@@ -376,9 +381,13 @@ func (r *Result) call(node *syntax.Call, s *scope, expected typeMember) string {
 			} else if !matched && !r.skipTypeChecks && len(signature.typeParameters) == 0 {
 				if imported, owner := r.importedCalleeType(callee, s); owner != nil && !imported.PackageDependency {
 					r.validateCallArguments(node.Args, node, signature.parameters, owner.importScope(imported), s)
+				} else if selected.Function.MissingBody {
+					r.validateCallArguments(node.Args, callee, signature.parameters, r.Bindings[callee].declaredIn, s)
 				}
 			}
-			r.OverloadedCalls[node] = selected
+			if selected.RuntimeName != "" {
+				r.OverloadedCalls[node] = selected
+			}
 			if len(signature.typeParameters) > 0 {
 				if result, specialized := r.typedCallResult(node, signature, s, s, expected); specialized {
 					return result

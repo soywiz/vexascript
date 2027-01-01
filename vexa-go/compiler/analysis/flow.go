@@ -297,6 +297,16 @@ func (s *scope) setNarrowedAlternatives(reference flowReference, selected []type
 		s.setNarrowedType(reference, typeMember{name: "never", scope: fallback})
 		return
 	}
+	if len(selected) == 1 {
+		branch := selected[0]
+		// A specific inline union branch is a closed record. Preserve its
+		// fields without treating a generic callback constraint as closed.
+		if branch.shape == nil && strings.HasPrefix(branch.name, "{") {
+			branch.shape, _ = branch.record(make(map[aliasReference]bool))
+		}
+		s.setNarrowedType(reference, branch)
+		return
+	}
 	origin := selected[0].scope
 	names := make([]string, len(selected))
 	for index, member := range selected {
@@ -392,8 +402,8 @@ func (r *Result) narrowDiscriminantSelection(expression syntax.Node, target *sco
 			selected = append(selected, branch)
 		}
 	}
-	if len(selected) == 1 {
-		target.setNarrowedType(reference, selected[0])
+	if len(selected) != len(branches) {
+		target.setNarrowedAlternatives(reference, selected, receiver.scope)
 	}
 }
 
@@ -452,6 +462,14 @@ func (r *Result) switchClauseScope(discriminant syntax.Node, clause *syntax.Swit
 	if clause.Test != nil {
 		literal := r.comparedFlowType(clause.Test)
 		if literal != "" {
+			// A case label supplies its own discriminant. Select that variant
+			// from the declared union even after an earlier guard returned.
+			if access, ok := discriminant.(*syntax.Member); ok {
+				ref := r.flowReference(access.Object)
+				if ref.binding != nil && ref.path == "" && parent.narrowedType(ref).shape != nil {
+					scope.setNarrowedType(ref, typeMember{name: ref.binding.Type, scope: ref.binding.declaredIn})
+				}
+			}
 			r.narrowDiscriminant(discriminant, scope, literal, true, false)
 			r.narrowLiteralReference(discriminant, scope, func(member string) bool { return member == literal })
 		}

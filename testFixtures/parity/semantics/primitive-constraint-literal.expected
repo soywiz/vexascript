@@ -1,0 +1,7 @@
+[
+  {
+    "message": "Type argument '\"x\"' does not satisfy constraint 'number' for type parameter 'T'",
+    "line": 1,
+    "column": 15
+  }
+]

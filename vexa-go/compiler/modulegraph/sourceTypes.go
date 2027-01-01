@@ -544,10 +544,14 @@ func (sources *declarationSources) typeImportAt(found exportedDeclaration, reque
 }
 
 func (sources *declarationSources) namespaceTypeImport(namespace exportedDeclaration, requestRank int) analysis.TypeImport {
-	return analysis.TypeImport{NamespaceProgram: namespace.program, Namespace: func(name string) analysis.TypeImport {
-		defer sources.lockDuringParallelChecking()()
-		return sources.typeImportAt(nestedDeclaration(namespace, name), requestRank)
-	}}
+	return analysis.TypeImport{
+		SourcePath: namespace.path, NamespaceProgram: namespace.program,
+		PackageDependency: strings.Contains(filepath.ToSlash(namespace.path), "/node_modules/"),
+		Namespace: func(name string) analysis.TypeImport {
+			defer sources.lockDuringParallelChecking()()
+			return sources.typeImportAt(nestedDeclaration(namespace, name), requestRank)
+		},
+	}
 }
 
 func nestedDeclaration(namespace exportedDeclaration, name string) exportedDeclaration {

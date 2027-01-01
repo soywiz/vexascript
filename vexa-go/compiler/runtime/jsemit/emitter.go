@@ -13,6 +13,7 @@ import (
 )
 
 type emitter struct {
+	blockStatements         *[]emittedStatement
 	decorators              *decoratorRuntime
 	analysis                *analysis.Result
 	emissionError           *error
@@ -71,6 +72,7 @@ type Output struct {
 }
 
 type Options struct {
+	EmitSourceMap             bool
 	RewriteImports            bool
 	Conservative              bool
 	PreserveSourceLineOffsets bool
@@ -87,7 +89,12 @@ func Emit(program *syntax.Program, result *analysis.Result, options Options) (Ou
 	e.lowerControlExpressions(program)
 	var segments []string
 	var lines []int
+	var children []emittedStatement
+	if options.EmitSourceMap {
+		e.blockStatements = &children
+	}
 	for _, statement := range program.Body {
+		children = children[:0]
 		code := e.withDecoratorRuntime(e.statement(statement))
 		if code == "" {
 			continue
@@ -98,9 +105,7 @@ func Emit(program *syntax.Program, result *analysis.Result, options Options) (Ou
 			lines = append(lines, len(lines))
 		}
 		segments = append(segments, code)
-		for line := range 1 + strings.Count(code, "\n") {
-			lines = append(lines, min(source.Start.Line+line, source.End.Line))
-		}
+		lines = appendSourceLines(lines, statement, code, children)
 	}
 	if declaration := e.optionalAssignmentDeclaration(); declaration != "" {
 		segments = append([]string{declaration}, segments...)
@@ -529,7 +534,7 @@ func (e emitter) expressionValue(node syntax.Node, parent int) string {
 		if extension, ok := e.extensionCalls[n]; ok {
 			receiver := e.implicitReceiver(extension.Lambda)
 			if extension.Receiver != nil {
-				receiver = e.expression(extension.Receiver, 0)
+				receiver = e.expression(extension.Receiver, 15)
 			}
 			member, explicit := n.Callee.(*syntax.Member)
 			return e.extensionCall(extension.Name, receiver, n.Args, explicit && member.Optional)

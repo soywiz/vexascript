@@ -1,0 +1,6 @@
+fun number.twice(): number => this * 2
+fun number.describe(): string => "number"
+fun int.describe(): string => "int"
+
+val answer = (29 & 3).twice()
+console.log(answer, (29 & 3).describe(), (1.5).describe())

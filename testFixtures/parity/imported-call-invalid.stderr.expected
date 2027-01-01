@@ -1,0 +1,28 @@
+@WORK@/imported-call-invalid/main.vx:4:9 - error MYL2008: Argument 1 of type 'string' is not assignable to parameter 'value' of type 'number'
+4 measure("invalid", { key: "valid" })
+          ~~~~~~~~~
+@WORK@/imported-call-invalid/main.vx:4:9 - error MYL2000: Nested type mismatch: expression 'invalid' is 'string' but expected 'number'
+4 measure("invalid", { key: "valid" })
+          ~~~~~~~~~
+@WORK@/imported-call-invalid/main.vx:5:43 - error MYL2000: Argument of type 'boolean' is not assignable to parameter 'value' of type 'number'
+5 measure(options: { key: "valid" }, value: false)
+                                            ~~~~~
+@WORK@/imported-call-invalid/main.vx:5:43 - error MYL2000: Nested type mismatch: expression 'false' is 'boolean' but expected 'number'
+5 measure(options: { key: "valid" }, value: false)
+                                            ~~~~~
+@WORK@/imported-call-invalid/main.vx:6:1 - error MYL2005: Expected at least 2 argument(s), but got 1
+6 measure(1)
+  ~~~~~~~
+@WORK@/imported-call-invalid/main.vx:10:6 - error MYL2008: Argument 1 of type '"missing"' is not assignable to parameter 'name' of type '"read" | "write"'
+10 mode("missing")
+        ~~~~~~~~~
+@WORK@/imported-call-invalid/main.vx:10:6 - error MYL2000: Nested type mismatch: expression 'missing' is '"missing"' but expected '"read" | "write"'
+10 mode("missing")
+        ~~~~~~~~~
+@WORK@/imported-call-invalid/main.vx:11:18 - error MYL2008: Argument 1 of type 'string' is not assignable to parameter 'value' of type 'number'
+11 identity<number>("bad")
+                    ~~~~~
+@WORK@/imported-call-invalid/main.vx:11:18 - error MYL2000: Nested type mismatch: expression 'bad' is 'string' but expected 'number'
+11 identity<number>("bad")
+                    ~~~~~
+Compilation failed for @WORK@/imported-call-invalid/main.vx

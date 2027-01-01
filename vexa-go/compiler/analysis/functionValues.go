@@ -26,11 +26,14 @@ func callableValueSignature(member typeMember) (genericSignature, bool) {
 	if member.scope == nil {
 		return genericSignature{}, false
 	}
-	member = member.comparisonType()
-	receiver, body := splitReceiverFunctionType(member.name)
+	return callableSignatureFromText(member.comparisonType().name)
+}
+
+func callableSignatureFromText(name string) (genericSignature, bool) {
+	receiver, body := splitReceiverFunctionType(name)
 	parameters, result, callable := functionTypeParts(body)
 	if !callable {
-		receiver, body = splitReceiverFunctionType(unparenthesizedType(assertedNonNullType(member.name)))
+		receiver, body = splitReceiverFunctionType(unparenthesizedType(assertedNonNullType(name)))
 		parameters, result, callable = functionTypeParts(body)
 	}
 	if !callable {

@@ -1,0 +1,8 @@
+function choose(value: number): number;
+function choose(value: string): string;
+function choose(value: number | string) { return value }
+
+const operation = choose
+const n: number = choose(7)
+const word: string = operation("word")
+console.log(n, word)

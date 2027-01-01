@@ -47,11 +47,14 @@ export async function isDirectModuleExecution(): Promise<boolean> {
   return entryName === "cli.ts" || entryName === "vexa.js";
 }
 
-export async function executeJavaScriptModule(code: string, sourceMap: string | undefined, sourcePath: string): Promise<void> {
-  const inlineSourceMap = sourceMap
+export function inlineSourceMap(sourceMap: string | undefined): string {
+  return sourceMap
     ? `\n//# sourceMappingURL=data:application/json;base64,${Buffer.from(sourceMap).toString("base64")}`
     : "";
-  const jsToExecute = `${code}${inlineSourceMap}\n//# sourceURL=${sourcePath}`;
+}
+
+export async function executeJavaScriptModule(code: string, sourceMap: string | undefined, sourcePath: string): Promise<void> {
+  const jsToExecute = `${code}${inlineSourceMap(sourceMap)}\n//# sourceURL=${sourcePath}`;
   const tmpPath = resolve(dirname(sourcePath), `.vexa-run-${runtimePid()}-${Date.now()}.mjs`);
   try {
     await vfs().writeFile(tmpPath, jsToExecute);

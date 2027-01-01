@@ -104,9 +104,66 @@ func parse(source string, options lexer.Options, mode parseMode) (program *Progr
 		}
 	}()
 	for p.tokens.KindAt(p.index) != lexer.EndOfFile {
-		body = append(body, p.listStatement())
+		if !p.editorRecovery {
+			body = append(body, p.listStatement())
+		} else if statement := p.editorStatement(); statement != nil {
+			body = append(body, statement)
+		}
 	}
 	return &Program{Base: p.location(ProgramKind, start), Body: body, TypeScript: options.TypeScript, RecoveredErrors: p.recovered, tokens: tokens, importExpression: p.importExpression}, nil
+}
+
+// A failed statement must not leak its pipeline, lambda or declaration
+// context into later declarations. Retain the cursor, restoring other state.
+func (p *parser) editorStatement() (statement Node) {
+	before := *p
+	defer func() {
+		if failure := recover(); failure != nil {
+			problem, ok := failure.(*Error)
+			if !ok {
+				panic(failure)
+			}
+			cursor := p.index
+			*p = before
+			p.index = cursor
+			p.recovered = append(p.recovered, problem)
+			p.resumeAfterError(before.index, problem.Token.Range.Start.Line)
+		}
+	}()
+	return p.listStatement()
+}
+
+func (p *parser) resumeAfterError(start, line int) {
+	depth := 0
+	for p.tokens.KindAt(p.index) != lexer.EndOfFile {
+		token := p.peek()
+		if depth == 0 && p.index > start && token.Range.Start.Line > line && token.Kind == lexer.Identifier {
+			switch token.Value.String() {
+			case "let", "var", "val", "const", "fun", "fn", "func", "function", "enum", "declare",
+				"export", "class", "if", "for", "while", "with", "do", "switch", "try", "catch",
+				"finally", "defer", "return", "throw", "break", "continue", "debugger", "case", "default":
+				return
+			}
+		}
+		p.advance()
+		if token.Kind != lexer.Symbol {
+			continue
+		}
+		switch token.Value.String() {
+		case "(", "[", "{":
+			depth++
+		case ")", "]", "}":
+			if depth > 0 {
+				depth--
+			} else if token.Value.String() == "}" {
+				return
+			}
+		case ";":
+			if depth == 0 {
+				return
+			}
+		}
+	}
 }
 
 func (p *parser) peek() lexer.Token {

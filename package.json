@@ -30,6 +30,7 @@
     "build:go": "node scripts/buildGo.cjs",
     "build:go:all": "node scripts/buildGo.cjs --all",
     "test:go": "go test ./...",
+    "differential": "node --import tsx --import ./scripts/registerTextModuleLoader.cjs validation/differential/run.ts",
     "build": "node --import tsx scripts/build.ts",
     "test": "tsc --noEmit && node --import tsx --import ./scripts/registerTextModuleLoader.cjs --test --test-reporter spec",
     "parity": "node --import tsx --import ./scripts/registerTextModuleLoader.cjs --test vexa-ts/cli/parity.test.ts vexa-ts/compiler/analysis/semanticFixtures.test.ts vexa-ts/compiler/editor/autoAwaitDecorations.test.ts vexa-ts/compiler/editor/matchConditionalFixes.test.ts vexa-ts/compiler/syntax/fixtures.test.ts vexa-ts/compiler/lexer/tokenizer.test.ts vexa-ts/compiler/formatting/formatter.test.ts vexa-ts/compiler/runtime/runtime.integration.test.ts",

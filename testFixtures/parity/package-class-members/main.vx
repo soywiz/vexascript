@@ -1,0 +1,10 @@
+import { Box } from "pkg"
+val box = new Box()
+box.read()
+box.size
+box.typo
+fun check(item: Box?) {
+  item?.read()
+  item?.size
+  item?.typo
+}

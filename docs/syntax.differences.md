@@ -208,6 +208,10 @@ VexaScript follows TypeScript for several call inference details. Class construc
 - as in TypeScript, `Awaited<T>` unwraps each member of a union of promises.
   `NonNullable<T>` uses `T & {}`, so `NonNullable<unknown>` still permits
   strings and numbers and `NonNullable<null | undefined>` reduces to `never`.
+- as in TypeScript, interpolating a finite union in a generic template
+  literal alias keeps the permitted strings. A mapped key using `K & string`
+  or `string & K` preserves each string literal. A wide `string` in a
+  template still widens the VexaScript result to `string`.
 - mapped types with constant numeric enum keys can be satisfied by tuples with
   a compatible element at every required index.
 - `typeof value === "object"` narrows `unknown` to `object | null`, reflecting

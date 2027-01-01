@@ -5,6 +5,17 @@ import { tokenizeReader } from "compiler/lexer/tokenizer";
 import { collectImplicitVexaExportPlan } from "./implicitExports";
 
 describe("collectImplicitVexaExportPlan", () => {
+  it("exports a single implementation under its public name regardless of signature count", () => {
+    const program = parseFile(tokenizeReader(dedent`
+      function choose(value: number): number;
+      function choose(value: string): string;
+      function choose(value: number | string) { return value }
+    `));
+    const plan = collectImplicitVexaExportPlan(program, "/virtual/main.vx");
+    expect(plan.esmSpecifiers).toEqual(["choose"]);
+    expect(plan.commonJsLines).toEqual(["exports.choose = choose;"]);
+  });
+
   it("builds one shared export plan for ESM and CommonJS implicit Vexa exports", () => {
     const program = parseFile(tokenizeReader(dedent`
       class Box

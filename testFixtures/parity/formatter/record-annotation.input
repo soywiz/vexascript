@@ -1,0 +1,2 @@
+type Pair<T> = {value:T}
+val pair:Pair<number> = {value:1}

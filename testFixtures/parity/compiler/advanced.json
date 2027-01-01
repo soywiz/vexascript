@@ -1,0 +1,109 @@
+[
+  {
+    "source": "type A = { val1: number, tag: string }\ntype M<T> = { [K in keyof T]: T[K] }\nconst a: M<A> = { val1: 2, tag: \"v\" }\nconst answer = a.val1",
+    "validity": "valid",
+    "expected": 2
+  },
+  {
+    "source": "type A = { a: number }\ntype M<T> = { readonly [K in keyof T]: T[K] }\nconst a: M<A> = { a: 2 }\na.a = 3",
+    "validity": "invalid"
+  },
+  {
+    "source": "type A = { a?: number }\ntype M<T> = { [K in keyof T]-?: T[K] }\nconst a: M<A> = {}",
+    "validity": "invalid"
+  },
+  {
+    "source": "type A = { a: number }\ntype M<T> = { [K in keyof T as `key_${K & string}`]: T[K] }\nconst a: M<A> = { key_a: 12 }\nconst answer = a.key_a",
+    "validity": "valid",
+    "expected": 12
+  },
+  {
+    "source": "type A = { a: number }\ntype M<T> = { [K in keyof T as `key_${K & string}`]: T[K] }\nconst a: M<A> = { a: 12 }",
+    "validity": "invalid"
+  },
+  {
+    "source": "type Flat<T> = T extends { value: infer U } ? U : T\nconst answer: Flat<{ value: number }> = 7",
+    "validity": "valid",
+    "expected": 7
+  },
+  {
+    "source": "type Flat<T> = T extends { value: infer U } ? U : T\nconst answer: Flat<{ value: number }> = \"wrong\"",
+    "validity": "invalid"
+  },
+  {
+    "source": "type Id<T> = T extends string ? string : number\nconst answer: Id<\"y\" | number> = true",
+    "validity": "invalid"
+  },
+  {
+    "source": "type Kind<T extends string> = `tag_${T}`\nconst answer: Kind<\"x\"|\"z\"> = \"tag_y\"",
+    "validity": "invalid"
+  },
+  {
+    "source": "function identity<T>(arg:T):T{return arg}\nconst answer = identity(42)",
+    "validity": "valid",
+    "expected": 42
+  },
+  {
+    "source": "function one<T extends number>(arg:T):T{return arg}\nconst answer = one(\"x\")",
+    "validity": "invalid"
+  },
+  {
+    "source": "function one<T extends number>(arg:T):T{return arg}\nconst answer = one(42)",
+    "validity": "valid",
+    "expected": 42
+  },
+  {
+    "source": "function id<T>(arg:T):T{return arg}\nconst answer = id<number>(\"x\")",
+    "validity": "invalid"
+  },
+  {
+    "source": "function one<T>(arg:{ item: T }):T{return arg.item}\nconst answer = one({ item: 12 })",
+    "validity": "valid",
+    "expected": 12
+  },
+  {
+    "source": "type Item = { a: number }\nconst value: Item = { a: 42 }\nconst answer: Item[\"a\"] = value.a",
+    "validity": "valid",
+    "expected": 42
+  },
+  {
+    "source": "type Item = { a: number }\nconst answer: Item[\"a\"] = \"str\"",
+    "validity": "invalid"
+  },
+  {
+    "source": "type Item = { a: number }\nconst answer: keyof Item = \"str\"",
+    "validity": "invalid"
+  },
+  {
+    "source": "type A = { tag:\"a\", a:number } | { tag:\"b\", b:string }\nfunction f(v:A):number { if(v.tag === \"a\") return v.a; return 0 }\nconst answer = f({ tag:\"a\", a:2 })",
+    "validity": "valid",
+    "expected": 2
+  },
+  {
+    "source": "type A = { tag:\"a\", a:number } | { tag:\"b\", b:string }\nfunction f(v:A):number { if(v.tag === \"a\") return v.b; return 0 }\nconst answer = f({ tag:\"a\", a:2 })",
+    "validity": "invalid"
+  },
+  {
+    "source": "function f(x: number): number;\nfunction f(x: string): string;\nfunction f(x: number|string) { return x }\nconst answer = f(true)",
+    "validity": "invalid"
+  },
+  {
+    "source": "function f(x: number): number;\nfunction f(x: string): string;\nfunction f(x: number|string) { return x }\nconst answer = f(\"x\")",
+    "validity": "valid",
+    "expected": "x"
+  },
+  {
+    "source": "function f(x: number): number;\nfunction f(x: string): string;\nfunction f(x: number|string) { return x }\nconst answer = f(2)",
+    "validity": "valid",
+    "expected": 2
+  },
+  {
+    "source": "const a: { readonly x:number } = { x: 5 }\na.x=8",
+    "validity": "invalid"
+  },
+  {
+    "source": "type Maybe<T> = T | null\nfunction unwrap(x:Maybe<number>):number { if(x === null) return 1; return x }\nconst answer = unwrap(null)",
+    "validity": "valid",
+    "expected": 1
+  }
+]

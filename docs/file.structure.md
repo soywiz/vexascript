@@ -253,7 +253,7 @@ The root `tsconfig.json` resolves bare `compiler/` imports relative to `vexa-ts/
 
 - The Go module graph reads imported JSON shapes and property locations in `vexa-go/compiler/modulegraph/assetTypes.go`. The editor uses these locations to navigate from nested member accesses to JSON keys.
 
-- Both test commands embed `vexa-ts/cli/test-declarations.txt` and `vexa-ts/cli/test-flags.txt`. The latter lists Node test flags that consume a separate value. Each `cli/testRunner` module separates roots from flags, discovers unique test files, runs Node and cleans up temporary modules.
+- Both test commands and editor sessions use the ambient globals in `vexa-ts/compiler/runtime/test-declarations.txt` for test files. The TypeScript compiler loads them through `vexa-ts/compiler/runtime/testDeclarations.ts`. Node test flags that consume a separate value live in `vexa-ts/cli/test-flags.txt`. Each `cli/testRunner` module separates roots from flags, discovers unique test files, runs Node and cleans up temporary modules.
 - Native project compiler-option discovery is in `vexa-go/compiler/project/project.go`. The CLI and module graph share its JSX factory selection. The graph resolves automatic JSX runtime imports along with ordinary imports, and also reads `baseUrl` and import mappings.
 - Native runtime dependency discovery is in `vexa-go/compiler/project/dependencies.go`. The CLI uses `vexa-go/cli/deps.go` to install missing packages before bundling, running or serving a project.
 - Go variable delegation is classified in `vexa-go/compiler/analysis/delegates.go` and emitted from `vexa-go/compiler/runtime/jsemit/delegates.go`. Class delegate forwarding lives with the Go class emitter.
@@ -499,6 +499,11 @@ The root `tsconfig.json` resolves bare `compiler/` imports relative to `vexa-ts/
 ### Repository Validation
 
 - Root-level validation suite for repository structure, generated syntax assets, and documentation/file-layout guards: `validation/`
+- Reproducible differential campaigns and process isolation in `validation/differential/run.ts` and `validation/differential/probes.ts`. Input generation and reduction use `validation/differential/generator.ts` and `validation/differential/reduce.ts`. The two probes in `validation/differential/compiler.ts` and `validation/differential/native/main.go` use the production compilers. `validation/differential/compare.ts` compares results with the independent TypeScript checker in `validation/differential/oracle.ts`.
+- Live multi-file edits and third-party declarations in `validation/differential/editor.ts` and `validation/libraryEdits.ts`.
+- Source mapping and isolated VS Code debug sessions in `validation/debugger.test.ts` and `plugins/vscode/scripts/debugger.cjs`.
+
+- The VS Code testing provider in `plugins/vscode/testExplorer.js` runs the CLI test output. `scripts/buildVscodeServer.ts` bundles `plugins/vscode/scripts/serverEntry.ts` for the extension's TypeScript backend.
 
 ### Test Fixtures and Auxiliary Utilities
 

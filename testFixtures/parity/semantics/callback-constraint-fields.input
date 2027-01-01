@@ -1,0 +1,4 @@
+function visit<T extends { name: string }>(items: readonly T[] | undefined, callback: (item: T) => string | undefined) {}
+function read(items: readonly { name: string; tag?: { label: string } }[] | undefined) {
+  visit(items, item => item.tag?.label)
+}

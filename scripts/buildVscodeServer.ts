@@ -11,7 +11,7 @@ export async function buildVscodeServer(projectRoot: string): Promise<void> {
   await rm(outputDirectory, { recursive: true, force: true });
   await mkdir(outputDirectory, { recursive: true });
   await build({
-    entryPoints: [resolve(projectRoot, "vexa-ts", "compiler/lsp/server.ts")],
+    entryPoints: [resolve(projectRoot, "plugins/vscode/scripts/serverEntry.ts")],
     bundle: true,
     platform: "node",
     format: "esm",

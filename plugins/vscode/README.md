@@ -23,6 +23,63 @@ This extension wires VS Code `.vx` files to the VexaScript language server.
   - rename symbol
   - formatting, including selected ranges
 
+## Debug a VexaScript program
+
+Use the built-in Node.js debugger. Build the entry file and its local modules
+individually so each generated file has a source map. For example, in a Node
+project with `"type": "module"` and a main file that imports `./lib/math.vx`,
+create the output directories and run these commands from the workspace root.
+
+```sh
+mkdir -p out/lib
+vexa build lib/math.vx --out out/lib/math.js
+vexa build main.vx --out out/main.js
+```
+
+Save this configuration as `.vscode/launch.json`.
+
+```json
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Debug VexaScript",
+      "type": "node",
+      "request": "launch",
+      "program": "${workspaceFolder}/out/main.js",
+      "outFiles": ["${workspaceFolder}/out/**/*.js"],
+      "sourceMaps": true,
+      "runtimeArgs": ["--enable-source-maps"],
+      "skipFiles": ["<node_internals>/**"]
+    }
+  ]
+}
+```
+
+Use **F9** on an executable line in the original `.vx` file, then **F5**.
+Rebuild after editing. Keep the adjacent `.js.map` files. Directory builds
+and `vexa bundle` currently generate bundles without individual module maps.
+
+## Run and debug tests
+
+Open the **Testing** view in a trusted, local workspace. The extension
+discovers saved `*.test.vx` files, skipping `node_modules`, `dist` and
+`.git`. Each item runs a whole file. Select **Run Test** or **Debug Test**
+to compile it with the active bundled compiler. The test process needs
+`node` on PATH. The extension removes temporary modules after each run.
+
+For line coverage, select **Run with Coverage** in a VS Code version
+with coverage support. The profile uses Node's LCOV reporter and source
+maps. Node 24 was used to verify this workflow.
+
+To inspect a test module outside VS Code, compile it beside the test
+file and run Node with source maps enabled.
+
+```sh
+vexa test sum.test.vx --compile-out sum.mjs
+node --enable-source-maps sum.mjs
+```
+
 ## Local development
 
 Build from a checkout with Go 1.24 or newer and the root pnpm dependencies installed.
@@ -76,6 +133,18 @@ Alternative debug flow:
 
 - Open `plugins/vscode` in VS Code.
 - Run `F5` with the `Run VexaScript Extension` launch config (`plugins/vscode/.vscode/launch.json`).
+
+To test VexaScript breakpoints, async stepping, module navigation, stack
+frames and local variables from the repository root, build the extension
+and use the desktop VS Code executable. This starts two extension hosts,
+each with a temporary workspace and profile. Omit `VEXA_DEBUG_VSCODE`
+to check the Node stack traces alone.
+
+```sh
+VEXA_DEBUG_VSCODE="/Applications/Visual Studio Code.app/Contents/MacOS/Code" \
+VEXA_GO="$PWD/vexa-go/dist/darwin-arm64/vexa" \
+node --import tsx --import ./scripts/registerTextModuleLoader.cjs --test validation/debugger.test.ts
+```
 
 ## Test completions and diagnostics in VS Code
 

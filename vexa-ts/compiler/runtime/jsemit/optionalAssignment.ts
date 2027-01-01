@@ -1,9 +1,9 @@
 import { extensionPropertyRuntimeName, extensionPropertySetterRuntimeName } from "compiler/syntax/operator";
-import { withVariableDelegateScope } from "./delegates";
+import { block } from "./control";
 import {
   emitExpression, type Emitter, extensionPropertyReceiverType, implicitReceiver,
   operatorCallText, PREC_ASSIGNMENT, PREC_MEMBER,
-  resolveOperatorMethodForArguments, statementCode
+  resolveOperatorMethodForArguments
 } from "./emitter";
 import {
   AssignmentExpression, BlockStatement, compoundAssignmentBinaryOperator, Identifier, isOptionalChain,
@@ -101,22 +101,9 @@ export function optionalAssignment(e: Emitter, assignment: AssignmentExpression)
 }
 
 export function scopedBlock(e: Emitter, statement: BlockStatement): string {
-  const scope = withVariableDelegateScope(e, statement.body, (e) =>
-    withOptionalAssignmentScope<string[]>(e, () =>
-      statement.body.map((child) => statementCode(e, child))
-    )
-  );
-  const emittedStatements = scope.result;
-  const temps = scope.temps;
-  const lines = temps.length > 0
-    ? [optionalAssignmentDeclaration(temps), ...emittedStatements]
-    : emittedStatements;
-  if (lines.length === 0) {
-    return "{}";
-  }
-  return `{
-${lines.join("\n")}
-}`;
+  const scope = withOptionalAssignmentScope(e, () => block(e, statement));
+  if (scope.temps.length === 0) return scope.result;
+  return "{\n" + optionalAssignmentDeclaration(scope.temps) + scope.result.slice(1);
 }
 
 export function nextGeneratedSymbol(e: Emitter, prefix: string): string {

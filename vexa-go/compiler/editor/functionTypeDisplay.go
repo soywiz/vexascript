@@ -29,6 +29,9 @@ func formatTypeParameters(parameters []*syntax.TypeParameter) string {
 	names := make([]string, len(parameters))
 	for i, parameter := range parameters {
 		names[i] = parameter.Name.Name
+		if parameter.Constraint != nil {
+			names[i] += " extends " + parameter.Constraint.Name
+		}
 	}
 	return "<" + strings.Join(names, ", ") + ">"
 }

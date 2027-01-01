@@ -1,5 +1,12 @@
 # Go port
 
+Use `pnpm differential --count 1000 --seed 100000` for the compiler probes.
+Run `pnpm build`, build the Go CLI and set `VEXA_GO` to its path for
+`pnpm differential --replay testFixtures/parity/compiler/regressions.json`.
+This replays compiler cases and real stdio editor sessions. The
+[validation notes](journal/2027-01-01-differential.md) explain the scope
+and how to reproduce a new failure.
+
 `ordering-operands-error` and `lsp-ordering-operands` check operator ranges,
 operand labels, unions, integer enums, explicit unknowns and recovery from
 missing types. `optional-alias-bundle` checks optional aliases followed by

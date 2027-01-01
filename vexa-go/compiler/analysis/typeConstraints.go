@@ -42,11 +42,14 @@ func (r *Result) checkCallConstraints(name syntax.Node, arguments []syntax.Node,
 }
 
 func (r *Result) preserveConstraintLiteral(callee syntax.Node, constraint string, origin *scope) bool {
-	if dependsOnLiteral(origin.resolveType(constraint)) {
+	resolved := origin.resolveType(constraint)
+	if dependsOnLiteral(resolved) {
 		return true
 	}
 	base, _ := typeReference(constraint)
-	if name, ok := callee.(*syntax.Identifier); ok && r.Interface(base) != nil {
+	// Generic functions retain primitive literals, class constructors widen them.
+	primitive := resolved == "number" || resolved == "string" || resolved == "boolean"
+	if name, ok := callee.(*syntax.Identifier); ok && (primitive || r.Interface(base) != nil) {
 		binding := r.Bindings[name]
 		return binding != nil && binding.Kind != "class"
 	}

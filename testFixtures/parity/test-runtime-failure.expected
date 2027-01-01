@@ -1,2 +1,2 @@
 failure: expected true
-at TestContext.<anonymous> (@WORK@/failure.test.vx:11:1)
+at TestContext.<anonymous> (@WORK@/failure.test.vx:1:1)

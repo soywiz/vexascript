@@ -77,8 +77,7 @@ func (r *Result) lookupExtension(receiver, name, argument string) (Extension, bo
 
 func (r *Result) findExtension(receiver, name, argument string, importedOnly bool) (Extension, bool) {
 	original := receiver
-	receiver = extensionReceiverBase(receiver)
-	for checked := 0; checked <= len(r.classes) && receiver != ""; checked++ {
+	for receiver := range r.extensionReceiverNames(extensionReceiverBase(receiver), nil) {
 		for _, candidate := range r.extensions[receiver+"."+name] {
 			extension := *candidate
 			if importedOnly && !extension.imported {
@@ -97,7 +96,6 @@ func (r *Result) findExtension(receiver, name, argument string, importedOnly boo
 				return extension, true
 			}
 		}
-		receiver = r.classes[receiver].Parent
 	}
 	for _, candidate := range r.extensions["T."+name] {
 		extension := *candidate
@@ -137,10 +135,29 @@ func (r *Result) receiverExtension(receiver, name string, origin *scope) (Extens
 // that declares it, even when the caller imported only the leaf class.
 func (r *Result) extensionReceiverNames(receiver string, origin *scope) iter.Seq[string] {
 	return func(yield func(string) bool) {
-		if !yield(receiver) {
+		if receiver == "" || !yield(receiver) {
 			return
 		}
 		base := extensionReceiverBase(receiver)
+		if primitive := primitiveType(base); primitive != "" && primitive != base {
+			yield(primitive)
+			return
+		}
+		// Prefer an exact declaration. An int can also use number extensions,
+		// but sharing a boxed interface alone does not permit the reverse.
+		if base != "number" && isNumberType(base) {
+			yield("number")
+			return
+		}
+		if origin == nil {
+			for range len(r.classes) {
+				base = r.classes[base].Parent
+				if base == "" || !yield(base) {
+					return
+				}
+			}
+			return
+		}
 		for info := range r.classHierarchy(base, origin) {
 			if name := info.Declaration.Name.Name; name != base && !yield(name) {
 				return

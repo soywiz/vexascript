@@ -427,13 +427,12 @@ func (r *Result) classCompletionMember(name string, binding *Binding, group stri
 // and auto-imported extensions use the same type and eligibility rules.
 func (r *Result) ExtensionFilter(receiver syntax.Node) func(Extension) bool {
 	name := extensionReceiverBase(r.receiverTypeWithArguments(receiver))
-	box := primitiveBox(name)
 	var receivers map[string]bool
 	return func(extension Extension) bool {
 		if name == "" || extension.Declaration == nil || extension.Instance || strings.HasPrefix(extension.Name, "operator") {
 			return false
 		}
-		if name == extension.Receiver || extension.Generic || box != "" && primitiveBox(extension.Receiver) == box {
+		if name == extension.Receiver || extension.Generic {
 			return true
 		}
 		if receivers == nil {

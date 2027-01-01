@@ -1,4 +1,4 @@
-Usage: vexa test [paths...]
+Usage: vexa test [options] [paths...]
 
 Run .test.vx files and forward Node test flags such as --test-reporter dot
 
@@ -6,4 +6,5 @@ Arguments:
   [paths...]
 
 Options:
+  --compile-out <path>  Compile one test to a debuggable .mjs file without running it
   -h, --help  Display help for command

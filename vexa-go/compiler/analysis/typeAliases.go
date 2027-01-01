@@ -352,6 +352,13 @@ func (member typeMember) constituents(operator rune, seen map[aliasReference]boo
 	if operator == '|' && strings.HasPrefix(member.name, "keyof ") {
 		member.name = member.resolvedName(seen)
 	}
+	// A top-level conditional owns the unions and intersections in its
+	// constraint and branches. The projection must select a branch first.
+	if strings.Contains(member.name, " extends ") {
+		if _, _, _, _, conditional := conditionalParts(member.name); conditional {
+			return []typeMember{member}
+		}
+	}
 
 	if parts := splitTypeList(member.name, operator); len(parts) > 1 {
 		var alternatives []typeMember
@@ -402,6 +409,11 @@ func (s *scope) resolveAlias(name string, seen map[aliasReference]bool) string {
 				parts[index] = s.resolveAlias(part, seen)
 			}
 			if operator == '&' && len(parts) == 2 {
+				for i, part := range parts {
+					if primitive, ok := literalPrimitive(part); ok && primitive == parts[1-i] {
+						return part
+					}
+				}
 				if parts[0] == "{}" {
 					return nonNullableType(parts[1])
 				}

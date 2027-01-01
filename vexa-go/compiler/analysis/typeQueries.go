@@ -1063,6 +1063,20 @@ func (s *scope) extendsType(source typeMember, target string, seen map[aliasRefe
 		}
 		return false, known
 	}
+	if parts := splitTypeList(target, '&'); len(parts) > 1 {
+		if slices.Contains(parts, "any") {
+			return true, true
+		}
+		known := true
+		for _, part := range parts {
+			matches, comparable := s.extendsType(source, part, seen, active)
+			if comparable && !matches {
+				return false, true
+			}
+			known = known && comparable
+		}
+		return known, known
+	}
 	if from := primitiveType(normalized); from != "" && from != "unknown" && from != "never" {
 		if _, _, callable := functionTypeParts(target); callable {
 			return false, true

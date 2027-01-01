@@ -1,0 +1,8 @@
+type Item = { a: number }
+type Prefix<T> = { [K in keyof T as `key_${K & string}`]: T[K] }
+type Postfix<T> = { [K in keyof T as `${string & K}_key`]: T[K] }
+val a: Prefix<Item> = { key_a: 12 }
+val b: Postfix<Item> = { a_key: 12 }
+val sum: number = a.key_a + b.a_key
+val bad: string = a.key_a
+val wrong: Prefix<Item> = { a: 12 }

@@ -19,7 +19,7 @@ type CommandAction0 = () => Promise<void>;
 type CommandOptions = Record<string, any>;
 type CommandOptionsAction = (options: CommandOptions) => Promise<void>;
 type CommandStringAction = (value: string) => Promise<void>;
-type CommandStringsAction = (value: string[]) => Promise<void>;
+type CommandStringsAction = (value: string[], options: CommandOptions) => Promise<void>;
 type CommandInputAction = (input: string, options: CommandOptions) => Promise<void>;
 
 class ParsedCommandValues {
@@ -161,7 +161,7 @@ export class Command {
     return this;
   }
 
-  actionStrings(callback: (value: string[]) => Promise<void>): Command {
+  actionStrings(callback: CommandStringsAction): Command {
     this.stringsCallback = callback;
     this.actionArity = 3;
     return this;
@@ -335,7 +335,7 @@ export class Command {
     if (this.actionArity === 0) await this.actionCallback0();
     else if (this.actionArity === 1) await this.optionsCallback(parsed.options);
     else if (this.actionArity === 2) await this.stringCallback(parsed.positional[0]!);
-    else if (this.actionArity === 3) await this.stringsCallback(parsed.positional);
+    else if (this.actionArity === 3) await this.stringsCallback(parsed.positional, parsed.options);
     else await this.inputCallback(parsed.positional[0]!, parsed.options);
   }
 }

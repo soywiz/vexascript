@@ -1,10 +1,10 @@
 import { TypeAliasStatement } from "compiler/syntax/ast";
 import {
-  type AnalysisType, ArrayType, BuiltinType, FunctionType, NamedType, TupleType, UnionType,
+  type AnalysisType, ArrayType, BuiltinType, FunctionType, LiteralType, NamedType, TupleType, UnionType,
   IntersectionType, UNKNOWN_TYPE, builtinType, intersectionType, isUnknownType, namedTypeArgument,
   objectType, typeToString
 } from "./types";
-import { parseConditionalTypeText, splitTopLevelTypeText, stripEnclosingTypeParens, escapeRegexText } from "./typeNames";
+import { parseConditionalTypeText, parseTemplateLiteralTypeText, splitTopLevelTypeText, stripEnclosingTypeParens, escapeRegexText } from "./typeNames";
 import { combineTypes } from "./typeOperations";
 import { isEmptyObjectType } from "./typeClassifiers";
 import { nonNullableType } from "./typeUtilities";
@@ -31,6 +31,11 @@ export function identityTypeParameterInConditionalTypeText(
 export function intersectionWithNonNullishObjectIdentity(
   types: AnalysisType[], isParameter?: (name: string) => boolean
 ): AnalysisType {
+  if (types.length === 2) {
+    const [left, right] = types;
+    if (left instanceof LiteralType && right instanceof BuiltinType && left.base === right.name) return left;
+    if (right instanceof LiteralType && left instanceof BuiltinType && right.base === left.name) return right;
+  }
   const hasEmptyTypeLiteral = types.some(isEmptyObjectType);
   // T & {} must survive until T is bound, or substitution reintroduces null.
   if (hasEmptyTypeLiteral && isParameter && types.some((type) => type instanceof NamedType && isParameter(type.name))) {
@@ -64,6 +69,9 @@ export function substitutedComputedTypeAliasTargetText(
   });
   if (hasStructuralIntersectionMember) {
     return null;
+  }
+  if (substitutions.size && targetText.startsWith("`") && targetText.endsWith("`")) {
+    return substituteTypeParametersInComputedName(targetText, substitutions);
   }
   const hasComputedTypeParameterTarget = (typeAlias.typeParameters ?? []).some((parameter) => {
     const escapedName = escapeRegexText(parameter.name.name);
@@ -132,6 +140,13 @@ export function substituteTypeParametersInComputedName(
   substitutions: Map<string, AnalysisType>
 ): string {
   if (!substitutions.size) return typeName;
+  const template = typeName.startsWith("`") ? parseTemplateLiteralTypeText(typeName) : null;
+  if (template) {
+    return "`" + template.map(part => part.kind === "text"
+      ? part.value
+      : "${" + substituteTypeParametersInComputedName(part.value, substitutions) + "}"
+    ).join("") + "`";
+  }
   // Replace each original identifier once, preserving quoted literal types.
   // For Pair<B, number>, replacing A with B must not rewrite that B again.
   return typeName.replace(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[A-Za-z_$][\w$]*/g, (name) => {

@@ -1,0 +1,5 @@
+type Tag<T extends string> = `tag_${T}`
+type Repeat<T extends string> = `T:${T}:${T}`
+val ok: Tag<"x" | "z"> = "tag_x"
+val repeated: Repeat<"x"> = "T:x:x"
+val bad: Tag<"x" | "z"> = "tag_y"

@@ -159,6 +159,14 @@ jobs:
           VEXA_GO: ${{ runner.temp }}/vexa-go
         run: pnpm parity
 
+      - name: Replay differential compiler and editor regressions
+        env:
+          VEXA_GO: ${{ runner.temp }}/vexa-go
+        run: |
+          pnpm build
+          pnpm differential --replay testFixtures/parity/compiler/regressions.json
+          pnpm differential --seed 100000 --count 1000
+
       - name: Verify the bootstrap chains and measure native compilation
         if: always() && steps.build-go.conclusion == 'success'
         run: >-

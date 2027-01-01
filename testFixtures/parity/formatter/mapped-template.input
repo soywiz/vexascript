@@ -1,0 +1,2 @@
+type M<T> = { [K in keyof T as `key_${K & string}`]: T[K] }
+const a: M<{ x: number }> = { key_x: 1 }

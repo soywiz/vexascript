@@ -42,6 +42,16 @@ func markExpressionSpacing(program *syntax.Program, tokens []lexer.Token, starts
 			starts[tokens[index].Range.Start.Offset] = gap
 		}
 	}
+	markBraces := func(span lexer.Range) {
+		open, close := firstToken(span.Start.Offset), firstToken(span.End.Offset)-1
+		if open < close && close < len(tokens) && tokens[open].Value.String() == "{" && tokens[close].Value.String() == "}" {
+			starts[tokens[open+1].Range.Start.Offset] = spaced
+			starts[tokens[close].Range.Start.Offset] = spaced
+			if open+1 == close {
+				starts[tokens[close].Range.Start.Offset] = joined
+			}
+		}
+	}
 	markInlineBody := func(body syntax.Node) {
 		if _, block := body.(*syntax.Block); !block {
 			starts[body.Location().Start.Offset] = joined
@@ -135,8 +145,10 @@ func markExpressionSpacing(program *syntax.Program, tokens []lexer.Token, starts
 				markUnchecked(node.Name)
 			}
 		case *syntax.Object:
+			markBraces(node.Range)
 			for _, property := range node.Properties {
 				if field, ok := property.(*syntax.ObjectEntry); ok && field.Method {
+					markToken(node.Range.End.Offset-1, "}", lineBreak)
 					for _, item := range node.Properties {
 						starts[item.Location().Start.Offset] = lineBreak
 					}
@@ -175,8 +187,39 @@ func markExpressionSpacing(program *syntax.Program, tokens []lexer.Token, starts
 			if strings.HasSuffix(node.Name, "?") {
 				markToken(node.Range.End.Offset-1, "?", joined)
 			}
+		case *syntax.Chain:
+			for _, op := range node.Operations {
+				i := firstToken(op.Location().Start.Offset)
+				if i+1 < len(tokens) && tokens[i].Value.String() == ".." {
+					starts[tokens[i].Range.Start.Offset] = continuation
+					starts[tokens[i+1].Range.Start.Offset] = joined
+				}
+			}
+		case *syntax.Member:
+			// Several pairs of parentheses around a single receiver form
+			// one grouping. Never strip a pair containing a comment.
+			lo := firstToken(node.Range.Start.Offset)
+			left, right := firstToken(node.Object.Location().Start.Offset)-1, firstToken(node.Object.Location().End.Offset)
+			for left > lo && right+1 < len(tokens) &&
+				tokens[left-1].Value.String() == "(" && tokens[left].Value.String() == "(" &&
+				tokens[right].Value.String() == ")" && tokens[right+1].Value.String() == ")" &&
+				len(tokens[left].Comments()) == 0 && len(tokens[right].Comments()) == 0 {
+				layout.skipped[tokens[left].Range.Start.Offset] = true
+				layout.skipped[tokens[right].Range.Start.Offset] = true
+				left--
+				right++
+			}
 		case *syntax.Conditional:
-			markToken(node.Consequent.Location().End.Offset, ":", spaced)
+			for _, part := range []syntax.Node{node.Test, node.Consequent} {
+				i := firstToken(part.Location().End.Offset)
+				for i < len(tokens) && tokens[i].Value.String() == ")" {
+					i++
+				}
+				if i+1 < len(tokens) && (tokens[i].Value.String() == "?" || tokens[i].Value.String() == ":") {
+					starts[tokens[i].Range.Start.Offset] = spaced
+					starts[tokens[i+1].Range.Start.Offset] = spaced
+				}
+			}
 		case *syntax.If:
 			// Expression branches need a space after the closing parenthesis.
 			if statement, ok := node.ThenBranch.(*syntax.Expression); ok && statement.Kind == syntax.ReturnStatement {
@@ -270,11 +313,29 @@ func markExpressionSpacing(program *syntax.Program, tokens []lexer.Token, starts
 }
 
 func markTypeAnnotation(annotation *syntax.Identifier, tokens []lexer.Token, firstToken func(int) int, starts map[int]separator, layout tokenLayout) {
-	if annotation == nil || !strings.Contains(annotation.Name, "<") {
+	if annotation == nil || !strings.ContainsAny(annotation.Name, "<{") && !strings.Contains(annotation.Name, " extends ") {
 		return
 	}
 	start := firstToken(annotation.Range.Start.Offset)
 	end := firstToken(annotation.Range.End.Offset)
+	// As in the TypeScript formatter, use the parser's canonical type text.
+	// Keep the token path for comments and a closing angle fused with '='.
+	if end > start && tokens[end-1].Range.End.Offset == annotation.Range.End.Offset {
+		canReplace := true
+		for _, token := range tokens[start+1 : end] {
+			if len(token.Comments()) != 0 {
+				canReplace = false
+				break
+			}
+		}
+		if canReplace {
+			layout.replacements[tokens[start].Range.Start.Offset] = annotation.Name
+			for _, token := range tokens[start+1 : end] {
+				layout.skipped[token.Range.Start.Offset] = true
+			}
+			return
+		}
+	}
 	for i := start; i < end; i++ {
 		token := tokens[i]
 		if token.Kind != lexer.Symbol {

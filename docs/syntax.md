@@ -1951,6 +1951,22 @@ canvas type through imported `.d.ts` graphs.
 
 An `Iterable<T>` generator return annotation checks each `yield` against `T`. An array can be passed where `Iterable<T>` is expected when its element type is compatible.
 
+Generic template literal aliases substitute their parameters inside the
+interpolations before expanding finite unions. Literal text stays unchanged.
+For example, `` type Tag<T extends string> = `T:${T}` `` maps
+`"red" | "blue"` to `"T:red" | "T:blue"`. In a mapped key, intersecting
+a string literal with `string` in either order preserves the literal.
+
+```vx
+type Prefix<T> = { [K in keyof T as `key_${K & string}`]: T[K] }
+val prefixed: Prefix<{ id: number }> = { key_id: 7 }
+val id: number = prefixed.key_id
+```
+
+Narrowing a discriminated union to a specific record makes only that
+record's fields available. If the record has a string index signature,
+other keys remain accessible through that signature.
+
 A mapped type can use a constant numeric enum as its keys. A tuple satisfies the map when it provides a compatible element at each required index.
 
 A `typeof value === "object"` check narrows an unknown value to `object | null`. To use it as a non-null object, also guard against `null`.

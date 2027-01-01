@@ -1,0 +1,10 @@
+export fun twice(value: number): number {
+
+    val result = value * 2
+    if (result > 0) {
+        // Check for a usable stack in a nested scope.
+        console.log(new Error("sample stack").stack)
+    }
+
+    return result
+}

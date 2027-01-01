@@ -58,10 +58,16 @@ func (r *Result) validateLocalCall(call *syntax.Call, caller *scope, objectArgum
 				if !ok {
 					return
 				}
-				if slices.ContainsFunc(function.Parameters, hasInlineImportAnnotation) {
-					signature, origin = genericSignatureOf(function), owner.importScope(item)
-				} else if objectArgument && len(item.AmbientSignatures) < 2 && len(function.TypeParameters) == 0 {
-					r.checkContextualObjectArguments(call, genericSignatureOf(function), nil, owner.importScope(item), caller)
+				signature, origin = genericSignatureOf(function), owner.importScope(item)
+				if !slices.ContainsFunc(function.Parameters, hasInlineImportAnnotation) {
+					if len(item.AmbientSignatures) > 1 || len(r.overloads[binding]) != 0 {
+						return
+					}
+					if objectArgument && len(function.TypeParameters) == 0 {
+						r.checkContextualObjectArguments(call, signature, nil, origin, caller)
+					}
+					check := callCheck{Result: r, origin: origin, caller: caller, projectImport: true}
+					check.validateSignature(call, signature)
 					return
 				}
 			}
@@ -69,6 +75,10 @@ func (r *Result) validateLocalCall(call *syntax.Call, caller *scope, objectArgum
 			signature, origin = r.declaredCallSignature(call.Callee, binding, caller)
 		case *syntax.Variable, *syntax.Parameter:
 			r.checkPrimitiveInvocation(call.Callee, binding.Type, "callable")
+			if selected, owner := r.selectedAmbientOverload(call, caller); selected != nil {
+				signature, origin = genericSignatureOf(selected), owner
+				break
+			}
 			member := binding.member
 			if member.scope == nil {
 				member = typeMember{name: binding.Type, scope: binding.declaredIn}
@@ -117,7 +127,18 @@ func (r *Result) validateLocalCall(call *syntax.Call, caller *scope, objectArgum
 	r.validateCallSignature(call, signature, origin, caller)
 }
 
+type callCheck struct {
+	*Result
+	origin, caller *scope
+	projectImport  bool
+	typeParameters []*syntax.TypeParameter
+}
+
 func (r *Result) validateCallSignature(call *syntax.Call, signature genericSignature, origin, caller *scope) {
+	callCheck{Result: r, origin: origin, caller: caller}.validateSignature(call, signature)
+}
+
+func (r callCheck) validateSignature(call *syntax.Call, signature genericSignature) {
 	if r.skipTypeChecks || call.TemplateParts != nil {
 		return
 	}
@@ -129,13 +150,14 @@ func (r *Result) validateCallSignature(call *syntax.Call, signature genericSigna
 		r.addIssue(name, CodeSemanticError, "Expected at most %d type argument(s), but got %d", len(signature.typeParameters), len(call.TypeArguments))
 	}
 	if len(signature.typeParameters) != 0 {
-		r.checkCallConstraints(name, call.Args, call.TypeArguments, signature.parameters, signature.typeParameters, origin, caller)
+		r.checkCallConstraints(name, call.Args, call.TypeArguments, signature.parameters, signature.typeParameters, r.origin, r.caller)
 		if len(call.TypeArguments) != len(signature.typeParameters) {
 			return
 		}
-		origin = explicitCallTypes(signature.typeParameters, call.TypeArguments, origin, caller)
+		r.origin = explicitCallTypes(signature.typeParameters, call.TypeArguments, r.origin, r.caller)
+		r.typeParameters = signature.typeParameters
 	}
-	r.validateCallArguments(call.Args, location, signature.parameters, origin, caller)
+	r.validateArguments(call.Args, location, signature.parameters)
 }
 
 func hasInlineImportAnnotation(parameter *syntax.Parameter) bool {
@@ -341,6 +363,10 @@ func (r *Result) methodCallScope(callee syntax.Node, class *syntax.Class, origin
 }
 
 func (r *Result) validateCallArguments(arguments []syntax.Node, location syntax.Node, parameters []*syntax.Parameter, origin, caller *scope) {
+	callCheck{Result: r, origin: origin, caller: caller}.validateArguments(arguments, location, parameters)
+}
+
+func (r callCheck) validateArguments(arguments []syntax.Node, location syntax.Node, parameters []*syntax.Parameter) {
 	if slices.ContainsFunc(arguments, func(argument syntax.Node) bool {
 		_, named := argument.(*syntax.NamedArgument)
 		return named
@@ -348,7 +374,7 @@ func (r *Result) validateCallArguments(arguments []syntax.Node, location syntax.
 		if call, ok := location.(*syntax.Call); ok {
 			location = call.Callee
 		}
-		r.validateNamedCallArguments(arguments, location, parameters, origin, caller)
+		r.validateNamedCallArguments(arguments, location, parameters)
 		return
 	}
 	fixed := len(parameters)
@@ -358,7 +384,7 @@ func (r *Result) validateCallArguments(arguments []syntax.Node, location syntax.
 	}
 	required := 0
 	for _, parameter := range parameters[:fixed] {
-		if !omittableParameter(parameter, origin) {
+		if !omittableParameter(parameter, r.origin) {
 			required++
 		}
 	}
@@ -374,12 +400,12 @@ func (r *Result) validateCallArguments(arguments []syntax.Node, location syntax.
 	for i, argument := range arguments {
 		parameter := callParameter(parameters, argument, i)
 		if parameter != nil {
-			r.validateArgument(argument, parameter, i+1, origin, caller, parameter.Rest)
+			r.validateArgument(argument, parameter, i+1, parameter.Rest)
 		}
 	}
 }
 
-func (r *Result) validateNamedCallArguments(arguments []syntax.Node, name syntax.Node, parameters []*syntax.Parameter, origin, caller *scope) {
+func (r callCheck) validateNamedCallArguments(arguments []syntax.Node, name syntax.Node, parameters []*syntax.Parameter) {
 	provided := make(map[*syntax.Parameter]bool, len(parameters))
 	position := 0
 	for _, argument := range arguments {
@@ -402,10 +428,10 @@ func (r *Result) validateNamedCallArguments(arguments []syntax.Node, name syntax
 			r.addIssue(location, CodeSemanticError, "Parameter '%s' specified more than once", parameterDisplayName(parameter))
 		}
 		provided[parameter] = true
-		r.validateArgument(value, parameter, 0, origin, caller, false)
+		r.validateArgument(value, parameter, 0, false)
 	}
 	for _, parameter := range parameters {
-		if !omittableParameter(parameter, origin) && !parameter.Rest && !provided[parameter] {
+		if !omittableParameter(parameter, r.origin) && !parameter.Rest && !provided[parameter] {
 			r.addIssue(name, CodeSemanticError, "Missing required argument for parameter '%s'", parameterDisplayName(parameter))
 		}
 	}
@@ -423,7 +449,8 @@ func parameterDisplayName(parameter *syntax.Parameter) string {
 	return ""
 }
 
-func (r *Result) validateArgument(argument syntax.Node, parameter *syntax.Parameter, position int, origin, caller *scope, restElement bool) {
+func (r callCheck) validateArgument(argument syntax.Node, parameter *syntax.Parameter, position int, restElement bool) {
+	origin, caller := r.origin, r.caller
 	name := parameterDisplayName(parameter)
 	annotation := typeName(parameter.TypeAnnotation, "")
 	if annotation == "" && parameter.DefaultValue != nil {
@@ -446,6 +473,14 @@ func (r *Result) validateArgument(argument syntax.Node, parameter *syntax.Parame
 		}
 	}
 	actual := r.Types[argument]
+	// Imported structural types may lose fields and literal unions may have
+	// widened. Object literals use the contextual check in their original scope.
+	if r.projectImport {
+		_, literal := argument.(*syntax.Literal)
+		if !primitiveAssignmentType(expected) || !literal && dependsOnLiteral(expected) {
+			return
+		}
+	}
 	if callable := r.expressionType(argument, caller); strings.Contains(callable.name, ".(") || strings.Contains(target.name, ".(") {
 		if compatible, checked := r.callableAssignments(callable, target); checked && compatible {
 			return
@@ -486,13 +521,19 @@ func (r *Result) validateArgument(argument syntax.Node, parameter *syntax.Parame
 		return
 	}
 	label, named := declared.namespaceAliasLabel()
-	if dependsOnLiteral(expected) || named && dependsOnLiteral(origin.resolveType(strings.TrimSuffix(annotation, "?"))) {
+	constrained := slices.ContainsFunc(r.typeParameters, func(parameter *syntax.TypeParameter) bool {
+		return parameter.Name.Name == annotation && parameter.Constraint != nil
+	})
+	if constrained || dependsOnLiteral(expected) || named && dependsOnLiteral(origin.resolveType(strings.TrimSuffix(annotation, "?"))) {
 		actual = argumentLiteralName(argument, actual)
 	}
 	actual, expected = r.recordDiagnosticLabels(argument, actual, expected, target.scope)
 	actual = optionalTypeLabel(r.typeMembers[argument].diagnosticLabel(actual))
 	if named && !restElement {
 		expected = label
+	}
+	if r.projectImport {
+		expected = optionalTypeLabel(expected)
 	}
 	if optional {
 		alternatives := splitTypeList(expected, '|')

@@ -59,28 +59,21 @@ func (r *Result) checkMissingMember(expression *syntax.Member, property *syntax.
 		}
 	}
 	member := r.expressionType(expression.Object, scope)
-	base, _ := typeReference(receiver)
+	target := extensionTargetType(expression, receiver)
+	base, _ := typeReference(target)
 	class, origin := member.scope.classType(base)
 	if class == nil {
 		class = r.classes[base].Declaration
 	}
 	missing := receiver == "unknown" || isNullishType(receiver)
-	if property.Name != "constructor" && class != nil && class.ExtendsType == nil &&
-		len(class.Delegates) == 0 && len(class.ImplementsTypes) == 0 {
-		missing = !class.Declared
-		if origin.isPackageDependency() {
-			// A package class can be merged with an interface. Only report
-			// absence when the declaration supplies a complete member list.
-			merged := origin.aliases[class.Name.Name]
-			existing, _ := declaredClassMember(class, origin, property.Name)
-			missing = merged.object == nil && existing == nil
-			receiver = base
-		}
-	}
 	if !missing && property.Name != "constructor" {
-		if class != nil && origin.isPackageDependency() && class.ExtendsType != nil {
+		if class != nil && origin.isPackageDependency() {
 			missing = missingPackageClassMember(class, origin, property.Name)
-			receiver = base
+			if target == receiver {
+				receiver = base
+			}
+		} else if class != nil && class.ExtendsType == nil && len(class.Delegates) == 0 && len(class.ImplementsTypes) == 0 {
+			missing = !class.Declared
 		} else if class == nil {
 			if name, absent := r.missingPackageMember(expression.Object, property.Name, member, scope); absent {
 				receiver, missing = name, true
@@ -129,7 +122,7 @@ func (r *Result) checkMissingMember(expression *syntax.Member, property *syntax.
 }
 
 // A package can supplement a class via declaration merging. Check inherited
-// members and merged fields before diagnosing a miss on a derived class.
+// members and merged fields before diagnosing a miss on any package class.
 func missingPackageClassMember(class *syntax.Class, origin *scope, name string) bool {
 	if existing, _ := declaredClassMember(class, origin, name); existing != nil {
 		return false
@@ -184,15 +177,18 @@ func (r *Result) missingPackageMember(object syntax.Node, name string, value typ
 			}
 		}
 	}
-	if alias := value.declarationAlias(); alias.definition == nil || !alias.scope.isPackageDependency() || alias.object != nil {
+	// A generic package member can expose an alias declared in the consumer.
+	// Check the bound type in its original scope, including for diagnostics.
+	packageMember := value.scope.isPackageDependency()
+	if argument, ok := value.scope.typeParameter(value.name); ok {
+		value = argument
+	}
+	if alias := value.declarationAlias(); alias.definition == nil || !packageMember && !alias.scope.isPackageDependency() || alias.object != nil {
 		return "", false
 	}
 	parts := value.unionAlternatives(make(map[aliasReference]bool))
 	if len(parts) < 2 {
 		parts = value.constituents('&', make(map[aliasReference]bool))
-		if len(parts) < 2 {
-			return "", false
-		}
 	}
 	// Only diagnose definite absence. An open index signature or an
 	// unresolved constituent could still supply the requested field.

@@ -345,6 +345,7 @@ export class TypeChecker {
   readonly interfaceMemberOwnerTypeParameters = new WeakMap<object, readonly TypeParameter[]>();
   private readonly privateModuleInterfaces = new Map<string, InterfaceStatement>();
   private readonly externalModuleInterfaces = new Map<string, Map<string, InterfaceStatement>>();
+  private readonly externalModuleTypeAliases = new Map<string, Map<string, TypeAliasStatement>>();
   private readonly externalModuleNamespaces = new Map<string, Map<string, NamespaceStatement>>();
   private nextAnalysisTypeId = 1;
   constructor(
@@ -370,6 +371,15 @@ export class TypeChecker {
         order: this.externalDeclarationPaths.size
       });
       const namespaceName = statement instanceof NamespaceStatement ? statement.names?.[0]?.name : undefined;
+      const declaration = statement instanceof ExportStatement ? statement.declaration : statement;
+      if (declaration instanceof TypeAliasStatement) {
+        let aliases = this.externalModuleTypeAliases.get(location.filePath);
+        if (!aliases) {
+          aliases = new Map();
+          this.externalModuleTypeAliases.set(location.filePath, aliases);
+        }
+        aliases.set(declaration.name.name, declaration);
+      }
       if (namespaceName && statement instanceof NamespaceStatement) {
         let namespaces = this.externalModuleNamespaces.get(location.filePath);
         if (!namespaces) {
@@ -708,6 +718,9 @@ export class TypeChecker {
     name: string,
     node: Node | undefined = this.activeTypeAliasResolutionNodes.at(-1)
   ): TypeAliasStatement | undefined {
+    const path = node && this.externalDeclarationPath(node);
+    const lexicalAlias = path && this.externalModuleTypeAliases.get(path)?.get(name);
+    if (lexicalAlias) return lexicalAlias;
     const importedName = this.importedBindingNames.get(name);
     const typeAlias = this.typeAliasStatementsByName.get(name)
       ?? (importedName && (this.namespaceStatementsByName.has(importedName) || this.varStatementsByName.has(importedName))

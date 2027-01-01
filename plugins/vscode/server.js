@@ -8,25 +8,33 @@ async function launchProcess(command, args, env = process.env) {
   return child;
 }
 
-async function startServer({ extensionPath, backend, log, launch = launchProcess }) {
+function compilerCommand(extensionPath, backend) {
   const dist = path.join(extensionPath, "dist");
   if (backend === "go") {
-    const executable = path.join(dist, "native", process.platform + "-" + process.arch,
+    const command = path.join(dist, "native", process.platform + "-" + process.arch,
       process.platform === "win32" ? "vexa.exe" : "vexa");
+    return { command, args: [] };
+  }
+  return { command: process.execPath, args: [path.join(dist, "vexa.mjs")],
+    env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" } };
+}
+
+async function startServer({ extensionPath, backend, log, launch = launchProcess }) {
+  if (backend === "go") {
+    const { command } = compilerCommand(extensionPath, backend);
     try {
-      const child = await launch(executable, ["lsp", "--stdio"]);
-      log("Starting the Go language server at " + executable);
+      const child = await launch(command, ["lsp", "--stdio"]);
+      log("Starting the Go language server at " + command);
       return { child, backend: "go" };
     } catch (error) {
       log("Cannot launch the bundled Go server. " + error.message);
     }
   }
 
-  const server = path.join(dist, "vexa.mjs");
-  log("Starting the TypeScript language server at " + server);
-  const child = await launch(process.execPath, [server, "--lsp", "--stdio"],
-    { ...process.env, ELECTRON_RUN_AS_NODE: "1" });
+  const { command, args, env } = compilerCommand(extensionPath, "typescript");
+  log("Starting the TypeScript language server at " + args[0]);
+  const child = await launch(command, [...args, "--lsp", "--stdio"], env);
   return { child, backend: "typescript" };
 }
 
-module.exports = { startServer };
+module.exports = { compilerCommand, startServer };

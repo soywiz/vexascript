@@ -1,7 +1,8 @@
 import "./localVfs";
 import { Command } from "./command";
-import { transpile, type TranspileDiagnostic, type TranspileTarget } from "../compiler/runtime/transpile";
-import { LANGUAGE_CLI_BIN, LANGUAGE_FILE_EXTENSION, replaceLanguageExtension } from "../compiler/language";
+import { testTypeDeclarations } from "../compiler/runtime/testDeclarations";
+import { transpile, type TranspileDiagnostic, type TranspileTarget, type TranspileResult } from "../compiler/runtime/transpile";
+import { LANGUAGE_CLI_BIN, LANGUAGE_FILE_EXTENSION } from "../compiler/language";
 import { loadProject } from "../compiler/project/project";
 import { SYNTAX_TARGETS } from "../compiler/syntax/syntaxTargets";
 import { COMPILER_VERSION } from "../compiler/compilerVersion";
@@ -81,25 +82,20 @@ export async function runFile(
   await executeCompiled(result.code, result.warnings, result.errors, undefined, result.diagnostics, sourcePath, runtime);
 }
 
-async function transpileSource(
-  source: string,
-  sourcePath: string,
-  target: TranspileTarget,
-  outputPath = replaceLanguageExtension(sourcePath, ".js")
-): Promise<ReturnType<typeof transpile>> {
+async function compileTestSource(source: string, sourcePath: string, outputPath: string): Promise<TranspileResult> {
   const project = await loadProject(sourcePath);
   const ambientDeclarations = await ambientDeclarationsForProject(sourcePath, project);
+  ambientDeclarations.push(...testTypeDeclarations());
   const globalDeclarations = await globalDeclarationsForProject(project);
   const imported = await resolveSourceImportsForCli(
     source,
     sourcePath,
     [...ambientDeclarations, ...globalDeclarations]
   );
-  return transpile(source, {
+  const result = transpile(source, {
     sourceFilePath: sourcePath,
     outputFilePath: outputPath,
-    target,
-    preserveSourceLineOffsets: true,
+    target: "conservative",
     ambientDeclarations: [...ambientDeclarations, ...globalDeclarations],
     externalDeclarations: imported.externalDeclarations,
     importedSymbols: imported.importedSymbols,
@@ -108,6 +104,12 @@ async function transpileSource(
     ...(project?.jsxFactory ? { jsxFactory: project.jsxFactory } : {}),
     ...(project?.jsxFragmentFactory ? { jsxFragmentFactory: project.jsxFragmentFactory } : {})
   });
+  if (result.errors.length > 0) {
+    printDiagnostics(result.errors, result.diagnostics, sourcePath);
+    throw new DiagnosticError();
+  }
+  for (const warning of result.warnings) console.warn(`warning: ${warning}`);
+  return result;
 }
 
 async function executeCompiled(
@@ -144,16 +146,6 @@ async function executeCompiled(
       console.warn(`warning: ${warning}`);
     }
   }
-}
-
-async function compileTestSource(source: string, testFile: string, outputFile: string): Promise<string> {
-  const result = await transpileSource(source, testFile, "conservative", outputFile);
-  if (result.errors.length > 0) {
-    printDiagnostics(result.errors, result.diagnostics, testFile);
-    throw new DiagnosticError();
-  }
-  for (const warning of result.warnings) console.warn(`warning: ${warning}`);
-  return result.code;
 }
 
 async function printTokens(input: string): Promise<void> {
@@ -348,10 +340,11 @@ function createProgram(): Command {
   const testCommand = program.command("test");
   testCommand.description(`Run .test${LANGUAGE_FILE_EXTENSION} files and forward Node test flags such as --test-reporter dot`);
   testCommand.allowUnknownOption(true);
+  testCommand.option("--compile-out <path>", "Compile one test to a debuggable .mjs file without running it");
   testCommand.argument("[paths...]", "Test files or directories", []);
-  testCommand.actionStrings(async (args: string[]): Promise<void> => {
+  testCommand.actionStrings(async (args: string[], opts): Promise<void> => {
     const { runTests } = await import("./testRunner");
-    await runTests(args, compileTestSource);
+    await runTests(args, compileTestSource, opts["compileOut"]);
   });
 
   const tokensCommand = program.command("tokens");

@@ -11,9 +11,17 @@ export function block(e: Emitter, statement: BlockStatement): string {
   if (statement.body.length === 0) {
     return "{}";
   }
-  return withVariableDelegateScope(e, statement.body, (e) => `{
-${statement.body.map((child) => statementCode(e, child)).join("\n")}
-}`);
+  return withVariableDelegateScope(e, statement.body, (e) => {
+    const body = statement.body.map((child) => {
+      if (!e.blockStatements) return statementCode(e, child);
+      // Reserve the slot before emitting any nested blocks to keep source order.
+      const pair = { statement: child, emitted: "" };
+      e.blockStatements.push(pair);
+      pair.emitted = statementCode(e, child);
+      return pair.emitted;
+    });
+    return `{\n${body.join("\n")}\n}`;
+  });
 }
 
 function emitForIteratorHeader(e: Emitter, iterator: ForStatement["iterator"]): string {

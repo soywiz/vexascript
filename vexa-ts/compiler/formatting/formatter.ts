@@ -2538,15 +2538,25 @@ class AstFormatter {
 
 export function formatSource(source: string): string {
   try {
-    // Template literals are expanded into concatenation by the tokenizer,
-    // losing their original structure. Fall back to legacy for any source
-    // that contains backticks.
-    if (source.includes('`')) return formatSourceLegacy(source);
     const { ast, tokenizeError, fatalError, parserIssues } = parseSource(source);
     if (tokenizeError || fatalError || !ast
       || (parserIssues?.length ?? 0) > 0
       || (ast.body.length === 0 && source.trim().length > 0)) {
       return formatSourceLegacy(source);
+    }
+    // Only expression templates lose their structure during tokenization.
+    // Type aliases retain the canonical template, including mapped keys.
+    if (source.includes('`')) {
+      let next = source.indexOf('`');
+      for (const statement of ast.body) {
+        if (statement.kind !== NodeKind.TypeAliasStatement) continue;
+        const type = (statement as TypeAliasStatement).targetType as Node;
+        const begin = ftok(type), end = ltok(type);
+        if (begin && end && next >= begin.range.start.offset - 1 && next <= end.range.end.offset) {
+          next = source.indexOf('`', end.range.end.offset + (source[end.range.end.offset] === '`' ? 1 : 0));
+        }
+      }
+      if (next !== -1) return formatSourceLegacy(source);
     }
     return new AstFormatter(source).format(ast);
   } catch {

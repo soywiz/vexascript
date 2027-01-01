@@ -11,11 +11,12 @@ import (
 )
 
 type InvocationSignature struct {
-	Name       string
-	Parameters []string
-	ReturnType string
-	Comments   []lexer.Comment
-	Selected   bool
+	Name           string
+	Parameters     []string
+	TypeParameters []*syntax.TypeParameter
+	ReturnType     string
+	Comments       []lexer.Comment
+	Selected       bool
 }
 
 func (r *Result) InvocationSignatures(call *syntax.Call) []InvocationSignature {
@@ -52,7 +53,7 @@ func (r *Result) InvocationSignatures(call *syntax.Call) []InvocationSignature {
 	if caller == nil {
 		return nil
 	}
-	if signatures := r.importedInvocationSignatures(call.Callee, caller); len(signatures) > 0 {
+	if signatures := r.importedInvocationSignatures(call.Callee, caller, false); len(signatures) > 0 {
 		return signatures
 	}
 	signature, origin := r.callSignature(call.Callee, caller)
@@ -109,19 +110,59 @@ func (r *Result) InvocationSignatures(call *syntax.Call) []InvocationSignature {
 	return []InvocationSignature{invocationSignature(name.Name, signature, origin, comments)}
 }
 
-func (r *Result) importedInvocationSignatures(callee syntax.Node, caller *scope) []InvocationSignature {
-	item, _ := r.importedCalleeType(callee, caller)
+func (r *Result) importedInvocationSignatures(callee syntax.Node, caller *scope, hover bool) []InvocationSignature {
+	item, owner := r.importedCalleeType(callee, caller)
 	var signatures []InvocationSignature
 	for _, declaration := range item.AmbientSignatures {
 		signatures = append(signatures, invocationSignature(declaration.Name.Name, genericSignatureOf(declaration), nil, declaration.Comments))
 	}
+	identifier, named := callee.(*syntax.Identifier)
+	function, source := item.Declaration.(*syntax.Function)
+	if len(signatures) != 0 || !named || !source || item.PackageDependency {
+		return signatures
+	}
+	binding := r.Bindings[identifier]
+	origin := owner.importScope(item)
+	if overloads := r.overloads[binding]; len(overloads) != 0 {
+		for _, overload := range overloads {
+			signatures = append(signatures, projectSignature(binding.Name.Name, overload.Function, "unknown", origin, hover))
+		}
+	} else {
+		signatures = append(signatures, projectSignature(binding.Name.Name, function, binding.Type, origin, hover))
+	}
 	return signatures
 }
 
-// ImportedFunctionSignatures returns the ambient overloads visible at a named import or use.
+// Project imports carry the inferred result separately from the source
+// declaration. Resolve aliases in that declaration's scope, not the consumer.
+func projectSignature(name string, function *syntax.Function, inferred string, origin *scope, hover bool) InvocationSignature {
+	label := func(annotation *syntax.Identifier) string {
+		text := typeName(annotation, "unknown")
+		if resolved := origin.resolveType(text); primitiveAssignmentType(resolved) {
+			return optionalTypeLabel(resolved)
+		}
+		return text
+	}
+	result := InvocationSignature{Name: name, TypeParameters: function.TypeParameters, Comments: function.Comments, ReturnType: inferred}
+	if function.ReturnType != nil {
+		result.ReturnType = callableResult(label(function.ReturnType), function.Async || function.Sync, function.Generator)
+	}
+	for _, parameter := range syntax.ValueParameters(function.Parameters) {
+		key, value := strings.TrimSuffix(parameterLabel(parameter), "?"), label(parameter.TypeAnnotation)
+		if hover {
+			if bare, optional := strings.CutSuffix(value, "?"); optional {
+				value = bare + " | undefined"
+			}
+		}
+		result.Parameters = append(result.Parameters, key+": "+value)
+	}
+	return result
+}
+
+// ImportedFunctionSignatures returns the signatures visible at a named import or use.
 func (r *Result) ImportedFunctionSignatures(identifier *syntax.Identifier) []InvocationSignature {
 	if origin := r.lexicalScope(identifier.Range.Start.Offset); origin != nil {
-		return r.importedInvocationSignatures(identifier, origin)
+		return r.importedInvocationSignatures(identifier, origin, true)
 	}
 	return nil
 }
@@ -342,6 +383,9 @@ func (r *Result) InlayParameters(node syntax.Node) []string {
 	switch n := node.(type) {
 	case *syntax.Call:
 		callee, args = n.Callee, n.Args
+		if binding := r.Bindings[calleeIdentifier(callee)]; binding != nil && len(r.ImportedOverloads[binding.Name]) != 0 {
+			return nil
+		}
 	case *syntax.New:
 		callee, args = n.Callee, n.Args
 	default:

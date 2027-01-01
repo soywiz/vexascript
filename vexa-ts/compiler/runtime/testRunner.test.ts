@@ -1,5 +1,6 @@
 import { describe, expect, it, join, mkdir, mkdtemp, tmpdir, writeFile } from "../test/expect";
-import { discoverTests, prependTestTypeDeclarations, testRuntimeImports } from "../../cli/testRunner";
+import { discoverTests, testRuntimeImports } from "../../cli/testRunner";
+import { testTypeDeclarations } from "./testDeclarations";
 import { transpile } from "./transpile";
 
 describe("VexaScript test runner", () => {
@@ -20,35 +21,28 @@ describe("VexaScript test runner", () => {
     expect(await discoverTests([dir, beta, dir])).toEqual([alpha, beta]);
   });
 
-  it("embeds Node test typings in each generated test module", () => {
-    const source = prependTestTypeDeclarations("test(\"arithmetic\") { assert(1 + 1 == 2) }");
-    expect(source).toContain("interface VexaTestContext");
-    expect(source).toContain("declare fun test(name: string");
-    expect(source).toContain("declare fun assert(condition: boolean");
-    expect(source).toContain('test("arithmetic")');
-  });
-
   it("does not inject runtime bindings already supplied by the test module", () => {
-    const source = prependTestTypeDeclarations(`import { test } from "node:test"
+    const source = `import { test } from "node:test"
 import { assert } from "node:assert"
 
-test("works") { assert(true) }`);
+test("works") { assert(true) }`;
 
     expect(testRuntimeImports(source)).toBe("");
-    expect(testRuntimeImports(prependTestTypeDeclarations('test("works") { assert(true) }'))).toBe(
+    expect(testRuntimeImports('test("works") { assert(true) }')).toBe(
       'import test from "node:test";\nimport assert from "node:assert/strict";'
     );
   });
 
   it("type-checks named tests and rejects invalid assert conditions", () => {
-    const valid = transpile(prependTestTypeDeclarations(`test("arithmetic") {
+    const valid = transpile(`test("arithmetic") {
   assert(1 + 1 == 2)
-}`));
+}`, { ambientDeclarations: testTypeDeclarations() });
     expect(valid.errors).toEqual([]);
 
-    const invalid = transpile(prependTestTypeDeclarations(`test("invalid") {
+    const invalid = transpile(`test("invalid") {
   assert("not a boolean")
-}`));
+}`, { ambientDeclarations: testTypeDeclarations() });
     expect(invalid.errors.some((error) => error.includes("expected to be 'boolean'") || error.includes("expected 'boolean'"))).toBe(true);
+    expect(invalid.diagnostics[0]?.line).toBe(2);
   });
 });

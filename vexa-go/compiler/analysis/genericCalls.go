@@ -299,7 +299,9 @@ func inferCallParameter(pattern string, value typeMember, arguments map[string]t
 		return
 	}
 	formal := typeMember{name: pattern, scope: origin}
-	fields, known := formal.record(make(map[aliasReference]bool))
+	// Other parts of an intersection may depend on the very arguments
+	// being inferred. Use known fields as evidence, never as exclusions.
+	fields, known := formal.recordShape(make(map[aliasReference]bool), recordForCompletion)
 	if !known {
 		return
 	}
@@ -309,7 +311,12 @@ func inferCallParameter(pattern string, value typeMember, arguments map[string]t
 			continue
 		}
 		supplied, callable := callableValueSignature(actual.member)
-		if !callable || supplied.returnType.Name == "unknown" || supplied.returnType.Name == "any" {
+		if !callable {
+			expected := field.member.scope.substituteArguments(field.member.name, make(map[aliasReference]bool))
+			inferCallArgument(expected, actual.member, arguments)
+			continue
+		}
+		if supplied.returnType.Name == "unknown" || supplied.returnType.Name == "any" {
 			continue
 		}
 		required := genericSignatureOf(field.member.method)
@@ -619,6 +626,11 @@ func (r *Result) callSignature(node syntax.Node, s *scope) (genericSignature, *s
 		}
 	}
 	if member := r.typeMembers[node]; member.scope != nil {
+		// Expanding a function property's return type here would move its
+		// caller-supplied type arguments into the declaration's lexical scope.
+		if signature, valid := callableSignatureFromText(member.name); valid {
+			return signature, member.scope
+		}
 		if signature, valid := callableValueSignature(member); valid {
 			return signature, member.scope
 		}

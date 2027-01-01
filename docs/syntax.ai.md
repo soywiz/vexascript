@@ -204,6 +204,10 @@ For a generator declared as `Iterable<T>`, validate the yielded values against `
 
 Enum integer constants may omit `i`. Implicit members increment the last value,
 including after a negative or computed constant.
+Substitute generic template parameters only inside interpolations. Expand
+finite literal unions. Preserve string literals in mapped keys intersected
+with `string` on either side. After a discriminant check, access fields
+of the selected variant only.
 A constant numeric enum can supply numeric keys in a mapped type. A tuple must provide a compatible value at each required index.
 
 `typeof value === "object"` narrows `unknown` to `object | null`. A separate guard can remove `null`.

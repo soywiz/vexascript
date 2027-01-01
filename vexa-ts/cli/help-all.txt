@@ -14,7 +14,7 @@ Commands:
   bundle [options] [input]  Bundle a VexaScript entry file, or build a configured project directory
   serve [options] [dir]  Serve a static folder, inject the bundle into HTML, and live-reload on bundle changes
   run [options] <input>  Transpile and run a VexaScript file with Node.js or Deno
-  test [paths...]  Run .test.vx files and forward Node test flags such as --test-reporter dot
+  test [options] [paths...]  Run .test.vx files and forward Node test flags such as --test-reporter dot
   tokens <input>  Show file tokens
   ast <input>  Show simplified AST
   format [options] <input>  Format a VexaScript file

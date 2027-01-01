@@ -1,0 +1,7 @@
+type Numeric = number
+interface Options { key: string }
+fun scale(value: Numeric, options: Options): number => value
+fun choose(value: number): number => value
+fun choose(value: string): string => value
+fun mode(name: "read" | "write"): string => name
+fun identity<T>(value: T): T => value

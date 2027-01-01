@@ -10,7 +10,7 @@ import {
 import { parseSource } from "compiler/parse";
 import type { ParserOptions } from "compiler/syntax/parser";
 import { formatMessageAtSourceRange } from "compiler/sourceLocations";
-import { sourceMap } from "./jsemit/sourcemap";
+import { appendSourceLines, sourceMap } from "./jsemit/sourcemap";
 import { extname } from "compiler/utils/path";
 import { monotonicNow } from "compiler/utils/time";
 import {
@@ -176,39 +176,6 @@ export function createTranspileRuntimeSeed(
   );
 }
 
-interface SourceLineRange {
-  start: number;
-  end: number;
-}
-
-interface EmittedStatementSegment {
-  statement: Statement;
-  emitted: string;
-}
-
-function sourceLineRangeForStatement(statement: Statement): SourceLineRange {
-  const start = statement.firstToken?.range.start.line ?? 0;
-  const end = statement.lastToken?.range.end.line ?? start;
-  return { start, end: Math.max(start, end) };
-}
-
-function sourceLinesForEmittedStatement(statement: Statement, emittedStatement: string): number[] {
-  const lineCount: number = emittedStatement.length === 0 ? 0 : emittedStatement.split("\n").length;
-  if (lineCount <= 0) {
-    return [];
-  }
-
-  const range = sourceLineRangeForStatement(statement);
-  const start: number = range.start;
-  const end: number = range.end;
-  const span: number = end - start;
-  const lines: number[] = [];
-  for (let i = 0; i < lineCount; i += 1) {
-    lines.push(start + Math.min(i, span));
-  }
-  return lines;
-}
-
 function emitProgramStatementSegments(
   program: Program,
   expressionTypes: ReadonlyMap<Node, AnalysisType>,
@@ -220,8 +187,9 @@ function emitProgramStatementSegments(
   baseRuntimeSeed?: ReturnType<typeof createEmitProgramRuntimeSeed>,
   implicitReceiverExtensionIdentifiers: ReadonlyMap<Node, string> = new Map(),
   asyncForStatements: ReadonlySet<Node> = new Set(),
-  receiverLambdas: ReadonlyMap<Node, ReceiverLambdaInfo> = new Map()
-): EmittedStatementSegment[] {
+  receiverLambdas: ReadonlyMap<Node, ReceiverLambdaInfo> = new Map(),
+  emitSourceMap = false
+): EmittedProgramStatement[] {
   const runtimeContext = createEmitProgramRuntimeContext(contextProgram, expressionTypes, emitOptions, baseRuntimeSeed);
   return emitProgramStatementPairs(
     program,
@@ -233,27 +201,32 @@ function emitProgramStatementSegments(
     staticImplicitReceiverIdentifiers,
     implicitReceiverExtensionIdentifiers,
     asyncForStatements,
-    receiverLambdas
+    receiverLambdas,
+    emitSourceMap
   ).filter((pair: EmittedProgramStatement): boolean => pair.emitted.trim() !== "");
 }
 
-function emitSegmentsWithSourceLineOffsets(segments: EmittedStatementSegment[]): string {
+function emitSegments(segments: EmittedProgramStatement[], preserveOffsets: boolean, sourceLines?: number[]): string {
   const lines: string[] = [];
   let generatedLine = 0;
 
   for (const rawSegment of segments) {
-    const segment = rawSegment as EmittedStatementSegment;
+    const segment = rawSegment as EmittedProgramStatement;
     const statement = segment.statement;
     const emitted = segment.emitted;
     const sourceStartLine = statement.firstToken?.range.start.line ?? generatedLine;
-    while (generatedLine < sourceStartLine) {
+    while (preserveOffsets && generatedLine < sourceStartLine) {
       lines.push("");
+      sourceLines?.push(generatedLine);
       generatedLine += 1;
     }
-
-    const emittedLines = emitted.split("\n");
-    lines.push(...emittedLines);
-    generatedLine += emittedLines.length;
+    lines.push(emitted);
+    if (sourceLines) {
+      appendSourceLines(sourceLines, segment);
+      generatedLine = sourceLines.length;
+    } else if (preserveOffsets) {
+      generatedLine += emitted.split("\n").length;
+    }
   }
 
   return lines.join("\n");
@@ -448,24 +421,15 @@ export function transpile(source: string, options: TranspileOptions = {}): Trans
     runtimeSeed,
     implicitReceiverExtensionIdentifiers,
     asyncForStatements,
-    artifacts.analysis.getReceiverLambdas()
+    artifacts.analysis.getReceiverLambdas(),
+    emitSourceMap
   );
-  let emittedWithOffsets: string;
-  if (options.preserveSourceLineOffsets) {
-    emittedWithOffsets = emitSegmentsWithSourceLineOffsets(emittedSegments);
-  } else {
-    emittedWithOffsets = emittedSegments.map((segment) => (segment as EmittedStatementSegment).emitted).join("\n");
-  }
+  const sourceLinesByGeneratedLine: number[] = [];
+  const emittedWithOffsets = emitSegments(emittedSegments, !!options.preserveSourceLineOffsets,
+    emitSourceMap ? sourceLinesByGeneratedLine : undefined);
   const emittedCode = options.preserveSourceLineOffsets
     ? ensureTrailingSemicolonPreservingLines(emittedWithOffsets)
     : ensureTrailingSemicolon(emittedWithOffsets);
-  const sourceLinesByGeneratedLine: number[] = [];
-  if (emitSourceMap) {
-    for (const segment of emittedSegments) {
-      const segmentSourceLines = sourceLinesForEmittedStatement(segment.statement, segment.emitted);
-      for (const sourceLine of segmentSourceLines) sourceLinesByGeneratedLine.push(sourceLine);
-    }
-  }
   const jsxRuntimeBinding = automaticJsxRuntimeBinding(artifacts.ast, options);
   const code = [jsxRuntimeBinding, emittedCode]
     .filter((chunk) => chunk.trim().length > 0)
@@ -480,7 +444,7 @@ export function transpile(source: string, options: TranspileOptions = {}): Trans
     diagnostics: [],
     ...(emitSourceMap
       ? {
-          sourceMap: sourceMap(options.sourceFilePath ?? "input.vx", options.outputFilePath ?? "output.js", source,
+          sourceMap: sourceMap(options.sourceFilePath, options.outputFilePath, source,
             code.length ? sourceLinesByGeneratedLine : [])
         }
       : {})

@@ -21,8 +21,7 @@ type OverloadImport struct {
 func (r *Result) declareOverloads(body []syntax.Node, s *scope) {
 	groups := make(map[string][]*syntax.Function)
 	for _, statement := range body {
-		if fn, ok := declaration(statement).(*syntax.Function); ok && fn.ReceiverType == nil &&
-			!fn.Declared && !fn.MissingBody {
+		if fn, ok := declaration(statement).(*syntax.Function); ok && fn.ReceiverType == nil && !fn.Declared {
 			groups[fn.Name.Name] = append(groups[fn.Name.Name], fn)
 		}
 	}
@@ -31,9 +30,28 @@ func (r *Result) declareOverloads(body []syntax.Node, s *scope) {
 			continue
 		}
 		binding := s.names[name]
+		// Signature-only declarations describe the public calls to a single
+		// implementation. Its broader parameter types are private to the body.
+		var implementations, signatures []*syntax.Function
 		for _, fn := range functions {
-			runtime := fn.OverloadName(name)
-			r.OverloadedFunctions[fn] = runtime
+			if fn.MissingBody {
+				signatures = append(signatures, fn)
+			} else {
+				implementations = append(implementations, fn)
+			}
+		}
+		if len(implementations) == 0 {
+			continue
+		}
+		if len(implementations) > 1 {
+			signatures = implementations
+		}
+		for _, fn := range signatures {
+			runtime := ""
+			if !fn.MissingBody {
+				runtime = fn.OverloadName(name)
+				r.OverloadedFunctions[fn] = runtime
+			}
 			result := s.annotationType(fn.ReturnType, "any")
 			r.overloads[binding] = append(r.overloads[binding], Overload{
 				Function: fn, RuntimeName: runtime, Type: callableResult(result, fn.Async || fn.Sync, fn.Generator),
@@ -44,9 +62,11 @@ func (r *Result) declareOverloads(body []syntax.Node, s *scope) {
 
 func (r *Result) bindOverloadImport(binding *Binding, overloads []Overload) {
 	for _, overload := range overloads {
-		local := overload.Function.OverloadName(binding.Name.Name)
-		r.ImportedOverloads[binding.Name] = append(r.ImportedOverloads[binding.Name], OverloadImport{overload.RuntimeName, local})
-		overload.RuntimeName = local
+		if overload.RuntimeName != "" {
+			local := overload.Function.OverloadName(binding.Name.Name)
+			r.ImportedOverloads[binding.Name] = append(r.ImportedOverloads[binding.Name], OverloadImport{overload.RuntimeName, local})
+			overload.RuntimeName = local
+		}
 		r.overloads[binding] = append(r.overloads[binding], overload)
 	}
 }
@@ -54,6 +74,7 @@ func (r *Result) bindOverloadImport(binding *Binding, overloads []Overload) {
 func (r *Result) resolveOverload(binding *Binding, call *syntax.Call, caller *scope) (Overload, bool) {
 	args := call.Args
 	var fallback, widest Overload
+	var arityFallback Overload
 	for _, overload := range r.overloads[binding] {
 		types := overload.Function.TypeParameters
 		if len(call.TypeArguments) > len(types) {
@@ -76,6 +97,10 @@ func (r *Result) resolveOverload(binding *Binding, call *syntax.Call, caller *sc
 			}
 		}
 		if len(args) < required || !rest && len(args) > len(parameters) {
+			if overload.Function.MissingBody && (arityFallback.Function == nil ||
+				len(args) > len(parameters) && r.matchesArguments(parameters, args[:len(parameters)], caller, binding.declaredIn)) {
+				arityFallback = overload
+			}
 			continue
 		}
 		if len(call.TypeArguments) > 0 && len(call.TypeArguments) == len(types) {
@@ -83,9 +108,19 @@ func (r *Result) resolveOverload(binding *Binding, call *syntax.Call, caller *sc
 			if r.matchesArguments(parameters, args, caller, origin) {
 				return overload, true
 			}
+		} else if overload.Function.MissingBody {
+			if fallback.Function == nil {
+				fallback = overload
+			}
+			if r.matchesArguments(parameters, args, caller, binding.declaredIn) {
+				return overload, true
+			}
 		} else if r.matchesOverload(parameters, args) {
 			return overload, true
 		}
+	}
+	if fallback.Function == nil && arityFallback.Function != nil {
+		return arityFallback, false
 	}
 	if fallback.Function == nil {
 		return widest, false
@@ -231,6 +266,9 @@ func (member typeMember) overloads() iter.Seq[syntax.Node] {
 
 // Check arguments only for actual overload groups, after argument analysis.
 func (r *Result) projectedOverload(call *syntax.Call, member typeMember, caller *scope) syntax.Node {
+	if selected := discriminatedMethod(call, member); selected != nil {
+		return selected
+	}
 	matches := func(method syntax.Node) bool {
 		signature := genericSignatureOf(method)
 		return r.matchesAmbientOverload(call, signature.typeParameters, signature.parameters, caller, member.scope)
@@ -246,6 +284,32 @@ func (r *Result) projectedOverload(call *syntax.Call, member typeMember, caller 
 		return previous
 	}
 	return member.method
+}
+
+// A literal discriminator determines the callback's contextual parameters
+// before its body is checked. A broader signature may appear first.
+func discriminatedMethod(call *syntax.Call, member typeMember) syntax.Node {
+	if len(call.Args) < 2 || member.methodOwner == nil {
+		return nil
+	}
+	tag, literal := call.Args[0].(*syntax.Literal)
+	if !literal {
+		return nil
+	}
+	value := argumentLiteralName(tag, literalType(tag))
+	var selected syntax.Node
+	for candidate := range member.overloads() {
+		signature := genericSignatureOf(candidate)
+		if !matchesCallableArity(signature.parameters, len(call.Args)) || len(call.TypeArguments) > len(signature.typeParameters) ||
+			typeName(signature.parameters[0].TypeAnnotation, "") != value {
+			continue
+		}
+		if selected != nil {
+			return nil
+		}
+		selected = candidate
+	}
+	return selected
 }
 
 func (binding *Binding) bindReceiverMethod(method *syntax.Method, receiver *Binding) {
@@ -310,7 +374,7 @@ func (r *Result) objectArgumentContext(call *syntax.Call, index int, caller *sco
 }
 
 func (r *Result) selectedAmbientOverload(call *syntax.Call, caller *scope) (*syntax.Function, *scope) {
-	imported, owner := r.importedCalleeType(call.Callee, caller)
+	imported, owner := r.ambientCallee(call.Callee, caller)
 	if owner == nil || len(imported.AmbientSignatures) < 2 {
 		return nil, nil
 	}
@@ -321,6 +385,22 @@ func (r *Result) selectedAmbientOverload(call *syntax.Call, caller *scope) (*syn
 		}
 	}
 	return nil, nil
+}
+
+// A value annotated with typeof an imported function retains its overload set.
+func (r *Result) ambientCallee(callee syntax.Node, caller *scope) (TypeImport, *scope) {
+	if name, ok := callee.(*syntax.Identifier); ok {
+		if binding := r.Bindings[name]; binding != nil {
+			if query, yes := strings.CutPrefix(binding.member.name, "typeof "); yes {
+				for s := binding.member.scope; s != nil; s = s.parent {
+					if item := s.importedType(query); len(item.AmbientSignatures) > 1 {
+						return item, s
+					}
+				}
+			}
+		}
+	}
+	return r.importedCalleeType(callee, caller)
 }
 
 func (r *Result) matchesAmbientOverload(call *syntax.Call, types []*syntax.TypeParameter, parameters []*syntax.Parameter, caller, origin *scope) bool {
@@ -351,7 +431,27 @@ func (r *Result) matchesArguments(parameters []*syntax.Parameter, args []syntax.
 		if parameter.Rest {
 			expected = strings.TrimSuffix(expected, "[]")
 		}
-		if !r.annotatedAssignable(argument, r.Types[argument], caller, (typeMember{name: expected, scope: origin}).comparisonType()) {
+		target := typeMember{name: expected, scope: origin}
+		if object := objectLiteralForExpression(argument); object != nil {
+			source := r.inferObjectLiteralType(object, caller, true)
+			matched, checked := false, false
+			for _, branch := range target.unionAlternatives(make(map[aliasReference]bool)) {
+				if compatible, known := r.assignObjectLiteral(source, branch, nil); known {
+					checked = true
+					if compatible {
+						matched = true
+						break
+					}
+				}
+			}
+			if checked {
+				if !matched {
+					return false
+				}
+				continue
+			}
+		}
+		if !r.annotatedAssignable(argument, r.Types[argument], caller, target.comparisonType()) {
 			return false
 		}
 	}

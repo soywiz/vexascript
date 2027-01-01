@@ -59,6 +59,11 @@ func (p *parser) exportStatement(start lexer.Position) *Export {
 		alias := p.identifier()
 		p.expect("=")
 		local := p.identifier()
+		for p.take(".") {
+			part := p.identifier()
+			local.Name += "." + part.Name
+			local.Range.End = part.Range.End
+		}
 		p.endStatement()
 		node.Specifiers = &[]*ExportBinding{{
 			Base: p.location(ExportSpecifier, alias.Range.Start), Exported: alias, Local: local,

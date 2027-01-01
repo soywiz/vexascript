@@ -1,0 +1,7 @@
+@WORK@/main.vx:5:5 - error MYL2004: Property 'typo' does not exist on type 'Box'
+5 box.typo
+      ~~~~
+@WORK@/main.vx:9:9 - error MYL2004: Property 'typo' does not exist on type 'Box?'
+9   item?.typo
+          ~~~~
+Compilation failed for @WORK@/main.vx

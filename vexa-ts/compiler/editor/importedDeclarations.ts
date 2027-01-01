@@ -2691,10 +2691,11 @@ function collectNodeModuleNamespaceExportedProperties(
 }
 
 function resolveNodeModuleDefaultImportType(
-  declarations: readonly Statement[],
+  typings: NodeModuleTypings,
   defaultExportName: string,
   resolvingImportTypes: Set<string> = new Set()
 ): AnalysisType {
+  const { declarations } = typings;
   const resolutionCache = getNodeModuleResolutionCache(declarations);
   const cached = resolutionCache.defaultImportTypes.get(defaultExportName);
   if (cached) {
@@ -2714,7 +2715,18 @@ function resolveNodeModuleDefaultImportType(
       return resolved;
     }
   }
-  const resolved = callableExport ?? exportType;
+  // A UMD package can declare its public module object with `export as
+  // namespace`. Supporting imports and private declarations stay private.
+  const umd = !callableExport && typings.declarationEntries.some(({ statement, typingsPath }) =>
+    typingsPath === typings.typingsPath && statement instanceof ExportStatement &&
+    statement.namespaceExport && !statement.exportAll
+  );
+  const resolved = umd
+    ? objectTypeWithProperties(collectNodeModuleNamespaceExportedProperties(
+      typings.declarationEntries.filter(entry => entry.statement instanceof ExportStatement &&
+        canBeReexportedFrom(entry, typings.typingsPath)).map(entry => entry.statement)
+    ))
+    : callableExport ?? exportType;
   resolutionCache.defaultImportTypes.set(defaultExportName, resolved);
   return resolved;
 }
@@ -3807,7 +3819,7 @@ async function collectAllImportedDeclarationsUncached(
             : null;
           const defaultImportType = needsDefaultLikeImportType
             ? resolveNodeModuleDefaultImportType(
-              nodeModuleTypings.declarations,
+              nodeModuleTypings,
               nodeModuleTypings.defaultExportName
             )
             : null;

@@ -1,0 +1,2 @@
+type Flat<T> = T extends {value:infer U} ? U : T
+const answer:Flat<{value:number}> = 7

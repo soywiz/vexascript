@@ -54,7 +54,6 @@ import {
 } from "compiler/syntax/operator";
 import { someInFunction, unusedIdentifierName, unwrapExportedDeclaration, walkAst } from "compiler/syntax/traversal";
 
-type Assoc = "left" | "right";
 
 interface RuntimeOverloadInfo {
   typeParameters?: string[];
@@ -85,6 +84,7 @@ export const DEFAULT_JSX_FACTORY = "React.createElement";
 export const DEFAULT_JSX_FRAGMENT_FACTORY = "React.Fragment";
 
 export interface Emitter extends EmitProgramRuntimeContext {
+  blockStatements?: EmittedProgramStatement[];
   extensionThis: boolean;
   extensionReceiverTypeName: string | null;
   lambdaReceiverExpression: string | null;
@@ -968,18 +968,19 @@ export function emitExpression(e: Emitter, expression: Expr, parentPrecedence: n
         const binary = expression as BinaryExpression;
         if (binary.operator === "|>") return pipeline(e, binary);
         const precedence = binaryPrecedence(binary.operator);
-        const assoc: Assoc = binary.operator === "**" ? "right" : "left";
-
+        // A lowered child can bind differently from its source operator
+        // (e.g. Math.imul or a signed integer coercion). Let the child
+        // apply the association rule to its actual emitted precedence.
+        const power = binary.operator === "**";
         const left = runtimeOperand(binary.left);
         const right = runtimeOperand(binary.right);
-        const leftChildNeedsWrap = mixesNullish(binary.operator, left) ||
-          (assoc === "right" && (left instanceof UnaryExpression ||
-            left instanceof BinaryExpression && binaryPrecedence(left.operator) === precedence));
-        const rightChildNeedsWrap = mixesNullish(binary.operator, right) ||
-          (assoc === "left" && right instanceof BinaryExpression && binaryPrecedence(right.operator) === precedence);
-
-        const leftText = wrap(emitExpression(e, binary.left, precedence, "left"), leftChildNeedsWrap);
-        const rightText = wrap(emitExpression(e, binary.right, precedence, "right"), rightChildNeedsWrap);
+        const leftPrecedence = mixesNullish(binary.operator, left) ? PREC_LOGICAL_AND + 1
+          : power && left instanceof UnaryExpression ? PREC_UPDATE
+          : power ? precedence + 1 : precedence;
+        const rightPrecedence = mixesNullish(binary.operator, right) ? PREC_LOGICAL_AND + 1
+          : power ? precedence : precedence + 1;
+        const leftText = emitExpression(e, binary.left, leftPrecedence, "left");
+        const rightText = emitExpression(e, binary.right, rightPrecedence, "right");
         const operatorMethod = resolveOperatorMethod(e, binary);
         if (operatorMethod) {
           return operatorCallText(operatorMethod, leftText, rightText);
@@ -1786,7 +1787,7 @@ export function createEmitProgramRuntimeSeed(
         javaScriptImplementations.set(fn.name.name, { template: fn.jsInline, parameters: fn.parameters });
       }
       if (!fn.receiverType) {
-        if (!fn.declared && (includeOverload?.(statement) ?? true)) {
+        if (!fn.declared && !fn.missingBody && (includeOverload?.(statement) ?? true)) {
           appendMapArrayValue(overloadBuckets, fn.name.name, fn);
         }
         if (!callableDeclarations.has(fn.name.name)) {
@@ -1922,13 +1923,12 @@ function distinctRuntimeOverloads(name: string, functions: readonly FunctionStat
   const overloads = new Map<string, RuntimeOverloadInfo>();
   for (const fn of functions) {
     const emittedName = overloadName(name, fn.parameters);
-    const existing = overloads.get(emittedName);
-    if (!existing || !existing.hasBody && fn.missingBody !== true) {
+    if (!overloads.has(emittedName)) {
       overloads.set(emittedName, {
         emittedName,
         typeParameters: (fn.typeParameters ?? []).map(parameter => parameter.name.name),
         parameterTypes: visibleParameterTypeNames(fn.parameters),
-        hasBody: fn.missingBody !== true,
+        hasBody: true,
         rest: fn.parameters.some((parameter) => parameter.rest === true)
       });
     }
@@ -2158,6 +2158,7 @@ export function createEmitProgramRuntimeContext(
 export interface EmittedProgramStatement {
   statement: Statement;
   emitted: string;
+  blockStatements?: EmittedProgramStatement[];
 }
 
 export function emitProgramStatements(
@@ -2228,7 +2229,8 @@ export function emitProgramStatementPairs(
   staticImplicitReceiverIdentifiers?: ReadonlyMap<Node, string>,
   implicitReceiverExtensionIdentifiers?: ReadonlyMap<Node, string>,
   asyncForStatements?: ReadonlySet<Node>,
-  receiverLambdas?: ReadonlyMap<Node, ReceiverLambdaInfo>
+  receiverLambdas?: ReadonlyMap<Node, ReceiverLambdaInfo>,
+  emitSourceMap = false
 ): EmittedProgramStatement[] {
   const e = newEmitter(
     program, runtimeContext, expressionTypes, implicitReceiverIdentifiers, autoAwaitExpressions,
@@ -2236,10 +2238,11 @@ export function emitProgramStatementPairs(
   );
   const hoisted: string[] | undefined = runtimeContext.moduleFormat === "commonjs" && hasRuntimeImports(program) ? [] : undefined;
   const scope = withVariableDelegateScope(e, program.body, (e) =>
-    withOptionalAssignmentScope<EmittedProgramStatement[]>(e, () => program.body.map((statement): EmittedProgramStatement => ({
-      statement,
-      emitted: withDecoratorRuntime(e, statement, hoisted)
-    })))
+    withOptionalAssignmentScope<EmittedProgramStatement[]>(e, () => program.body.map((statement): EmittedProgramStatement => {
+      if (emitSourceMap) e.blockStatements = [];
+      const emitted = withDecoratorRuntime(e, statement, hoisted);
+      return e.blockStatements ? { statement, emitted, blockStatements: e.blockStatements } : { statement, emitted };
+    }))
   );
   const emittedStatements = scope.result;
   const first = emittedStatements.find(pair => pair.emitted !== "");

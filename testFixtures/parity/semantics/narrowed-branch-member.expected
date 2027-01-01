@@ -1,0 +1,12 @@
+[
+  {
+    "message": "Property 'b' does not exist on type '{ tag: \"a\", a: number }'",
+    "line": 4,
+    "column": 19
+  },
+  {
+    "message": "Property 'a' does not exist on type '{ tag: \"b\", b: string }'",
+    "line": 7,
+    "column": 20
+  }
+]

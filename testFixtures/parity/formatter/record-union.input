@@ -1,0 +1,2 @@
+type Pair={x?:number}|{y:number}
+function id<T>(v:{item:T}):T{return v.item}

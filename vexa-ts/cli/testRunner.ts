@@ -1,9 +1,9 @@
 import TEST_FLAGS_WITH_VALUES from "./test-flags.txt?text";
-import { runCommandCapture } from "./io";
+import { inlineSourceMap, runCommandCapture } from "./io";
 import { vfs } from "../compiler/vfs";
 import { readdir, stat } from "node:fs/promises";
-import TEST_TYPE_SOURCE from "./test-declarations.txt?text";
 import { ImportStatement } from "../compiler/syntax/ast";
+import type { TranspileResult } from "../compiler/runtime/transpile";
 import { LANGUAGE_FILE_EXTENSION } from "../compiler/language";
 import { parseSource } from "../compiler/parse";
 import { resolve } from "../compiler/utils/path";
@@ -11,10 +11,6 @@ import { resolve } from "../compiler/utils/path";
 const testFlagsWithValues = new Set(TEST_FLAGS_WITH_VALUES.trim().split(/\s+/));
 const IGNORED_TEST_DIRECTORIES = new Set([".git", "dist", "node_modules"]);
 const TEST_FILE_SUFFIX = `.test${LANGUAGE_FILE_EXTENSION}`;
-
-export function prependTestTypeDeclarations(source: string): string {
-  return TEST_TYPE_SOURCE.trimEnd() + "\n" + source;
-}
 
 export function testRuntimeImports(source: string): string {
   const importedNames = new Set<string>();
@@ -89,9 +85,14 @@ async function discoverDirectoryTests(resolvedPath: string): Promise<string[]> {
 
 export async function runTests(
   args: string[],
-  compile: (source: string, testFile: string, outputFile: string) => Promise<string>
+  compile: (source: string, testFile: string, outputFile: string) => Promise<TranspileResult>,
+  compileOut?: string
 ): Promise<void> {
   const { roots, flags } = splitTestArguments(args);
+  if (compileOut !== undefined && (roots.length !== 1 || !roots[0]?.endsWith(TEST_FILE_SUFFIX) ||
+      flags.length > 0 || !compileOut.endsWith(".mjs"))) {
+    throw new Error("--compile-out requires one .test.vx file, a .mjs output and no Node options");
+  }
   const testFiles = await discoverTests(roots);
   if (testFiles.length === 0) {
     throw new Error("No .test.vx files found");
@@ -100,17 +101,19 @@ export async function runTests(
   const outputFiles: string[] = [];
   try {
     for (const [index, testFile] of testFiles.entries()) {
-      const outputFile = `${testFile}.vexa-test-${process.pid}-${index}.mjs`;
-      outputFiles.push(outputFile);
-      const source = prependTestTypeDeclarations(await vfs().readFile(testFile));
-      const code = await compile(source, testFile, outputFile);
+      const outputFile = compileOut ? resolve(compileOut) : `${testFile}.vexa-test-${process.pid}-${index}.mjs`;
+      if (!compileOut) outputFiles.push(outputFile);
+      const source = await vfs().readFile(testFile);
+      const { code, sourceMap } = await compile(source, testFile, outputFile);
+      // ESM imports are hoisted. Append them so generated line offsets stay intact.
       const imports = testRuntimeImports(source);
-      await vfs().writeFile(outputFile, `${imports}${imports ? "\n" : ""}${code}\n//# sourceURL=${testFile}`);
+      await vfs().writeFile(outputFile, `${code}\n${imports}${inlineSourceMap(sourceMap)}`);
     }
+    if (compileOut) return;
 
     const nodeEnvironment = { ...process.env };
     delete nodeEnvironment["NODE_TEST_CONTEXT"];
-    const result = await runCommandCapture("node", ["--test", ...flags, ...outputFiles], {
+    const result = await runCommandCapture("node", ["--enable-source-maps", "--test", ...flags, ...outputFiles], {
       cwd: process.cwd(),
       env: nodeEnvironment
     });

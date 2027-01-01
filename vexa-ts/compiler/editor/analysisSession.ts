@@ -15,6 +15,7 @@ import {
 } from "compiler/modulegraph/importedSymbols";
 import { monotonicNow } from "compiler/utils/time";
 import { extname } from "compiler/utils/path";
+import { testTypeDeclarations } from "compiler/runtime/testDeclarations";
 
 export interface DeclarationLocation {
   filePath: string;
@@ -311,7 +312,11 @@ export class AnalysisSessionCache {
           build
         })
       : undefined;
-    const session = analyzeParsedSource(source, parsed, { ...resolved, ...(profile ? { profile } : {}) });
+    const options: AnalysisSessionOptions = { ...resolved, ...(profile ? { profile } : {}) };
+    if (document.uri.endsWith(".test.vx")) {
+      options.ambientDeclarations = [...(options.ambientDeclarations ?? []), ...testTypeDeclarations()];
+    }
+    const session = analyzeParsedSource(source, parsed, options);
     observer?.({
       uri: document.uri,
       version: document.version,

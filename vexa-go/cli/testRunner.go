@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"io"
@@ -18,13 +19,29 @@ import (
 
 var testFlagsWithValues = strings.Fields(vexascript.TestFlagsWithValues)
 
-func splitTestArguments(args []string) (roots, flags []string) {
+func splitTestArguments(args []string) (roots, flags []string, output string, err error) {
 	separator := slices.Index(args, "--")
 	if separator >= 0 {
 		args = slices.Delete(slices.Clone(args), separator, separator+1)
 	}
 	for index := 0; index < len(args); index++ {
 		arg := args[index]
+		if separator < 0 || index < separator {
+			if arg == "--compile-out" {
+				index++
+				if index >= len(args) {
+					return nil, nil, "", errors.New("Option '--compile-out' expects a value")
+				}
+				arg += "=" + args[index]
+			}
+			if value, ok := strings.CutPrefix(arg, "--compile-out="); ok {
+				output, err = filepath.Abs(value)
+				if err != nil {
+					return
+				}
+				continue
+			}
+		}
 		if !strings.HasPrefix(arg, "-") {
 			roots = append(roots, arg)
 			continue
@@ -92,7 +109,14 @@ func discoverDirectoryTests(directory string) ([]string, error) {
 }
 
 func runTests(args []string, out, errOut io.Writer) error {
-	roots, flags := splitTestArguments(args)
+	roots, flags, compileOut, err := splitTestArguments(args)
+	if err != nil {
+		return err
+	}
+	if compileOut != "" && (len(roots) != 1 || !strings.HasSuffix(roots[0], ".test.vx") ||
+		len(flags) > 0 || !strings.HasSuffix(compileOut, ".mjs")) {
+		return errors.New("--compile-out requires one .test.vx file, a .mjs output and no Node options")
+	}
 	files, err := discoverTests(roots)
 	if err != nil {
 		return err
@@ -106,28 +130,39 @@ func runTests(args []string, out, errOut io.Writer) error {
 			_ = os.Remove(filename)
 		}
 	}()
-	prefix := strings.TrimRight(vexascript.TestDeclarations, "\r\n") + "\n"
 	for index, path := range files {
-		file, err := compileFile(path, true, errOut, prefix)
+		file, err := compileFile(path, true, errOut, true)
 		if err != nil {
 			return err
 		}
 		options := compilerOptions(path, nil)
 		options.Conservative = true
-		options.PreserveSourceLineOffsets = true
+		options.EmitSourceMap = true
 		emitted, err := jsemit.Emit(file.program, file.analysis, options)
 		if err != nil {
 			return err
 		}
-		filename := fmt.Sprintf("%s.vexa-test-%d-%d.mjs", path, os.Getpid(), index)
-		compiledFiles = append(compiledFiles, filename)
-		code := testRuntimeImports(file.program) + emitted.Code + "\n//# sourceURL=" + filepath.ToSlash(path)
+		filename := compileOut
+		if filename == "" {
+			filename = fmt.Sprintf("%s.vexa-test-%d-%d.mjs", path, os.Getpid(), index)
+			compiledFiles = append(compiledFiles, filename)
+		}
+		sourceMap, err := emitted.SourceMap(path, filename, file.source)
+		if err != nil {
+			return err
+		}
+		// ESM imports are hoisted. Append them so generated line offsets stay intact.
+		code := emitted.Code + "\n" + strings.TrimSuffix(testRuntimeImports(file.program), "\n") +
+			"\n//# sourceMappingURL=data:application/json;base64," + base64.StdEncoding.EncodeToString(sourceMap)
 		if err := os.WriteFile(filename, []byte(code), 0o666); err != nil {
 			return err
 		}
 		printWarnings(errOut, file.warnings)
 	}
-	nodeArgs := append([]string{"--test"}, flags...)
+	if compileOut != "" {
+		return nil
+	}
+	nodeArgs := append([]string{"--enable-source-maps", "--test"}, flags...)
 	command := exec.Command("node", append(nodeArgs, compiledFiles...)...)
 	for _, variable := range os.Environ() {
 		if !strings.HasPrefix(variable, "NODE_TEST_CONTEXT=") {

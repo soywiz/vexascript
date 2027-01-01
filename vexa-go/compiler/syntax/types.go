@@ -60,6 +60,9 @@ func (p *parser) typeTextWithOptions(conditional, nullable bool) string {
 
 	for p.take("|") {
 	}
+	if p.declarationFile {
+		p.take("&")
+	}
 	var text string
 	switch {
 	case p.take("readonly"):

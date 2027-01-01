@@ -148,6 +148,11 @@ func (r *Result) statement(node syntax.Node, s *scope) {
 				binding.member = r.typeMembers[node.Initializer]
 				if node.DeclarationKind == "const" || node.DeclarationKind == "val" {
 					binding.constantLiteral = r.primitiveLiteral(node.Initializer, inferred)
+					if alias, ok := node.Initializer.(*syntax.Identifier); ok {
+						if signatures := r.overloads[r.Bindings[alias]]; len(signatures) != 0 && signatures[0].Function.MissingBody {
+							r.overloads[binding], binding.overloaded = signatures, true
+						}
+					}
 				}
 			}
 		} else if binding, ok := node.Name.(*syntax.ObjectBinding); ok {

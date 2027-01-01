@@ -1,0 +1,11 @@
+import { scale as measure, choose, mode, identity } from "./library"
+type Numeric = string
+measure(1, { key: "valid" })
+measure("invalid", { key: "valid" })
+measure(options: { key: "valid" }, value: false)
+measure(1)
+choose(2)
+choose("ok")
+mode("read")
+mode("missing")
+identity<number>("bad")

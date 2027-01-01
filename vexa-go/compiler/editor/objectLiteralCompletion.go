@@ -12,7 +12,7 @@ import (
 func (w Workspace) buildContextualObjectLiteralCompletionItems(d *Document, position Position, offset int) []CompletionItem {
 	after := strings.TrimSpace(d.Source[offset:])
 	before := strings.TrimSpace(d.Source[:offset])
-	if d.Program == nil && strings.HasSuffix(before, ":") &&
+	if strings.HasSuffix(before, ":") && d.needsCompletionRecovery(position) &&
 		(strings.HasPrefix(after, "}") || strings.HasPrefix(after, ",")) {
 		d = OpenWithImports(d.URI, d.Source[:offset]+"null"+d.Source[offset:], w.openProgram)
 	}

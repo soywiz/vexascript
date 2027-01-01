@@ -60,6 +60,7 @@ func (doc *Document) AnalyzeWithDeclarations(declarations *modulegraph.EditorDec
 	}
 	doc.Analysis = compiler.CompileParsedSource(doc.Program, compiler.CompileOptions{
 		Path: path, Declarations: declarations, OpenProgram: openProgram, TrackScopes: true,
+		Test: strings.HasSuffix(path, ".test.vx"),
 	})
 }
 

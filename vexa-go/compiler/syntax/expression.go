@@ -588,7 +588,7 @@ func (p *parser) primary() Node {
 		base.Kind = StringLiteral
 		return &Literal{Base: base, Value: slices.Clone(token.Value)}
 	default:
-		p.fail("Expected expression")
+		p.fail("Expected a number literal, string literal, identifier, '(', '[' or '{'")
 		return nil
 	}
 }

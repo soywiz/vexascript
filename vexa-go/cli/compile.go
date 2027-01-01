@@ -40,14 +40,14 @@ type emittedDiagnostics struct{}
 
 func (emittedDiagnostics) Error() string { return "Compilation failed" }
 
-func parseFile(path string, stderr io.Writer, sourcePrefix string, deferTokens bool) (*compiled, error) {
+func parseFile(path string, stderr io.Writer, deferTokens bool) (*compiled, error) {
 	file := &compiled{path: path}
 	start := time.Now()
 	source, err := readSource(path)
 	if err != nil {
 		return nil, err
 	}
-	file.source = sourcePrefix + string(source)
+	file.source = string(source)
 	file.phases = append(file.phases, phase{"source-load", time.Since(start)})
 	start = time.Now()
 	mode := compiler.Strict
@@ -67,18 +67,18 @@ func parseFile(path string, stderr io.Writer, sourcePrefix string, deferTokens b
 	return file, nil
 }
 
-func compileFile(path string, check bool, stderr io.Writer, sourcePrefix string) (*compiled, error) {
+func compileFile(path string, check bool, stderr io.Writer, test bool) (*compiled, error) {
 	externalCheck := startTypeScriptCheck(path, check)
 	var parseDiagnostics bytes.Buffer
 	diagnostics := stderr
 	if externalCheck != nil {
 		diagnostics = &parseDiagnostics
 	}
-	file, err := parseFile(path, diagnostics, sourcePrefix, !check)
+	file, err := parseFile(path, diagnostics, !check)
 	if err == nil {
 		start := time.Now()
 		file.analysis = compiler.CompileParsedSource(file.program, compiler.CompileOptions{
-			Path: path, SkipTypeChecks: !check || externalCheck != nil,
+			Path: path, SkipTypeChecks: !check || externalCheck != nil, Test: test,
 		})
 		file.phases = append(file.phases, phase{"analysis", time.Since(start)})
 	}
@@ -217,7 +217,7 @@ func build(command string, args []string, stdout, stderr io.Writer) error {
 	if isBundle {
 		return buildBundle(input, output, options, check, stdout, stderr)
 	}
-	file, err := compileFile(input, check, stderr, "")
+	file, err := compileFile(input, check, stderr, false)
 	if err != nil {
 		return compilationFailure(input, err)
 	}
@@ -303,7 +303,7 @@ func (p *moduleParser) prefetch(filename string) {
 		defer p.workers.Done()
 		defer func() { <-p.slots }()
 		var diagnostics bytes.Buffer
-		file, err := parseFile(filename, &diagnostics, "", p.deferTokens)
+		file, err := parseFile(filename, &diagnostics, p.deferTokens)
 		result <- moduleParseResult{file, diagnostics.String(), err}
 	}()
 }
@@ -317,7 +317,7 @@ func (p *moduleParser) read(filename string, stderr io.Writer) (*compiled, error
 		}
 		return parsed.file, parsed.err
 	}
-	return parseFile(filename, stderr, "", p.deferTokens)
+	return parseFile(filename, stderr, p.deferTokens)
 }
 
 func compileGraph(input string, check bool, stderr io.Writer) (*modulegraph.Graph, []analysis.Issue, error) {
@@ -394,11 +394,12 @@ func compileGraphWithOptions(input string, check bool, options modulegraph.Optio
 func writeCompiledFile(file *compiled, output string, options jsemit.Options, started time.Time, stdout io.Writer) error {
 	start := time.Now()
 	options.RewriteImports = true
+	options.EmitSourceMap = true
 	emitted, err := jsemit.Emit(file.program, file.analysis, options)
 	if err != nil {
 		return err
 	}
-	sourceMap, err := emitted.SourceMap(filepath.Base(file.path), filepath.Base(output), file.source)
+	sourceMap, err := emitted.SourceMap(file.path, output, file.source)
 	if err != nil {
 		return err
 	}
