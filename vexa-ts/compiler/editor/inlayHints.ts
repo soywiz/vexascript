@@ -195,6 +195,8 @@ async function inlayParameters(
   options: ClassResolverOptions
 ): Promise<string[]> {
   const callee = call.callee;
+  const resolution = analysis.getSelectedCallResolution(callee);
+  if (resolution?.isConstructor) return resolution.overload.parameters.map(parameter => parameter.name);
   if (call instanceof CallExpression && (callee instanceof MemberExpression || callee instanceof Identifier)) {
     const member = callee instanceof MemberExpression ? callee : undefined;
     const receiver = member && analysis.getExpressionType(member.object);
@@ -211,7 +213,7 @@ async function inlayParameters(
       }
       if (receiver instanceof UnionType) return [];
     }
-    const selected = analysis.getSelectedCallResolution(callee)?.overload;
+    const selected = resolution?.overload;
     if (selected && !selected.parameters[0]?.receiver) {
       const method = callable instanceof UnionType && (receiver instanceof ArrayType ||
         (receiver instanceof NamedType && receiver.typeArguments?.length));

@@ -607,7 +607,10 @@ val p = Point(1, 2)          // VexaScript
 const p = new Point(1, 2);   // TypeScript equivalent
 ```
 
-`new ClassName(...)` is still valid and accepted.
+For a class imported from TypeScript with overloaded constructors, the
+VexaScript shorthand selects the same signature as `new ClassName(...)`.
+For example, if the class declares separate string and number constructors,
+`Choice(1)` and `new Choice(1)` both use the number constructor.
 
 VexaScript also checks each class-field initializer against its explicit field
 type. Its distinct `int` type rejects every implicit `number` conversion,

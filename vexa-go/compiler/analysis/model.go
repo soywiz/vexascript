@@ -92,6 +92,7 @@ type Result struct {
 	Calls                   []*syntax.Call
 	BaseFactories           map[*syntax.Identifier]*syntax.Call
 	ImplicitConstructors    map[*syntax.Call]bool
+	selectedConstructors    map[syntax.Node]*syntax.Method
 	AutoAwaited             map[syntax.Node]bool
 	AsyncForStatements      map[*syntax.ForEach]bool
 	ReceiverNames           map[*syntax.Identifier]string

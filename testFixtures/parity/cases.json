@@ -1,4 +1,6 @@
 [
+  {"name":"constructor-overload-invalid","args":["build","main.vx","--out","never.js"],"exitCode":1,"setup":[{"source":"inlay-hints/constructors/invalid.vx","destination":"main.vx"},{"source":"inlay-hints/constructors/index.d.ts","destination":"node_modules/paints/index.d.ts"},{"source":"package-class-members/package.json","destination":"node_modules/paints/package.json"}]},
+  {"name":"lsp-inlay-constructors","args":["lsp","--stdio"],"input":"lsp-inlay-constructors.input","protocol":"lsp","setup":[{"source":"inlay-hints/constructors/index.d.ts","destination":"node_modules/paints/index.d.ts"},{"source":"package-class-members/package.json","destination":"node_modules/paints/package.json"}]},
   {"name":"match-subject-collision","args":["ast","match-subject-collision.vx"]},
   {"name":"match-record-narrowing","args":["build","match-record-narrowing.vx"],"exitCode":1},
   {"name":"generic-extension-result","args":["build","generic-extension-result.vx"],"exitCode":1},

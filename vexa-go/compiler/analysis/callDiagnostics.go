@@ -343,6 +343,15 @@ func (r *Result) validateClassConstruction(callee syntax.Node, arguments []synta
 		return
 	}
 	parameters, known := classConstructorParameters(class)
+	if !known {
+		if method := r.selectConstructorOverload(class, arguments, explicit, origin, caller); method != nil {
+			if r.selectedConstructors == nil {
+				r.selectedConstructors = make(map[syntax.Node]*syntax.Method)
+			}
+			r.selectedConstructors[callee] = method
+			parameters, known = method.Parameters, true
+		}
+	}
 	if len(class.TypeParameters) != 0 {
 		r.checkCallConstraints(name, arguments, explicit, parameters, class.TypeParameters, origin, caller)
 		return

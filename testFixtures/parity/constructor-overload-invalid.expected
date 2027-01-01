@@ -1,0 +1,7 @@
+@WORK@/main.vx:2:26 - error MYL2008: Argument 1 of type 'boolean' is not assignable to parameter 'text' of type 'string'
+2 val invalid = new Choice(false)
+                           ~~~~~
+@WORK@/main.vx:2:26 - error MYL2000: Nested type mismatch: expression 'false' is 'boolean' but expected 'string'
+2 val invalid = new Choice(false)
+                           ~~~~~
+Compilation failed for @WORK@/main.vx

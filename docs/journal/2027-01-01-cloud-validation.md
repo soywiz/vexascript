@@ -11,6 +11,10 @@ for the cross-platform packages and comparable compiler timings. The local
 Cloud run shared processor time with other validation jobs and used one
 core for the bootstrap. Use its output to check correctness.
 
+The counts and compiler hash below describe `850d9bf`. A later comparison of
+the actual parameter labels in the installed editor found a discrepancy in
+[overloaded class constructors](2027-01-01-constructor-overloads.md).
+
 ## Compiler and packages
 
 * `VEXA_GO` pointed at the freshly built native CLI throughout `pnpm test`.

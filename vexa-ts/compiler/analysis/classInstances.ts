@@ -1,5 +1,5 @@
 import {
-  type CallExpression, type ClassStatement, FunctionParameter, Identifier, NamedArgument, NewExpression, type TypeParameter
+  type CallExpression, ClassMethodMember, type ClassStatement, FunctionParameter, Identifier, NamedArgument, NewExpression, type TypeParameter
 } from "compiler/syntax/ast";
 import { bindingNameText } from "compiler/syntax/bindingPatterns";
 import { AnalysisSymbol, Scope } from "./model";
@@ -8,6 +8,7 @@ import {
   functionType, isUnknownType, namedType, typeToString
 } from "./types";
 import { classConstructorParameters, reorderNamedArgumentTypes, typeParameterNameList } from "./callParameters";
+import { selectBestConstructorOverload } from "./overloads";
 import { validateCallArguments } from "./callDiagnostics";
 import type { TypeChecker } from "./TypeChecker";
 
@@ -35,7 +36,21 @@ export function inferConstructedType(
     }
   }
 
-  let constructorType = constructorFunctionType(checker, classStatement, scope);
+  const signatures = classStatement.members.filter((member): member is ClassMethodMember =>
+    member instanceof ClassMethodMember && member.name.name === "constructor" && (classStatement.declared || member.missingBody === true)
+  );
+  let selected: ClassMethodMember | undefined;
+  if (signatures.length > 1) {
+    // Keep the surrounding shape of each parameter while comparing candidates.
+    // The chosen signature supplies the evidence for any missing type arguments.
+    const candidates = new Map(substitutions);
+    for (const name of typeParameterNames) {
+      if (!candidates.has(name)) candidates.set(name, UNKNOWN_TYPE);
+    }
+    selected = selectBestConstructorOverload(checker, signatures, newExpression, scope, candidates);
+  }
+  const declaredType = constructorFunctionType(checker, classStatement, scope, new Set(), selected);
+  let constructorType = declaredType;
   if (substitutions.size > 0) {
     constructorType = checker.substituteTypeParameters(constructorType, substitutions) as FunctionType;
   }
@@ -84,10 +99,10 @@ export function inferConstructedType(
     }
   }
 
-  const finalConstructorType = checker.substituteTypeParameters(
-    constructorFunctionType(checker, classStatement, scope),
-    substitutions
-  ) as FunctionType;
+  const finalConstructorType = checker.substituteTypeParameters(declaredType, substitutions) as FunctionType;
+  if (selected) {
+    checker.recordCallResolution(newExpression, declaredType, signatures.indexOf(selected), finalConstructorType, true);
+  }
   const finalArgumentTypes = checker.visitConstructorArgumentsWithContext(newExpression, scope, finalConstructorType);
   validateCallArguments(checker, newExpression, finalConstructorType, finalArgumentTypes);
 
@@ -113,11 +128,12 @@ export function constructorFunctionType(
   checker: TypeChecker,
   classStatement: ClassStatement,
   scope: Scope,
-  derived = new Set<ClassStatement>()
+  derived = new Set<ClassStatement>(),
+  selected?: ClassMethodMember
 ): FunctionType {
   const typeParameterNames = typeParameterNameList(classStatement.typeParameters ?? []);
   return checker.withTypeParametersResult<FunctionType>(typeParameterNames, (): FunctionType => {
-    const declared = classConstructorParameters(classStatement);
+    const declared = selected?.parameters ?? classConstructorParameters(classStatement);
     const parameters: FunctionTypeParameter[] = [];
     const classScope = checker.bound.scopeByNode.get(classStatement);
     for (const parameter of declared ?? []) {

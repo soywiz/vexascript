@@ -510,6 +510,16 @@ interface Labels {
 
 Signature-only overload declarations may be written without a body and are omitted from JavaScript output.
 
+An imported class may declare multiple constructor signatures in a TypeScript
+declaration file. Both `new Palette(...)` and `Palette(...)` select a signature
+using the number and types of the arguments. For example, given
+`constructor(color?: string)` and
+`constructor(red: number, green: number, blue: number)`, the call
+`Palette(1, 2, 3)` uses the second signature. The checker validates the
+arguments against that signature and the editor shows the parameter names
+`red`, `green` and `blue`. A call such as `new Palette(false)` matches neither
+signature and produces a diagnostic.
+
 ### Inline JavaScript implementations
 
 A bodyless function may use `@JsInline` to provide a trusted JavaScript template that is inserted at each direct call site. Parameter identifiers in the template are replaced with the emitted call arguments. When an argument is omitted, its declared default value is used; otherwise it is replaced with `undefined`.

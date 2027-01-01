@@ -31,10 +31,13 @@ func (r *Result) inferConstructedType(node, callee syntax.Node, values []syntax.
 		arguments[parameter.Name.Name] = provided
 	}
 	parameters, known := classConstructorParameters(class)
+	if selected := r.selectedConstructors[callee]; selected != nil {
+		parameters, known = selected.Parameters, true
+	}
 	if known {
 		for i, value := range values {
 			if parameter := callParameter(parameters, value, i); parameter != nil && parameter.TypeAnnotation != nil {
-				inferCallArgument(parameter.TypeAnnotation.Name, r.inferenceType(value, caller), arguments)
+				inferCallParameter(parameter.TypeAnnotation.Name, r.inferenceType(value, caller), arguments, origin)
 			}
 		}
 	}

@@ -139,7 +139,8 @@ export class SelectedCallResolution {
     public callee: Node,
     public overload: FunctionType,
     public overloadIndex: number,
-    public resolvedOverload: FunctionType = overload
+    public resolvedOverload: FunctionType = overload,
+    public isConstructor: boolean = false
   ) {}
 }
 

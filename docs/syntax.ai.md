@@ -165,6 +165,9 @@ function tsStyle(): void {}                              // supported alias
   At a line break, `<T>(...)` and `[key: string]` may start new members.
   Keep type arguments and index suffixes attached to the preceding type
   on the same line, including after `import("./module").Type`.
+- For overloaded class constructors in `.d.ts`, resolve `C(x)` and `new C(x)`
+  by arity and argument types. Use that signature for checks and parameter
+  hints. In `new C<T>(x)`, the type argument belongs to the class.
 - Resolve supplied arguments in the caller's scope and defaults against preceding parameters. For `Pair<A, B, C = A>` instantiated as `Pair<B, number>`, `A` and `C` refer to the caller's `B`.
 - Resolve method type parameters before same-named enclosing parameters.
   Use the initial accumulator type when reducing a collection into another type.

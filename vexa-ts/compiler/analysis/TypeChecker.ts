@@ -3955,15 +3955,7 @@ export class TypeChecker {
                 expectedType
               )
             : this.instantiateFunctionType(bestCallableType, explicitTypeArguments, finalInferenceArgumentTypes, expectedType);
-          if (this.validateTypes && !this.diagnosticsOnly) {
-            this.selectedCallResolutions.set(call.callee, new SelectedCallResolution(
-              call,
-              call.callee,
-              bestCallableType,
-              overloadIndex,
-              instantiatedCalleeType
-            ));
-          }
+          this.recordCallResolution(call, bestCallableType, overloadIndex, instantiatedCalleeType);
           const constraintDiagnosticNode = call.callee instanceof MemberExpression
             ? (call.callee as MemberExpression).property
             : call.callee;
@@ -8315,6 +8307,15 @@ export class TypeChecker {
       }
     }
     return objectTypeWithProperties(properties, propertyOwnerTypeNames);
+  }
+
+  recordCallResolution(call: CallExpression | NewExpression, overload: FunctionType,
+    index: number, resolved: FunctionType, isConstructor = false): void {
+    if (this.validateTypes && !this.diagnosticsOnly) {
+      this.selectedCallResolutions.set(call.callee, new SelectedCallResolution(
+        call, call.callee, overload, index, resolved, isConstructor
+      ));
+    }
   }
 
   private classStatementForNewExpression(newExpression: NewExpression | CallExpression, calleeType: AnalysisType): ClassStatement | undefined {

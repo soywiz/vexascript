@@ -1,4 +1,4 @@
-import { CallExpression, Expr, InterfaceMethodMember, NewExpression } from "compiler/syntax/ast";
+import { type CallableMember, CallExpression, Expr, InterfaceMethodMember, NewExpression } from "compiler/syntax/ast";
 import { bindingNameText } from "compiler/syntax/bindingPatterns";
 import { Scope } from "./model";
 import {
@@ -126,13 +126,15 @@ export function collectInterfaceCallableOverloads(
   return overloads;
 }
 
-export function selectBestConstructorOverload(
+export function selectBestConstructorOverload<T extends CallableMember>(
   checker: TypeChecker,
-  overloads: InterfaceMethodMember[],
+  overloads: T[],
   newExpression: NewExpression | CallExpression,
-  scope?: Scope
-): InterfaceMethodMember {
-  const explicitTypeArgumentCount = newExpression.typeArguments?.length ?? 0;
+  scope?: Scope,
+  classArguments?: Map<string, AnalysisType>
+): T {
+  // Class type arguments belong to the enclosing class, not the method.
+  const explicitTypeArgumentCount = classArguments ? 0 : newExpression.typeArguments?.length ?? 0;
   if (explicitTypeArgumentCount > 0) {
     const candidates = overloads.filter((overload) =>
       (overload.typeParameters?.length ?? 0) >= explicitTypeArgumentCount
@@ -170,11 +172,12 @@ export function selectBestConstructorOverload(
   );
   for (const overload of overloads) {
     const typeParameters = overload.typeParameters ?? [];
-    const typeParamNames = typeParameterNameList(typeParameters);
+    const typeParamNames = classArguments ? [...classArguments.keys()] : typeParameterNameList(typeParameters);
     const constraints = checker.typeParameterConstraintMap(typeParameters, scope);
     const params = overload.parameters.map((parameter) => {
       const type = checker.typeFromAnnotationLooseWithTypeParameters(parameter.typeAnnotation, typeParamNames) ?? UNKNOWN_TYPE;
-      const expected = type instanceof NamedType && typeParamNames.includes(type.name)
+      const expected = classArguments ? checker.substituteTypeParameters(type, classArguments)
+        : type instanceof NamedType && typeParamNames.includes(type.name)
         ? constraints?.get(type.name) ?? UNKNOWN_TYPE
         : type;
       return {

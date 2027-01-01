@@ -413,6 +413,33 @@ func (r *Result) matchesAmbientOverload(call *syntax.Call, types []*syntax.TypeP
 	return r.matchesArguments(parameters, call.Args, caller, origin)
 }
 
+// Choose a public constructor signature at the call site. A broader implementation
+// body must not make an invalid call appear valid.
+func (r *Result) selectConstructorOverload(class *syntax.Class, args []syntax.Node, explicit []*syntax.Identifier, origin, caller *scope) *syntax.Method {
+	var first *syntax.Method
+	for _, member := range class.Members {
+		method, ok := member.(*syntax.Method)
+		if !ok || method.Name.Name != "constructor" || !(class.Declared || method.MissingBody) {
+			continue
+		}
+		if first == nil {
+			first = method
+			if len(class.TypeParameters) > 0 {
+				types := make([]string, len(explicit))
+				for i, arg := range explicit {
+					types[i] = arg.Name
+				}
+				origin = specializeClass(class, origin, types, caller)
+			}
+		}
+		if r.matchesArguments(method.Parameters, args, caller, origin) {
+			return method
+		}
+	}
+	// The ordinary argument checker reports why an unmatched call failed.
+	return first
+}
+
 func (r *Result) matchesArguments(parameters []*syntax.Parameter, args []syntax.Node, caller, origin *scope) bool {
 	for index, parameter := range parameters {
 		if index >= len(args) && !parameter.Rest && !omittableParameter(parameter, origin) {

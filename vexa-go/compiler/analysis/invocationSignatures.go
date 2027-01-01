@@ -391,6 +391,9 @@ func (r *Result) InlayParameters(node syntax.Node) []string {
 	default:
 		return nil
 	}
+	if selected := r.selectedConstructors[callee]; selected != nil {
+		return declaredParameterNames(syntax.ValueParameters(selected.Parameters))
+	}
 	if names := r.ParameterNames(callee); names != nil {
 		return names
 	}

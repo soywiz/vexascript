@@ -1,0 +1,10 @@
+import { Storage, Palette, Choice } from "paints"
+val store = new Storage<number>({ entry: 42 })
+val one = Palette("navy")
+val three = new Palette(1, 2, 3)
+val implicit = Palette(4, 5, 6)
+val choice = new Choice(1)
+val other = Choice("blue")
+val fallback = new Storage<number>({ defaultEntry: 1 })
+val fromContext = Storage({ entry: 42 })
+val inferred = new Storage({ defaultEntry: "blue" })
