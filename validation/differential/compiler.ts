@@ -40,7 +40,9 @@ export function inspect(source: string): Snapshot {
   }
   if (!ast || !analysis || fatalError) throw Error(fatalError ?? "Missing compilation artifacts");
   out.tokens = tokenize(source, { jsx: true });
-  out.ast = ast;
+  // The emitter lowers nested function bodies in place. Compare the public
+  // parser representation on both sides, before either emission pass.
+  out.ast = JSON.parse(JSON.stringify(ast));
   for (const issue of artifacts.parserIssues) add(codes.PARSER_ERROR, issue.message, issue.token?.range);
   if (out.issues.length) return out;
   out.formatted = formatSource(source);

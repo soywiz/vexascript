@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { parseSource } from "compiler/parse";
 import { inspect, execute } from "./compiler";
 import { checkTypescript } from "./oracle";
 
@@ -35,4 +36,12 @@ test("uses emitted precedence for wrapped addition and multiplication", () => {
   assert.equal(sum.code, "const answer = 1 + (2 + 3 | 0) | 0;");
   const bitwise = inspect("const answer = 1i | (2i + 3i)");
   assert.equal(bitwise.code, "const answer = 1 | (2 + 3 | 0);");
+});
+
+test("captures the parser AST before match lowering rewrites the subject arrow", () => {
+  const source = "val answer = match (1 + 1) { 2 -> 42; else -> 0 }";
+  const parsed = JSON.stringify(parseSource(source).ast);
+  const snapshot = inspect(source);
+  assert.equal(execute(snapshot.code!), 42);
+  assert.equal(JSON.stringify(snapshot.ast), parsed);
 });

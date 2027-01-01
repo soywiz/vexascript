@@ -108,7 +108,7 @@ func (match *Match) MarshalJSON() ([]byte, error) {
 	original := &matchSyntaxPreview{Subject: match.Subject, Arms: make([]matchArmPreview, len(match.Arms))}
 	subject, identifier := match.Subject.(*Identifier)
 	if !identifier && match.Subject != nil {
-		subject = &Identifier{Base: Base{Kind: IdentifierKind}, Name: "__vexa_match_subject"}
+		subject = &Identifier{Base: Base{Kind: IdentifierKind}, Name: UnusedIdentifierName(match, "__vexa_match_subject")}
 	}
 	var next Node
 	var head *matchBranchPreview
