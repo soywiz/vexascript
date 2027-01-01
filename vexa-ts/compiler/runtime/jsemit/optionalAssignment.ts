@@ -47,34 +47,42 @@ export function extensionPropertyWrite(e: Emitter, write: AssignmentExpression |
 
   return withAssignmentTemps(e, () => {
     const receiver = nextOptionalAssignmentTemp(e);
-    const value = nextOptionalAssignmentTemp(e);
     const getter = extensionPropertyRuntimeName(receiverType, property);
-    const read = `${value} = ${getter}(${receiver}), `;
-    const store = (expression: string): string => `(${setter}(${receiver}, ${expression}), ${value})`;
-    let body: string;
-    if (write instanceof UpdateExpression) {
-      const result = write.prefix ? value : nextOptionalAssignmentTemp(e);
-      const update = write.prefix ? `${write.operator}${value}` : `${result} = ${value}${write.operator}`;
-      body = `(${read}${update}, ${setter}(${receiver}, ${value}), ${result})`;
-    } else {
-      const operator = write.operator;
-      const right = emitExpression(e, write.right, PREC_ASSIGNMENT, "right");
-      if (operator === "=") {
-        body = store(`${value} = ${right}`);
-      } else if (operator === "&&=" || operator === "||=" || operator === "??=") {
-        body = `(${read}${value} ${operator.slice(0, -1)} ${store(`${value} = ${right}`)})`;
-      } else {
-        const binary = compoundAssignmentBinaryOperator(operator);
-        const method = binary && resolveOperatorMethodForArguments(e, target, binary, [write.right]);
-        const updated = method
-          ? `${value} = ${operatorCallText(method, value, right)}`
-          : `${value} ${operator} ${right}`;
-        body = `(${read}${store(updated)})`;
-      }
-    }
+    const body = setterWrite(e, write, `${getter}(${receiver})`, value => `${setter}(${receiver}, ${value})`);
     const result = optional ? `${receiver} == null ? undefined : ${body}` : body;
     return `(${receiver} = ${object}, ${result})`;
   });
+}
+
+// A setter may return void. Capture the value of the source expression
+// independently and keep the RHS in the current lexical scope.
+export function setterWrite(e: Emitter, write: AssignmentExpression | UpdateExpression,
+  getter: string, setter: (value: string) => string): string {
+  const value = nextOptionalAssignmentTemp(e);
+  const read = `${value} = ${getter}, `;
+  const store = (expression: string): string => `(${setter(expression)}, ${value})`;
+  let body: string;
+  if (write instanceof UpdateExpression) {
+    const result = write.prefix ? value : nextOptionalAssignmentTemp(e);
+    const update = write.prefix ? `${write.operator}${value}` : `${result} = ${value}${write.operator}`;
+    body = `(${read}${update}, ${setter(value)}, ${result})`;
+  } else {
+    const operator = write.operator;
+    const right = emitExpression(e, write.right, PREC_ASSIGNMENT, "right");
+    if (operator === "=") {
+      body = store(`${value} = ${right}`);
+    } else if (operator === "&&=" || operator === "||=" || operator === "??=") {
+      body = `(${read}${value} ${operator.slice(0, -1)} ${store(`${value} = ${right}`)})`;
+    } else {
+      const binary = compoundAssignmentBinaryOperator(operator);
+      const method = binary && resolveOperatorMethodForArguments(e, write.left, binary, [write.right]);
+      const updated = method
+        ? `${value} = ${operatorCallText(method, value, right)}`
+        : `${value} ${operator} ${right}`;
+      body = `(${read}${store(updated)})`;
+    }
+  }
+  return body;
 }
 
 export function optionalAssignment(e: Emitter, assignment: AssignmentExpression): string | null {

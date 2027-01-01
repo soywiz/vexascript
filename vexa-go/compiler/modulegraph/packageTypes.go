@@ -173,7 +173,7 @@ func (sources *declarationSources) findExport(path, name string, visiting map[de
 	for index, statement := range program.Body {
 		decl, ok := statement.(*syntax.Export)
 		if !ok {
-			if !sources.navigation && !implicitExports {
+			if syntax.FilePrivate(statement) || !sources.navigation && !implicitExports {
 				continue
 			}
 			if identifier := declaredIdentifier(statement, name); identifier != nil {

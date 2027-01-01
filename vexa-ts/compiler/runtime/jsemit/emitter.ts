@@ -8,7 +8,7 @@ import { block, forLoop, tryStatementCode } from "./control";
 import { decoratorOptions, type DecoratorOptions, withDecoratorRuntime } from "./decorators";
 import {
   classHasValueDelegateMember, collectVariableDelegateDeclarations, emitPropertyReferenceExpression,
-  emitVariableDelegateAssignment, emitVariableDelegateUpdate, functionParameterBindingNames, read,
+  emitVariableDelegateWrite, functionParameterBindingNames, read,
   type RuntimeVariableDelegateInfo, withVariableDelegateScope, withVariableDelegateShadows
 } from "./delegates";
 import { exportCode } from "./export";
@@ -175,7 +175,7 @@ function mixesNullish(operator: string, child: Expr): boolean {
     : operator === "||" && child.operator === "??";
 }
 
-function binaryPrecedence(operator: BinaryExpression["operator"]): number {
+export function binaryPrecedence(operator: BinaryExpression["operator"]): number {
   switch (operator) {
     case "|>":
       return PREC_MEMBER;
@@ -1024,7 +1024,7 @@ export function emitExpression(e: Emitter, expression: Expr, parentPrecedence: n
         return emitChainExpression(e, expression as ChainExpression);
       case NodeKind.AssignmentExpression: {
         const assignment = expression as AssignmentExpression;
-        const delegateAssignment = emitVariableDelegateAssignment(e, assignment);
+        const delegateAssignment = emitVariableDelegateWrite(e, assignment, discarded);
         if (delegateAssignment) {
           return delegateAssignment;
         }
@@ -1238,7 +1238,7 @@ export function emitExpression(e: Emitter, expression: Expr, parentPrecedence: n
       }
       case NodeKind.UpdateExpression: {
         const update = expression as UpdateExpression;
-        const delegateUpdate = emitVariableDelegateUpdate(e, update);
+        const delegateUpdate = emitVariableDelegateWrite(e, update, discarded);
         if (delegateUpdate) {
           return delegateUpdate;
         }
@@ -1588,7 +1588,8 @@ export function emitProgram(
   implicitReceiverIdentifiers?: ReadonlySet<Node>,
   autoAwaitExpressions?: ReadonlySet<Node>,
   options: EmitOptions = {},
-  asyncForStatements?: ReadonlySet<Node>
+  asyncForStatements?: ReadonlySet<Node>,
+  onEmit?: (segment: EmittedProgramStatement) => void
 ): string {
   const runtimeContext = createEmitProgramRuntimeContext(program, expressionTypes, options);
   return emitProgramStatements(
@@ -1599,7 +1600,8 @@ export function emitProgram(
     autoAwaitExpressions,
     runtimeContext,
     new Map(),
-    asyncForStatements
+    asyncForStatements,
+    onEmit
   ).join("\n");
 }
 
@@ -2156,9 +2158,10 @@ export function createEmitProgramRuntimeContext(
 }
 
 export interface EmittedProgramStatement {
-  statement: Statement;
+  statement: Node;
   emitted: string;
   blockStatements?: EmittedProgramStatement[];
+  synthetic?: boolean;
 }
 
 export function emitProgramStatements(
@@ -2169,7 +2172,8 @@ export function emitProgramStatements(
   autoAwaitExpressions: ReadonlySet<Node> = new Set(),
   runtimeContext: EmitProgramRuntimeContext = createEmitProgramRuntimeContext(contextProgram, expressionTypes),
   staticImplicitReceiverIdentifiers: ReadonlyMap<Node, string> = new Map(),
-  asyncForStatements: ReadonlySet<Node> = new Set()
+  asyncForStatements: ReadonlySet<Node> = new Set(),
+  onEmit?: (segment: EmittedProgramStatement) => void
 ): string[] {
   const pairs = emitProgramStatementPairs(
     program,
@@ -2180,11 +2184,15 @@ export function emitProgramStatements(
     runtimeContext,
     staticImplicitReceiverIdentifiers,
     new Map(),
-    asyncForStatements
+    asyncForStatements,
+    undefined,
+    !!onEmit
   );
   const statements: string[] = [];
   for (const pair of pairs) {
-    if (pair.emitted.trim() !== "") statements.push(pair.emitted);
+    if (!pair.emitted.trim()) continue;
+    statements.push(pair.emitted);
+    onEmit?.(pair);
   }
   return statements;
 }
@@ -2246,7 +2254,7 @@ export function emitProgramStatementPairs(
   );
   const emittedStatements = scope.result;
   const first = emittedStatements.find(pair => pair.emitted !== "");
-  if (first && hoisted?.length) emittedStatements.unshift({ statement: first.statement, emitted: hoisted.join("\n") });
+  if (first && hoisted?.length) emittedStatements.unshift({ statement: first.statement, emitted: hoisted.join("\n"), synthetic: true });
   const temps = scope.temps;
   if (temps.length === 0) {
     return emittedStatements;
@@ -2255,6 +2263,7 @@ export function emitProgramStatementPairs(
   return [
     {
       statement: declarationStatement,
+      synthetic: true,
       emitted: optionalAssignmentDeclaration(temps)
     },
     ...emittedStatements

@@ -1,0 +1,12 @@
+val first = 0
+// Local helper
+private val prefix = "key"
+
+/// Hidden type
+private type Key = string
+
+private fun hidden(): Key => prefix
+
+private class Box(val value: Key)
+
+fun reveal(): Key => Box(hidden()).value

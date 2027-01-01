@@ -1,9 +1,9 @@
 import { operatorRuntimeName } from "compiler/syntax/operator";
 import { annotatedName } from "./annotations";
 import { callArguments } from "./callArguments";
-import { block } from "./control";
+import { mappedStatement } from "./control";
 import { classDecorators, type ClassDecorators, legacyDecorators } from "./decorators";
-import { functionParameterBindingNames, withVariableDelegateShadows } from "./delegates";
+import { functionParameterBindingNames, withVariableDelegateScope, withVariableDelegateShadows } from "./delegates";
 import {
   asyncEmitPrefix, emitExpression, emitFunctionParameters, emitListElement, type Emitter, eraseTypeArguments,
   PREC_MEMBER, statementCode
@@ -163,7 +163,11 @@ function emitConstructorBlock(e: Emitter, method: ClassMethodMember, initBlocks:
     .filter(isParameterProperty)
     .map((parameter) => `this.${(parameter.name as Identifier).name} = ${(parameter.name as Identifier).name};`);
   const scope = withOptionalAssignmentScope<string[]>(e, () =>
-    method.body.body.map((statement) => statementCode(e, statement))
+    withVariableDelegateScope(e, method.body.body, inner => {
+      const statements = method.body.body.map(child => mappedStatement(inner, child));
+      e.generatedSymbolCounter = inner.generatedSymbolCounter;
+      return statements;
+    })
   );
   const emittedStatements = scope.result;
   const temps = scope.temps;
@@ -177,9 +181,6 @@ function emitConstructorBlock(e: Emitter, method: ClassMethodMember, initBlocks:
   if (temps.length > 0) {
     emittedStatements.splice(insertAt, 0, optionalAssignmentDeclaration(temps));
   }
-  if (assignments.length === 0 && temps.length === 0 && initBlocks.length === 0) {
-    return block(e, method.body);
-  }
   if (assignments.length > 0) {
     emittedStatements.splice(insertAt, 0, assignments.join("\n"));
   }
@@ -189,6 +190,7 @@ function emitConstructorBlock(e: Emitter, method: ClassMethodMember, initBlocks:
     );
     emittedStatements.splice(insertAt + (assignments.length > 0 ? 1 : 0), 0, ...emittedInitStatements);
   }
+  if (emittedStatements.length === 0) return "{}";
   return `{
 ${emittedStatements.join("\n")}
 }`;
@@ -320,22 +322,31 @@ export function classWithName(e: Emitter, classLike: ClassStatement | ClassExpre
   const initializeInstanceFieldsInPrimaryConstructor = syntheticConstructor !== null &&
     (classLike.primaryConstructorParameters?.length ?? 0) > 0;
   if (decorations) memberLines.push(...decorations.prelude);
-  if (syntheticConstructor) memberLines.push(syntheticConstructor);
+  if (syntheticConstructor) {
+    if (classLike.name) e.blockStatements?.push({ statement: classLike.name, emitted: syntheticConstructor });
+    memberLines.push(syntheticConstructor);
+  }
   if (defaultInitConstructor) memberLines.push(defaultInitConstructor);
   memberLines.push(
-    ...members.map((member, memberIndex) => emitClassMember(e,
-      member,
-      member instanceof ClassMethodMember && member.name.name === "constructor" ? initBlocks : [],
-      initializeInstanceFieldsInPrimaryConstructor &&
-        member instanceof ClassFieldMember &&
-        member.isStatic !== true &&
-        member.computed !== true &&
-        (member.initializer !== undefined || decorations?.indices.has(member) === true),
-      member instanceof ClassFieldMember && member.autoAccessor
-        ? unusedIdentifierName(classLike, `#$$accessor${memberIndex}`) : "",
-      decorations,
-      legacy?.keys.get(member)
-    )),
+    ...members.map((member, memberIndex) => {
+      const pair = member instanceof ClassMethodMember && e.blockStatements ? { statement: member, emitted: "" } : undefined;
+      if (pair) e.blockStatements?.push(pair);
+      const code = emitClassMember(e,
+        member,
+        member instanceof ClassMethodMember && member.name.name === "constructor" ? initBlocks : [],
+        initializeInstanceFieldsInPrimaryConstructor &&
+          member instanceof ClassFieldMember &&
+          member.isStatic !== true &&
+          member.computed !== true &&
+          (member.initializer !== undefined || decorations?.indices.has(member) === true),
+        member instanceof ClassFieldMember && member.autoAccessor
+          ? unusedIdentifierName(classLike, `#$$accessor${memberIndex}`) : "",
+        decorations,
+        legacy?.keys.get(member)
+      );
+      if (pair) pair.emitted = code;
+      return code;
+    }),
     ...classDelegates(e, classLike as ClassStatement, members)
   );
   const extendsClause = runtimeBaseName ? ` extends ${decorations ? decorations.state + ".base" : runtimeBaseName}` : "";

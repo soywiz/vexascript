@@ -13,14 +13,24 @@ function mapStatement(lines: number[], line: number, segment: EmittedProgramStat
 }
 
 export function appendSourceLines(lines: number[], segment: EmittedProgramStatement): void {
-  const emitted = segment.emitted;
   let line = lines.length;
+  if (segment.synthetic) {
+    for (const _ of segment.emitted.split("\n")) lines.push(-1);
+    return;
+  }
   mapStatement(lines, line, segment);
+  if (!segment.blockStatements?.length) return;
+  const emitted = "\n" + segment.emitted + "\n";
+  line--;
   // Blocks join each child with newlines. Locate the exact emitted fragment
   // in order, even when two statements are identical or one contains another.
   let offset = 0;
-  for (const child of segment.blockStatements ?? []) {
-    if (!child.emitted || !child.statement.firstToken) continue;
+  for (const child of segment.blockStatements) {
+    const { firstToken, lastToken } = child.statement;
+    if (!child.emitted || !firstToken) continue;
+    // Keep the enclosing location for compiler-generated branches whose
+    // synthetic condition follows the last source token of the body.
+    if (lastToken && lastToken.range.end.offset < firstToken.range.start.offset) continue;
     const index = emitted.indexOf("\n" + child.emitted + "\n", offset);
     if (index < 0) continue;
     line += emitted.slice(offset, index + 1).split("\n").length - 1;
@@ -38,22 +48,45 @@ function appendVLQ(output: string, value: number): string {
   return output + digits[unsigned];
 }
 
+export interface SourceMapSection {
+  path: string;
+  source: string;
+  lines: readonly number[];
+  offset: number;
+}
+
 export function sourceMap(input: string | undefined, output: string | undefined, source: string, lines: readonly number[]): string {
+  const path = input && output ? input : basename(input ?? "input.vx");
+  const target = input && output ? output : basename(output ?? "output.js");
+  return encodeSourceMap(target, [{ path, source, lines, offset: 0 }], false);
+}
+
+// Offsets count complete generated lines. A one-field segment stops the
+// previous source from spilling into the bundle runtime and module wrappers.
+export function encodeSourceMap(output: string, sections: readonly SourceMapSection[], bundle: boolean): string {
   let mappings = "";
-  let previous = 0;
-  for (const sourceLine of lines) {
-    if (mappings) mappings += ";";
-    const line = Math.max(0, sourceLine);
-    // Generated column, source index and source column all have zero deltas.
-    mappings = appendVLQ(mappings + "AA", line - previous) + "A";
-    previous = line;
+  let generated = 0;
+  let previousSource = 0;
+  let previousLine = 0;
+  const sources: string[] = [];
+  const sourcesContent: string[] = [];
+  for (const section of sections) {
+    const index = sources.length;
+    sources.push(relative(dirname(output), section.path));
+    sourcesContent.push(section.source);
+    for (let i = 0; i < section.lines.length; i++) {
+      const line = bundle ? section.lines[i]! : Math.max(0, section.lines[i]!);
+      if (line < 0) continue;
+      const delta = section.offset + i - generated;
+      if (delta > 1 && mappings) mappings += ";A" + ";".repeat(delta - 1);
+      else mappings += ";".repeat(delta);
+      mappings = appendVLQ(mappings + "A", index - previousSource);
+      mappings = appendVLQ(mappings, line - previousLine) + "A";
+      previousSource = index;
+      previousLine = line;
+      generated = section.offset + i;
+    }
   }
-  return JSON.stringify({
-    version: 3,
-    file: basename(output ?? "output.js"),
-    sources: [input && output ? relative(dirname(output), input) : basename(input ?? "input.vx")],
-    sourcesContent: [source],
-    names: [],
-    mappings
-  });
+  if (mappings && bundle) mappings += ";A;";
+  return JSON.stringify({ version: 3, file: basename(output), sources, sourcesContent, names: [], mappings });
 }

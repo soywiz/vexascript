@@ -5,6 +5,7 @@ import { SourceMap } from "node:module";
 import { dirname, join, relative, resolve } from "node:path";
 import { test } from "node:test";
 import { runCommandCapture } from "../vexa-ts/cli/io";
+import { runVSCode } from "./vscode";
 import { TextDocument } from "vscode-languageserver-textdocument";
 import { AnalysisSessionCache } from "../vexa-ts/compiler/editor/analysisSession";
 import { transpile } from "../vexa-ts/compiler/runtime/transpile";
@@ -76,50 +77,77 @@ for (const { backend, command, args } of compilers) {
     assert.equal(await readFile(output, "utf8"), js);
   });
 
-  test(`${backend} maps nested and asynchronous frames to the original VexaScript modules`, async (t) => {
-    const root = await realpath(await mkdtemp(join(tmpdir(), "vexa debug ")));
+  test(`${backend} maps lowered control flow inside a bundled class to the original project`, async (t) => {
+    const root = await realpath(await mkdtemp(join(tmpdir(), "vexa-project-debug-")));
     t.after(() => rm(root, { force: true, recursive: true }));
-    await cp("validation/debugger", root, { recursive: true });
-    await mkdir(join(root, "out/lib"), { recursive: true });
-    await writeFile(join(root, "package.json"), '{"type":"module"}');
-    for (const name of ["lib/math", "main"]) {
-      const input = join(root, name + ".vx");
-      const output = join(root, "out", name + ".js");
-      const result = await runCommandCapture(command, [...args, "build", input, "--out", output]);
-      assert.equal(result.code, 0, result.stderr);
-      const map = JSON.parse(await readFile(output + ".map", "utf8"));
-      assert.deepEqual(map.sourcesContent, [await readFile(input, "utf8")]);
-      assert.deepEqual(map.sources, [relative(dirname(output), input).replace(/\\/g, "/")]);
+    const source = `export class Shape(val size: number) {
+  fun describe(flag: boolean): string {
+    flag || return "hidden"
+    return match (size) {
+      1 -> {
+        val label = "single"
+        label
+      }
+      else -> "many"
     }
-    const result = await runCommandCapture(process.execPath, ["--enable-source-maps", join(root, "out/main.js")]);
-    assert.equal(result.code, 0, result.stderr);
-    assert.ok(result.stdout.includes("got 42"), result.stdout);
-    for (const [file, marker] of [["lib/math.vx", "new Error"], ["main.vx", "twice(base)"]] as const) {
-      const path = join(root, file);
-      const lines = (await readFile(path, "utf8")).split("\n");
-      const line = lines.findIndex((text) => text.includes(marker)) + 1;
-      assert.ok(line > 0 && result.stdout.includes(`${path}:${line}:`), result.stdout);
-    }
-    const vscode = process.env["VEXA_DEBUG_VSCODE"];
-    if (vscode) await runVSCode(vscode, root, backend);
-  });
+  }
 }
+`;
+    await writeFile(join(root, "shape.vx"), source);
+    await writeFile(join(root, "main.vx"), 'import { Shape } from "./shape.vx"\nconsole.log(Shape(1).describe(true))');
+    await writeFile(join(root, "vexascript.json"), '{"entrypoint":"main.vx"}');
+    const result = await runCommandCapture(command, [...args, "build", root, "--source-map"]);
+    assert.equal(result.code, 0, result.stderr);
+    const output = join(root, "dist/main.js");
+    const js = (await readFile(output, "utf8")).split("\n");
+    const map = new SourceMap(JSON.parse(await readFile(output + ".map", "utf8")));
+    for (const [generated, original] of [
+      ["this.size =", "class Shape"], ["describe(flag)", "fun describe"],
+      ['return "hidden"', "flag ||"], ["const label", "val label"], ["return label", "label"]
+    ] as const) {
+      const row = js.findIndex(line => line.includes(generated));
+      const origin = source.split("\n").findIndex(line => original === "label" ? line.trim() === original : line.includes(original));
+      assert.ok(row >= 0 && origin >= 0, generated);
+      const entry = map.findEntry(row, 0);
+      assert.ok("originalLine" in entry);
+      assert.equal(entry.originalSource, "../shape.vx");
+      assert.equal(entry.originalLine, origin, generated);
+    }
+  });
 
-async function runVSCode(executable: string, root: string, backend: string): Promise<void> {
-  const profile = await mkdtemp(join(tmpdir(), "vexa-debug-profile-"));
-  try {
-    await writeFile(join(root, ".vscode/settings.json"), JSON.stringify({ "vexa.lsp.backend": backend }));
-    const report = join(profile, "debug.json");
-    const result = await runCommandCapture(executable, [
-      "--disable-extensions", "--skip-welcome", "--skip-release-notes", "--disable-updates",
-      "--disable-workspace-trust", "--new-window",
-      "--user-data-dir=" + join(profile, "user"), "--extensions-dir=" + join(profile, "extensions"),
-      "--extensionDevelopmentPath=" + resolve(process.env["VEXA_DEBUG_EXTENSION"] || "plugins/vscode"),
-      "--extensionTestsPath=" + resolve("plugins/vscode/scripts/debugger.cjs"), root
-    ], { env: { ...process.env, VEXA_DEBUG_WORKSPACE: root, VEXA_EXPECT_BACKEND: backend, VEXA_EDITOR_REPORT: report } });
-    assert.equal(result.code, 0, result.stdout + result.stderr);
-    console.log(await readFile(report, "utf8"));
-  } finally {
-    await rm(profile, { force: true, recursive: true, maxRetries: 3 });
+  for (const mode of ["build", "bundle"]) {
+    test(`${backend} ${mode} maps nested and asynchronous frames to the original VexaScript modules`, async (t) => {
+      const root = await realpath(await mkdtemp(join(tmpdir(), "vexa debug ")));
+      t.after(() => rm(root, { force: true, recursive: true }));
+      await cp("validation/debugger", root, { recursive: true });
+      await mkdir(join(root, "out/lib"), { recursive: true });
+      await writeFile(join(root, "package.json"), '{"type":"module"}');
+      const names = ["lib/math", "main"];
+      for (const name of mode === "bundle" ? ["main"] : names) {
+        const input = join(root, name + ".vx");
+        const output = join(root, "out", name + ".js");
+        const flags = mode === "bundle" ? ["--source-map", "--platform", "node"] : [];
+        const result = await runCommandCapture(command, [...args, mode, input, "--out", output, ...flags]);
+        assert.equal(result.code, 0, result.stderr);
+        const map = JSON.parse(await readFile(output + ".map", "utf8"));
+        const inputs = mode === "bundle" ? names.map(name => join(root, name + ".vx")) : [input];
+        assert.deepEqual(map.sourcesContent, await Promise.all(inputs.map(path => readFile(path, "utf8"))));
+        assert.deepEqual(map.sources, inputs.map(path => relative(dirname(output), path).replace(/\\/g, "/")));
+      }
+      const result = await runCommandCapture(process.execPath, ["--enable-source-maps", join(root, "out/main.js")]);
+      assert.equal(result.code, 0, result.stderr);
+      assert.ok(result.stdout.includes("got 42"), result.stdout);
+      if (mode === "bundle") {
+        assert.match(result.stdout, /__vexaAwaitModule .*main\.js:/, "Runtime scaffolding should stay unmapped");
+      }
+      for (const [file, marker] of [["lib/math.vx", "new Error"], ["main.vx", "twice(base)"]] as const) {
+        const path = join(root, file);
+        const lines = (await readFile(path, "utf8")).split("\n");
+        const line = lines.findIndex((text) => text.includes(marker)) + 1;
+        assert.ok(line > 0 && result.stdout.includes(`${path}:${line}:`), result.stdout);
+      }
+      const vscode = process.env["VEXA_DEBUG_VSCODE"];
+      if (vscode) await runVSCode(vscode, root, backend, "debugger");
+    });
   }
 }

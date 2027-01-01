@@ -1,0 +1,4 @@
+import { read } from "scope";
+const text = read("yes");
+const other = read(1);
+//# sourceMappingURL=main.js.map

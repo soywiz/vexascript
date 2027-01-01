@@ -1,3 +1,4 @@
+import { appendSourceLines, encodeSourceMap, type SourceMapSection } from "../compiler/runtime/jsemit/sourcemap";
 import { isNodeBuiltin } from "../compiler/modulegraph/nodeBuiltins";
 import BUNDLE_RUNTIME from "./bundle-runtime.txt?text";
 import { ClassStatement, EnumStatement, ExportStatement, FunctionStatement, VarStatement } from "compiler/syntax/ast";
@@ -19,6 +20,7 @@ import { vfs, type Vfs } from "../compiler/vfs";
 type ImportMappings = Readonly<Partial<Record<string, string>>>;
 
 export interface BundleNodeModulesOptions {
+  sourceMap?: { output: string; sections: ReadonlyMap<string, SourceMapSection[]> };
   vfs?: Vfs;
   virtualSources?: ReadonlyMap<string, string>;
   parsedTypeScriptSources?: ReadonlyMap<string, ParsedSource>;
@@ -31,6 +33,7 @@ export interface BundleNodeModulesOptions {
 }
 
 export interface BundleNodeModulesResult {
+  sourceMap?: string;
   code: string;
   watchedFiles: string[];
 }
@@ -72,6 +75,7 @@ type ResolvedDependency =
   | { kind: "external" };
 
 interface ResolutionContext {
+  sourceMap?: BundleNodeModulesOptions["sourceMap"];
   pnpmVirtualStore: boolean;
   parsedTypeScriptSources: ReadonlyMap<string, ParsedSource> | undefined;
   packageJsonByDir: Map<string, Record<string, unknown> | null>;
@@ -1139,7 +1143,7 @@ export function shouldPreserveCommonJsSource(source: string, filePath: string): 
   return hasCommonJsMarkers && !hasEsmMarkers;
 }
 
-export function transpileModuleSource(source: string, filePath: string, parsedSource?: ParseArtifacts): TranspiledModuleSource {
+export function transpileModuleSource(source: string, filePath: string, parsedSource?: ParseArtifacts, sourceLines?: number[]): TranspiledModuleSource {
   if (shouldPreserveCommonJsSource(source, filePath)) {
     return new TranspiledModuleSource(source, [], true);
   }
@@ -1172,7 +1176,8 @@ export function transpileModuleSource(source: string, filePath: string, parsedSo
         moduleFormat: "commonjs",
         sourceLanguage: "typescript"
       },
-      new Set()
+      new Set(),
+      sourceLines ? segment => appendSourceLines(sourceLines, segment) : undefined
     ),
     collectExplicitExportNames(parsed.ast)
   );
@@ -1239,16 +1244,21 @@ export function collectCommonJsExports(code: string): string[] {
 function createModuleFactoryCode(
   moduleId: string,
   displayFilePath: string,
-  transpiledCode: string
+  transpiledCode: string,
+  sections?: SourceMapSection[]
 ): string {
   const moduleDir = dirname(displayFilePath);
-  return [
+  const header = [
     `${JSON.stringify(moduleId)}: async function (module, exports, __requireFrom) {`,
     `  const require = (specifier) => __requireFrom(${JSON.stringify(moduleId)}, specifier);`,
     `  const __vexaImport = (specifier) => __vexaImportFrom(${JSON.stringify(moduleId)}, specifier);`,
     `  require.resolve = (specifier) => specifier;`,
     `  const __filename = ${JSON.stringify(displayFilePath)};`,
-    `  const __dirname = ${JSON.stringify(moduleDir)};`,
+    `  const __dirname = ${JSON.stringify(moduleDir)};`
+  ];
+  if (sections) for (const section of sections) section.offset += header.length;
+  return [
+    ...header,
     transpiledCode
       .split("\n")
       .map((line) => line.length > 0 ? `  ${line}` : "")
@@ -1280,11 +1290,19 @@ async function createCachedBundledModuleArtifact(
   let transpiled: TranspiledModuleSource;
   try {
     const parsedSource = context.parsedTypeScriptSources?.get(filePath);
+    const section = context.sourceMap?.sections.get(filePath)?.[0];
+    const sourceLines: number[] | undefined = section ? [] : undefined;
     transpiled = isTextModulePath(filePath) || extension === ".txt"
       ? new TranspiledModuleSource(`module.exports = ${JSON.stringify(source)};`, ["default"])
       : extension === ".json"
         ? new TranspiledModuleSource(`module.exports = ${source.trim()};`, ["default"])
-        : transpileModuleSource(source, filePath, parsedSource?.source === source ? parsedSource.artifacts : undefined);
+        : transpileModuleSource(source, filePath, parsedSource?.source === source ? parsedSource.artifacts : undefined, sourceLines);
+    // Dependencies pass through the CommonJS emitter again. Compose those
+    // generated lines with the original VexaScript locations.
+    if (section && sourceLines) {
+      section.lines = sourceLines.map(line => section.lines[line - section.offset] ?? -1);
+      section.offset = 0;
+    }
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error);
     throw new Error(`Unable to transform bundled module '${filePath}': ${detail}`);
@@ -1482,6 +1500,7 @@ export async function bundleNodeModuleGraph(
   const importMappings = options.importMappings ?? {};
   const baseUrl = options.baseUrl;
   const resolutionContext = createResolutionContext(pnpmVirtualStore, options.parsedTypeScriptSources);
+  resolutionContext.sourceMap = options.sourceMap;
   const externalDependencyStrategy = options.externalDependencyStrategy ?? "runtime-error";
   const entryId = "__vexa_entry__";
   const entryTranspiled = virtualSources.has(sourcePath)
@@ -1500,7 +1519,7 @@ export async function bundleNodeModuleGraph(
     ? incrementalBundleStates.get(options.incrementalCache)
     : undefined;
   const dependencyChanged = (options.changedFiles ?? []).some((filePath) => filePath !== sourcePath);
-  const canReuseDependencies = cachedState !== undefined &&
+  const canReuseDependencies = !options.sourceMap && cachedState !== undefined &&
     !dependencyChanged &&
     cachedState.sourcePath === sourcePath &&
     cachedState.configurationKey === configurationKey &&
@@ -1591,28 +1610,46 @@ export async function bundleNodeModuleGraph(
     ? collectCommonJsExports(entryCode)
     : entryTranspiled.exportNames;
   const dependencyMapChunks: string[] = [];
-  const moduleFactoryChunks: string[] = [];
   for (const record of moduleRecords) {
     dependencyMapChunks.push(`${JSON.stringify(record.id)}: ${JSON.stringify(record.dependencyMap)}`);
-    moduleFactoryChunks.push(
-      createModuleFactoryCode(
-        record.id,
-        minimalBundlePath(bundleRootDir, record.filePath),
-        record.code
-      )
-    );
   }
   const cachedDependencyMapsLiteral = reusableState?.dependencyMapsLiteral
     ?? dependencyMapChunks.join(",\n");
-  const cachedModuleFactoriesLiteral = reusableState?.moduleFactoriesLiteral
-    ?? moduleFactoryChunks.join(",\n");
   const dependencyMapsLiteral = [
     cachedDependencyMapsLiteral,
     `${JSON.stringify(entryId)}: ${JSON.stringify(entryDependencyMap)}`
   ].filter((chunk) => chunk.length > 0).join(",\n");
+  const header = [
+    ...(externalDependencyStrategy === "node-require"
+      ? [
+          `import { createRequire as __vexaCreateRequire } from "node:module";`,
+          `const __vexaExternalRequire = __vexaCreateRequire(import.meta.url);`
+        ]
+      : []),
+    `const __vexaDependencyMaps = {`,
+    dependencyMapsLiteral,
+    `};`,
+    `const __vexaModules = {`
+  ].join("\n");
+  const sections: SourceMapSection[] = [];
+  let line = options.sourceMap ? header.split("\n").length : 0;
+  function factory(id: string, path: string, code: string): string {
+    const mapped = options.sourceMap?.sections.get(path);
+    const chunk = createModuleFactoryCode(id, minimalBundlePath(bundleRootDir, path), code, mapped);
+    if (options.sourceMap) {
+      for (const section of mapped ?? []) {
+        section.offset += line;
+        sections.push(section);
+      }
+      line += chunk.split("\n").length;
+    }
+    return chunk;
+  }
+  const cachedModuleFactoriesLiteral = reusableState?.moduleFactoriesLiteral
+    ?? moduleRecords.map(record => factory(record.id, record.filePath, record.code)).join(",\n");
   const moduleFactoriesLiteral = [
     cachedModuleFactoriesLiteral,
-    createModuleFactoryCode(entryId, minimalBundlePath(bundleRootDir, sourcePath), entryCode)
+    factory(entryId, sourcePath, entryCode)
   ].filter((chunk) => chunk.length > 0).join(",\n");
 
   if (!canReuseDependencies && options.incrementalCache) {
@@ -1645,17 +1682,9 @@ export async function bundleNodeModuleGraph(
     : "";
 
   return {
+    ...(options.sourceMap ? { sourceMap: encodeSourceMap(options.sourceMap.output, sections, true) } : {}),
     code: [
-    ...(externalDependencyStrategy === "node-require"
-      ? [
-          `import { createRequire as __vexaCreateRequire } from "node:module";`,
-          `const __vexaExternalRequire = __vexaCreateRequire(import.meta.url);`
-        ]
-      : []),
-    `const __vexaDependencyMaps = {`,
-    dependencyMapsLiteral,
-    `};`,
-    `const __vexaModules = {`,
+    header,
     moduleFactoriesLiteral,
     `};`,
     BUNDLE_RUNTIME.trimEnd().replace(/__VEXA_EXTERNAL__/g, externalDependencyStrategy === "node-require"

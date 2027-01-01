@@ -265,7 +265,7 @@ function materializeExpression(
 ): Statement[] {
   const temporary = temporaryIdentifier(state);
   return [
-    new VarStatement("val", temporary, undefined, undefined, undefined, undefined, undefined, undefined, value),
+    copyNodeBounds(new VarStatement("val", temporary, undefined, undefined, undefined, undefined, undefined, undefined, value), value),
     ...continuation(new Identifier(temporary.name))
   ];
 }
@@ -341,7 +341,7 @@ function lowerLogicalExpression(
       }
       const thenBranch = statementsAsBody(useRight, expression.right);
       const elseBranch = statementsAsBody(useLeft, expression.left);
-      return [new IfStatement(condition, thenBranch, elseBranch)];
+      return [copyNodeBounds(new IfStatement(condition, thenBranch, elseBranch), expression)];
     })
   );
 }
@@ -438,7 +438,7 @@ function lowerControlExpression(
     case NodeKind.ReturnStatement: {
       const returned = expression as ReturnStatement;
       return returned.expression
-        ? lowerControlExpression(returned.expression, state, (value) => [copyNodeBounds(new ReturnStatement(value), returned)])
+        ? lowerControlExpression(returned.expression, state, (value) => [copyNodeBounds(new ReturnStatement(value), value.firstToken ? value : returned)])
         : [copyNodeBounds(new ReturnStatement(), returned)];
     }
     case NodeKind.ThrowStatement: {
@@ -739,7 +739,7 @@ function lowerControlStatement(
     case NodeKind.ReturnStatement: {
       const returned = statement as ReturnStatement;
       return returned.expression && containsControlExpression(returned.expression)
-        ? lowerControlExpression(returned.expression, state, (value) => [copyNodeBounds(new ReturnStatement(value), returned)])
+        ? lowerControlExpression(returned.expression, state, (value) => [copyNodeBounds(new ReturnStatement(value), value.firstToken ? value : returned)])
         : [statement];
     }
     case NodeKind.ThrowStatement: {
@@ -911,7 +911,7 @@ function lowerNestedFunctionBodies(root: Node, state: ControlExpressionLoweringS
         node.body = lowerControlStatement(node.body, state)[0] as BlockStatement;
       } else if (containsControlExpression(node.body)) {
         node.body = copyNodeBounds(new BlockStatement(
-          lowerControlExpression(node.body, state, (value) => [new ReturnStatement(value)])
+          lowerControlExpression(node.body, state, (value) => [copyNodeBounds(new ReturnStatement(value), value)])
         ), node.body);
       }
     } else if (node instanceof FunctionExpression) {

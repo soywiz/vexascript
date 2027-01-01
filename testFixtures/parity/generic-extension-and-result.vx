@@ -1,0 +1,16 @@
+type Result<T, E> = { kind: "ok", value: T } | { kind: "err", error: E }
+fun score(reply: Result<number, string>): number => match (reply) {
+  { kind: "ok" } -> reply.value
+  else -> reply.error.length
+}
+class Box<T>(val item: T)
+fun <Item> Box<Item>.read(): Item => this.item
+fun <Item> Array<Item>.second(): Item => this[1]
+val <Item> Array<Item>.sizeTwice => length * 2
+fun display(box: Box<number>, xs: string[]) {
+  val a: number = box.read()
+  val b: string = xs.second()
+  console.log(a, b, xs.sizeTwice)
+}
+display(Box(42), ["first", "second"])
+console.log(score({kind: "ok", value: 42}), score({kind: "err", error: "lost"}))

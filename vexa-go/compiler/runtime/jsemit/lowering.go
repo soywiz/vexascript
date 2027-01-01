@@ -129,10 +129,13 @@ func (e emitter) lowerControlStatement(node syntax.Node) (string, bool) {
 	case *syntax.Variable:
 		if name, simple := node.Name.(*syntax.Identifier); simple && node.Initializer != nil && e.containsControlExpression(node.Initializer) {
 			binding := e.bindingName(name)
+			slot := e.reserveStatement(node.Initializer)
 			lines := e.lowerControlExpression(node.Initializer, func(value controlValue) []string {
 				return []string{binding + " = " + value.code + ";"}
 			})
-			return "let " + binding + ";\n" + strings.Join(lines, "\n"), true
+			code := strings.Join(lines, "\n")
+			e.recordStatement(slot, code)
+			return "let " + binding + ";\n" + code, true
 		}
 	case *syntax.Expression:
 		if match, ok := node.Expression.(*syntax.Match); ok && node.Kind == syntax.ExpressionStatement && matchSubjectInline(match) {
@@ -361,11 +364,18 @@ func (e emitter) lowerValueBranch(node syntax.Node, continuation continueExpress
 		last := len(body.Body) - 1
 		var lines []string
 		for _, statement := range body.Body[:last] {
+			slot := e.reserveStatement(statement)
 			if code := e.statement(statement); code != "" {
+				e.recordStatement(slot, code)
 				lines = append(lines, code)
 			}
 		}
-		lines = append(lines, e.lowerValueBranch(body.Body[last], continuation)...)
+		slot := e.reserveStatement(body.Body[last])
+		value := e.lowerValueBranch(body.Body[last], continuation)
+		if e.blockStatements != nil {
+			e.recordStatement(slot, strings.Join(value, "\n"))
+		}
+		lines = append(lines, value...)
 		return []string{controlBlock(lines)}
 	}
 	switch node.(type) {

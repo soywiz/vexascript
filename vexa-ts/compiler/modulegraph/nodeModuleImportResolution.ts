@@ -1,3 +1,4 @@
+import { loadProject } from "../project/project";
 import { loadAmbientTypesForProject } from "./ambientTypes";
 import { inlineTypeImports } from "compiler/modulegraph/importedSymbols";
 import { collectExtensionBindings, type ModuleExtensionBindings } from "../runtime/jsmodule/implicitExports";
@@ -46,13 +47,17 @@ async function collectSourceImports(
   workCounters?: NodeModuleImportResolutionWorkCounters
 ): Promise<ResolvedNodeModuleImports> {
   const importAst = new Program(imports);
-  let needsNodeAmbientTypes = importAst.body.some((statement) =>
+  const needsNodeAmbientTypes = importAst.body.some((statement) =>
     isNodeBuiltin((statement as ImportStatement).from.value)
   );
   const { collectAllImportedDeclarations } = await import("compiler/editor/importedDeclarations");
   const collect = async (loadNodeAmbientTypes: boolean) => {
+    // Include the project's named ambient modules as well as globals.
+    // Standard Node declarations are also a fallback for unresolved imports.
+    const project = loadNodeAmbientTypes ? await loadProject(importerFilePath, vfs) : null;
+    const types = project?.types ?? [];
     const nodeAmbientTypes = loadNodeAmbientTypes
-      ? await loadAmbientTypesForProject(importerFilePath, ["node"], { vfs })
+      ? await loadAmbientTypesForProject(importerFilePath, types.includes("node") ? types : [...types, "node"], { vfs })
       : {
           globalDeclarations: [] as Statement[],
           moduleDeclarations: new Map<string, Statement[]>()
@@ -71,7 +76,6 @@ async function collectSourceImports(
   };
   let imported = await collect(needsNodeAmbientTypes);
   if (!needsNodeAmbientTypes && imported.invalidImportedBindings.size > 0) {
-    needsNodeAmbientTypes = true;
     imported = await collect(true);
   }
   return {

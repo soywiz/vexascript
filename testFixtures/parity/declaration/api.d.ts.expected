@@ -1,0 +1,17 @@
+export interface Entry<T> {
+  name: string;
+  value: T;
+}
+export type Maybe<T> = T | undefined;
+export declare function greet(name: string): string;
+export declare function identity<T>(value: T): T;
+export declare class Box {
+  constructor(value: number);
+  readonly value: number;
+  twice(): number;
+}
+export declare const answer: number;
+export declare function lookup(value: string | undefined): string | undefined;
+export declare function number$$twice$$void($this: number): number;
+export declare function ping(): Promise<string>;
+export default Box;

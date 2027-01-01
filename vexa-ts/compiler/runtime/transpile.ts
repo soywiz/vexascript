@@ -11,6 +11,7 @@ import { parseSource } from "compiler/parse";
 import type { ParserOptions } from "compiler/syntax/parser";
 import { formatMessageAtSourceRange } from "compiler/sourceLocations";
 import { appendSourceLines, sourceMap } from "./jsemit/sourcemap";
+import { emitDeclarations } from "./jsemit/declarations";
 import { extname } from "compiler/utils/path";
 import { monotonicNow } from "compiler/utils/time";
 import {
@@ -59,6 +60,7 @@ export interface TranspileResult {
   errors: string[];
   diagnostics: TranspileDiagnostic[];
   sourceMap?: string;
+  declaration?: string;
 }
 
 export type TranspileTarget = "conservative" | "optimized";
@@ -111,6 +113,10 @@ export interface TranspileOptions extends DecoratorOptions {
    * callers keep the current behavior, while internal hot paths can opt out.
    */
   emitSourceMap?: boolean;
+  /** Optional line collector for composing bundle maps without serializing intermediate JSON. */
+  sourceLines?: number[];
+  /** Emit declarations and the corresponding public module bindings together. */
+  emitDeclaration?: boolean;
   /** Collect diagnostics without lowering or emitting the program. */
   emitCode?: boolean;
   /**
@@ -300,6 +306,7 @@ export function transpile(source: string, options: TranspileOptions = {}): Trans
   const diagnostics: TranspileDiagnostic[] = [];
   const file = options.sourceFilePath ?? "<unknown>";
   const emitSourceMap = options.emitSourceMap ?? true;
+  const collectLines = emitSourceMap || !!options.sourceLines;
   let sourceLines: string[] | null = null;
 
   const getSourceLines = (): string[] => {
@@ -422,23 +429,25 @@ export function transpile(source: string, options: TranspileOptions = {}): Trans
     implicitReceiverExtensionIdentifiers,
     asyncForStatements,
     artifacts.analysis.getReceiverLambdas(),
-    emitSourceMap
+    collectLines
   );
-  const sourceLinesByGeneratedLine: number[] = [];
+  const sourceLinesByGeneratedLine = options.sourceLines ?? [];
   const emittedWithOffsets = emitSegments(emittedSegments, !!options.preserveSourceLineOffsets,
-    emitSourceMap ? sourceLinesByGeneratedLine : undefined);
+    collectLines ? sourceLinesByGeneratedLine : undefined);
   const emittedCode = options.preserveSourceLineOffsets
     ? ensureTrailingSemicolonPreservingLines(emittedWithOffsets)
     : ensureTrailingSemicolon(emittedWithOffsets);
   const jsxRuntimeBinding = automaticJsxRuntimeBinding(artifacts.ast, options);
-  const code = [jsxRuntimeBinding, emittedCode]
+  const api = options.emitDeclaration ? emitDeclarations(artifacts.ast, artifacts.analysis, source, file, emittedSegments) : undefined;
+  const code = [jsxRuntimeBinding, emittedCode, api?.exportClause ?? ""]
     .filter((chunk) => chunk.trim().length > 0)
     .join("\n");
-  if (emitSourceMap && jsxRuntimeBinding) {
-    sourceLinesByGeneratedLine.unshift(0);
+  if (collectLines && jsxRuntimeBinding) {
+    sourceLinesByGeneratedLine.unshift(emitSourceMap ? 0 : -1);
   }
   const result: TranspileResult = {
     code,
+    ...(api ? { declaration: api.declaration } : {}),
     warnings,
     errors: [],
     diagnostics: [],

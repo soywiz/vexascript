@@ -1,0 +1,2 @@
+fun <T> Array<T>.second():T{return this[1]}
+val <T> Array<T>.count=>length

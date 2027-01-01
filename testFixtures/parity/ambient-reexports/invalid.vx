@@ -1,0 +1,4 @@
+import { read } from "scope"
+val text: string = read("yes")
+val other: string = read(1)
+read(false)

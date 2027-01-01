@@ -124,6 +124,13 @@ type Base struct {
 type AnnotationMetadata struct {
 	Annotations []*AnnotationApplication `json:"annotations,omitempty"`
 	JSName      *string                  `json:"jsName,omitempty"`
+	FilePrivate bool                     `json:"filePrivate,omitempty"`
+}
+
+// FilePrivate reports whether a top-level declaration opts out of implicit exports.
+func FilePrivate(node Node) bool {
+	carrier, ok := node.(interface{ Metadata() *Base })
+	return ok && carrier.Metadata().AnnotationMetadata != nil && carrier.Metadata().FilePrivate
 }
 
 func (b Base) Location() lexer.Range { return b.Range }

@@ -7,6 +7,7 @@ Start at `vexa-ts/` or `vexa-go/`. The directory names match throughout the two 
 | Responsibility | TypeScript | Go |
 | --- | --- | --- |
 | Command dispatch | `vexa-ts/cli/cli.ts` | `vexa-go/cli/cli.go` |
+| Project creation | `vexa-ts/cli/init.ts` | `vexa-go/cli/init.go` |
 | Node test flags, discovery and execution | `vexa-ts/cli/testRunner.ts` | `vexa-go/cli/testRunner.go` |
 | Runtime dependency installation | `vexa-ts/cli/deps.ts` | `vexa-go/cli/deps.go` |
 | Development server | `vexa-ts/cli/devserver/server.ts` | `vexa-go/cli/devserver/server.go` |
@@ -87,6 +88,8 @@ Start at `vexa-ts/` or `vexa-go/`. The directory names match throughout the two 
 | JSON and text bindings | `vexa-ts/compiler/modulegraph/assetTypes.ts` | `vexa-go/compiler/modulegraph/assetTypes.go` |
 | Import diagnostics | `vexa-ts/compiler/modulegraph/importDiagnostics.ts` | `vexa-go/compiler/modulegraph/importDiagnostics.go` |
 | Emission | `vexa-ts/compiler/runtime/jsemit/emitter.ts` | `vexa-go/compiler/runtime/jsemit/emitter.go` |
+| Public TypeScript declarations | `vexa-ts/compiler/runtime/jsemit/declarations.ts` | `vexa-go/compiler/runtime/jsemit/declarations.go` |
+| JavaScript source maps | `vexa-ts/compiler/runtime/jsemit/sourcemap.ts` | `vexa-go/compiler/runtime/jsemit/sourcemap.go` |
 | Import formatting | `vexa-ts/compiler/formatting/imports.ts` | `vexa-go/compiler/formatting/imports.go` |
 | Call hierarchy | `vexa-ts/compiler/editor/callHierarchy.ts` | `vexa-go/compiler/editor/callHierarchy.go` |
 | Cursor and invocation selection | `vexa-ts/compiler/editor/invocationContext.ts` | `vexa-go/compiler/editor/invocationContext.go` |
@@ -485,6 +488,7 @@ The root `tsconfig.json` resolves bare `compiler/` imports relative to `vexa-ts/
   - Task-management workflow skill for creating, updating, and completing repository task docs: `.codex/skills/manage-vexascript-tasks/SKILL.md`
   - Evidence-based technical blog workflow for reconstructing milestones from Git, journals, implementation, and measurements, then validating the rendered result: `.codex/skills/write-vexascript-technical-blog/SKILL.md`
 - LSP services status: `docs/lsp.services.md`
+- Production checks and outstanding language decisions live in `docs/tasks/production-readiness.md` and `docs/tasks/language-design.md`.
 - Completed LSP unification task list: `docs/tasks/completed/lsp.unifications.md`
 - LSP post-unification cleanup tasks: `docs/tasks/completed/lsp-post-unification-cleanup.md`
 - Completed compiler hotspot helper-decomposition pass: `docs/tasks/completed/compiler-hotspots-decomposition.md`

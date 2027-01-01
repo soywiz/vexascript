@@ -1,0 +1,7 @@
+private val prefix = "key"
+private fun hidden(): string => prefix
+private class Box(val value: string)
+
+fun reveal(): string {
+    return Box(hidden()).value
+}

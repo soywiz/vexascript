@@ -1,0 +1,5 @@
+val id=1
+export{id}
+export {id as local,type Other,} from "./other"
+export type {Item} from "./other"
+export{}

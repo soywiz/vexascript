@@ -1,0 +1,5 @@
+type Reply = { kind: "ok", value: number } | { kind: "err", error: string }
+fun label(reply: Reply): string => match (reply) {
+  { kind: "ok" } -> reply.error
+  else -> reply.value
+}

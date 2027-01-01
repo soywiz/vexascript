@@ -1,0 +1,7 @@
+@WORK@/invalid.vx:4:6 - error MYL2008: Argument 1 of type 'boolean' is not assignable to parameter 'key' of type 'number | string'
+4 read(false)
+       ~~~~~
+@WORK@/invalid.vx:4:6 - error MYL2000: Nested type mismatch: expression 'false' is 'boolean' but expected 'number | string'
+4 read(false)
+       ~~~~~
+Compilation failed for @WORK@/invalid.vx

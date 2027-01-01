@@ -1,6 +1,7 @@
 Usage: vexa [options] [command]
 
 Commands:
+  init [dir]        Create a VexaScript project with a sample and a test
   build [input]     Compile a VexaScript file to JavaScript
   bundle [input]    Bundle a VexaScript entry file and its local/package modules as ESM
   run <input>       Transpile and run a VexaScript file with Node.js

@@ -10,12 +10,7 @@ func (e emitter) block(nodes []syntax.Node) string {
 	e = e.withGeneratedSymbolScope()
 	body := make([]string, 0, len(nodes))
 	for i, child := range nodes {
-		// Reserve the slot before emitting any nested blocks to keep source order.
-		var slot int
-		if e.blockStatements != nil {
-			slot = len(*e.blockStatements)
-			*e.blockStatements = append(*e.blockStatements, emittedStatement{statement: child})
-		}
+		slot := e.reserveStatement(child)
 		if deferred, ok := child.(*syntax.Expression); ok && deferred.Kind == syntax.DeferStatement {
 			statement := e.expression(deferred.Expression, 0) + ";"
 			after := "try " + e.block(nodes[i+1:]) + " finally {\n" + statement + "\n}"
@@ -27,9 +22,7 @@ func (e emitter) block(nodes []syntax.Node) string {
 			break
 		}
 		if code := e.statement(child); code != "" {
-			if e.blockStatements != nil {
-				(*e.blockStatements)[slot].emitted = code
-			}
+			e.recordStatement(slot, code)
 			body = append(body, code)
 		}
 	}

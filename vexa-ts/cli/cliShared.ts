@@ -1,5 +1,6 @@
 import "./localVfs";
 import type { Statement } from "../compiler/syntax/ast";
+import type { SourceMapSection } from "../compiler/runtime/jsemit/sourcemap";
 import type { TranspileTarget } from "../compiler/runtime/transpile";
 import type { BundledModuleArtifacts } from "./model";
 import { resolve } from "../compiler/utils/path";
@@ -88,6 +89,7 @@ export async function createBundledModuleArtifacts(
   jsxOptions: { jsxFactory?: string; jsxFragmentFactory?: string } = {},
   options: {
     externalDependencyStrategy?: "runtime-error" | "node-require";
+    sourceMapOutput?: string;
     typeCheck?: boolean;
     ambientDeclarations?: Statement[];
     moduleGraphIncrementalCache?: ModuleGraphIncrementalCache;
@@ -107,7 +109,9 @@ export async function createBundledModuleArtifacts(
   const ambientDeclarations = options.ambientDeclarations
     ?? await ambientDeclarationsForProject(sourcePath, project);
   const { bundleModuleGraphAsModules } = await import("../compiler/modulegraph/moduleGraph");
+  const sourceMaps = options.sourceMapOutput ? new Map<string, SourceMapSection[]>() : undefined;
   const result = await bundleModuleGraphAsModules(sourcePath, target, {
+    ...(sourceMaps ? { sourceMaps } : {}),
     ambientDeclarations,
     importMappings: project?.importMappings ?? {},
     moduleFormat: "commonjs",
@@ -139,6 +143,7 @@ export async function createBundledModuleArtifacts(
 
   const { bundleNodeModuleGraph } = await import("./nodeModuleBundle");
   const bundled = await bundleNodeModuleGraph(result.entrySource, sourcePath, {
+    ...(sourceMaps && options.sourceMapOutput ? { sourceMap: { output: options.sourceMapOutput, sections: sourceMaps } } : {}),
     virtualSources: result.moduleSources,
     parsedTypeScriptSources: result.parsedTypeScriptSources,
     importMappings: project?.importMappings ?? {},
@@ -150,6 +155,7 @@ export async function createBundledModuleArtifacts(
     ...(options.changedFiles ? { changedFiles: options.changedFiles } : {})
   });
   return {
+    ...(bundled.sourceMap ? { sourceMap: bundled.sourceMap } : {}),
     code: bundled.code,
     warnings: result.warnings,
     errors: result.errors,

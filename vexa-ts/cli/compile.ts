@@ -69,7 +69,8 @@ export async function buildFile(
   out?: string,
   target: TranspileTarget = "optimized",
   jsxOptions: JsxOptions = new JsxOptions(),
-  typeCheck = true
+  typeCheck = true,
+  emitDeclaration = false
 ): Promise<void> {
   const buildStartedAt = monotonicNow();
   const phaseTimings = new Map<string, number>();
@@ -107,6 +108,7 @@ export async function buildFile(
     outputFilePath: outputPath,
     target,
     typeCheck: vexaTypeCheck,
+    emitDeclaration,
     emitSourceMap: true,
     ambientDeclarations: [...ambientDeclarations, ...globalDeclarations],
     externalDeclarations: imported.externalDeclarations,
@@ -127,14 +129,10 @@ export async function buildFile(
   }
 
   const writeStartedAt = monotonicNow();
-  let outputCode = result.code;
-  if (result.sourceMap) {
-    const sourceMapPath = `${outputPath}.map`;
-    const sourceMapFileName = basename(sourceMapPath);
-    await vfs().writeFile(sourceMapPath, result.sourceMap);
-    outputCode = `${outputCode}\n//# sourceMappingURL=${sourceMapFileName}`;
+  await writeJavaScript(outputPath, result.code, result.sourceMap);
+  if (result.declaration !== undefined) {
+    await vfs().writeFile(outputPath.replace(/\.(m?)js$/, ".d.$1ts"), result.declaration);
   }
-  await vfs().writeFile(outputPath, outputCode);
   phaseTimings.set("write", monotonicNow() - writeStartedAt);
   phaseTimings.set("total", monotonicNow() - buildStartedAt);
 
@@ -159,13 +157,22 @@ export async function buildFile(
   }
 }
 
+export async function writeJavaScript(output: string, code: string, sourceMap?: string): Promise<void> {
+  if (sourceMap) {
+    await vfs().writeFile(output + ".map", sourceMap);
+    code += "\n//# sourceMappingURL=" + basename(output) + ".map";
+  }
+  await vfs().writeFile(output, code);
+}
+
 export async function bundleFile(
   input: string,
   out?: string,
   target: TranspileTarget = "optimized",
   jsxOptions: JsxOptions = new JsxOptions(),
   typeCheck = true,
-  platform: "browser" | "node" = "browser"
+  platform: "browser" | "node" = "browser",
+  sourceMap = false
 ): Promise<void> {
   const sourcePath = resolve(process.cwd(), input);
   const project = await loadProject(sourcePath);
@@ -174,6 +181,7 @@ export async function bundleFile(
   const outputPath = resolve(process.cwd(), out ?? replaceLanguageExtension(input, ".js"));
   const result = await createBundledModuleArtifacts(sourcePath, target, project, jsxOptions, {
     typeCheck,
+    ...(sourceMap ? { sourceMapOutput: outputPath } : {}),
     externalDependencyStrategy: platform === "node" ? "node-require" : "runtime-error"
   });
   if (result.errors.length > 0) {
@@ -181,7 +189,7 @@ export async function bundleFile(
     throw new Error(`Compilation failed for ${sourcePath}`);
   }
 
-  await vfs().writeFile(outputPath, result.code);
+  await writeJavaScript(outputPath, result.code, result.sourceMap);
   console.log(`Bundled: ${sourcePath} -> ${outputPath}`);
   if (result.warnings.length > 0) {
     for (const warning of result.warnings) {

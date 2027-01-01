@@ -826,6 +826,10 @@ import { shout } from "./stringExtensions"
 
 TypeScript has no first-class extension methods; the workaround is prototype augmentation, which is unsafe and not supported in strict mode.
 
+The receiver fixes the type arguments it supplies. With
+`fun <E> Array<E>.second(): E => this[1]`, calling `second()` on a
+`string[]` yields a `string`, including when the result is assigned directly.
+
 ## Delegated variables
 
 Variables can delegate reads and writes to an external object using `by`, inspired by Kotlin property delegates.
@@ -851,6 +855,10 @@ The delegate shape determines the accessor logic:
 | `() => T` | call function | — |
 
 TypeScript has no delegated variable syntax.
+
+A delegated assignment follows JavaScript expression semantics. If the
+setter returns `void`, `val n = (count = 5)` still captures 5. Postfix
+updates capture the prior value and prefix updates capture the new one.
 
 ### Property references
 
@@ -1171,6 +1179,10 @@ statement-only.
 
 ### Match expressions
 
+A subject match can consume a structural discriminated union imported from
+TypeScript. In the arm for `{ kind: "ok" }`, accessing an error-only field
+is a type error. The fallback can use the remaining variant.
+
 `match` is an expression lowered to a typed `if`/`else` representation in
 JavaScript. Arms are ordered and braced bodies evaluate to their final
 expression without a `do` keyword. Semicolons can separate arms. An explicit
@@ -1381,6 +1393,13 @@ import { greet } from "./helpers"
 ```
 
 Explicit `export` is still supported and remains useful for default exports, re-exports, type-only exports, and teams that prefer the extra clarity at the declaration site.
+
+For TypeScript consumers, `vexa build api.vx --declaration` pairs a checked
+ES module with `api.d.ts` and exports the implicit runtime bindings too.
+Plain single-file builds emit explicit exports. TypeScript sees a primary
+`val` as a readonly property, an `int` as a `number`, a `long` as a
+`bigint` and a `T?` as `T | undefined`. Call extension methods through
+their generated free functions with the receiver as the first argument.
 
 As in TypeScript, `import { type as local, type Token }` keeps the value
 named `type` at runtime and erases the type binding `Token`. In a circular

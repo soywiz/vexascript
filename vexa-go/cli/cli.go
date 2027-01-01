@@ -64,6 +64,8 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 		return err
 	}
 	switch command {
+	case "init":
+		return initializeProject(args, stdout)
 	case "tokens", "ast":
 		inputs, _, err := parseOptions(args, nil)
 		if err != nil {

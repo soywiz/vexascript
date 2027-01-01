@@ -9,7 +9,8 @@ import { isNodeBuiltin, nodeBuiltinSpecifierCandidates } from "compiler/modulegr
 import { resolveDeclarationImport } from "compiler/modulegraph/moduleResolution";
 import { pathToFileURL } from "compiler/utils/path";
 import { vfs } from "compiler/vfs";
-import { importableTopLevelDeclarationNames, projectReexports } from "compiler/modulegraph/navigation";
+import { declarationReexports, importableTopLevelDeclarationNames, projectReexports } from "compiler/modulegraph/navigation";
+import { projectLocalExports } from "compiler/modulegraph/sourceTypes";
 import { projectExportResolver } from "./declarationResolver";
 import { unwrapExportedDeclaration } from "compiler/syntax/traversal";
 import { detectAmbientExportEqualsName, findAmbientNamespaceBody } from "compiler/modulegraph/ambientTypes";
@@ -1737,6 +1738,10 @@ function resolveAmbientTypeReference(
   ambientGlobalDeclarations: readonly Statement[],
   visited: Set<string>
 ): AnalysisType | null {
+  const key = "ambient:" + moduleName + "\0" + typeName;
+  if (visited.has(key)) return null;
+  visited = new Set(visited);
+  visited.add(key);
   for (const declarations of ambientModuleCandidates(moduleName, ambientModuleDeclarations)) {
     const local = typeFromAmbientAnnotationText(
       typeName,
@@ -1750,6 +1755,24 @@ function resolveAmbientTypeReference(
     }
     if (hasAmbientNamedTypeDeclaration(declarations, typeName)) {
       return local;
+    }
+
+    const { named, stars } = declarationReexports(declarations);
+    const binding = named.get(typeName);
+    if (binding?.from) {
+      return resolveAmbientTypeReference(binding.from.value, binding.local.name,
+        ambientModuleDeclarations, ambientGlobalDeclarations, visited);
+    }
+    if (binding && binding.local.name !== typeName) {
+      return resolveAmbientTypeReference(moduleName, binding.local.name,
+        ambientModuleDeclarations, ambientGlobalDeclarations, visited);
+    }
+    if (typeName !== "default") {
+      for (const source of stars) {
+        const forwarded = resolveAmbientTypeReference(source, typeName,
+          ambientModuleDeclarations, ambientGlobalDeclarations, visited);
+        if (forwarded) return forwarded;
+      }
     }
 
     const exportEqualsName = detectAmbientExportEqualsName(declarations);
@@ -4063,6 +4086,7 @@ async function collectAllImportedDeclarationsUncached(
 
     if (targetSession?.ast && wantedNames.size > 0) {
       for (const targetStatement of targetSession.ast.body) {
+        if (targetStatement.filePrivate) continue;
         const declaration = unwrapDeclaration(targetStatement);
         if (!declaration) continue;
         for (const name of importableTopLevelDeclarationNames(targetStatement, targetFilePath)) {
@@ -4116,6 +4140,10 @@ async function collectAllImportedDeclarationsUncached(
       for (const specifier of importStatement.specifiers) {
         const localName = (specifier.local ?? specifier.imported).name;
         const declaration = declarationByExportedName.get(specifier.imported.name);
+        if (!declaration && targetSession?.ast && projectLocalExports(targetSession.ast).privateNames.has(specifier.imported.name)) {
+          markInvalidImportedBinding(importedSymbols, localName);
+          continue;
+        }
         const extensionType = declaration instanceof FunctionStatement && (declaration as FunctionStatement).receiverType
           ? targetAnalysis.getExtensionMethodType(
             (declaration as FunctionStatement).receiverType!.name,

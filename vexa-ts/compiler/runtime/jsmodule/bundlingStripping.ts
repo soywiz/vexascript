@@ -42,14 +42,16 @@ export function stripBundledModuleSyntax(
     .join("\n");
 }
 
-export function stripBundledCommonJsImports(code: string, bundledSpecifiers: ReadonlySet<string>): string {
+export function stripBundledCommonJsImports(code: string, bundledSpecifiers: ReadonlySet<string>, sourceLines?: number[]): string {
   if (bundledSpecifiers.size === 0) {
     return code;
   }
   const lines = code.split("\n");
   const stripped: string[] = [];
   const tempBindingsToSkip = new Set<string>();
+  let index = 0;
   for (const line of lines) {
+    const sourceLine = sourceLines?.[index++];
     let skipped = false;
     for (const tempBinding of [...tempBindingsToSkip]) {
       const tempReferencePattern = new RegExp(`^\\s*const\\s+[^=]+?=\\s*${tempBinding}(?:\\b|\\s|[.\\[])`);
@@ -71,7 +73,9 @@ export function stripBundledCommonJsImports(code: string, bundledSpecifiers: Rea
     if (directRequireMatch && bundledSpecifiers.has(directRequireMatch[2] ?? "")) {
       continue;
     }
+    if (sourceLines) sourceLines[stripped.length] = sourceLine ?? -1;
     stripped.push(line);
   }
+  if (sourceLines) sourceLines.length = stripped.length;
   return stripped.join("\n");
 }

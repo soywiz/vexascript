@@ -42,14 +42,30 @@ func markExpressionSpacing(program *syntax.Program, tokens []lexer.Token, starts
 			starts[tokens[index].Range.Start.Offset] = gap
 		}
 	}
-	markBraces := func(span lexer.Range) {
-		open, close := firstToken(span.Start.Offset), firstToken(span.End.Offset)-1
+	markBraces := func(open, close int) {
 		if open < close && close < len(tokens) && tokens[open].Value.String() == "{" && tokens[close].Value.String() == "}" {
 			starts[tokens[open+1].Range.Start.Offset] = spaced
 			starts[tokens[close].Range.Start.Offset] = spaced
 			if open+1 == close {
 				starts[tokens[close].Range.Start.Offset] = joined
 			}
+		}
+	}
+	markReceiver := func(receiver *syntax.Identifier, arguments []*syntax.Identifier) {
+		if receiver == nil || len(arguments) == 0 {
+			return
+		}
+		open := firstToken(arguments[0].Range.Start.Offset) - 1
+		close := firstToken(arguments[len(arguments)-1].Range.End.Offset)
+		if open >= 0 && tokens[open].Value.String() == "<" {
+			starts[tokens[open].Range.Start.Offset] = joined
+			starts[tokens[open+1].Range.Start.Offset] = joined
+		}
+		if close < len(tokens) && strings.HasPrefix(tokens[close].Value.String(), ">") {
+			starts[tokens[close].Range.Start.Offset] = joined
+		}
+		for _, argument := range arguments {
+			markTypeAnnotation(argument, tokens, firstToken, starts, layout)
 		}
 	}
 	markInlineBody := func(body syntax.Node) {
@@ -112,11 +128,19 @@ func markExpressionSpacing(program *syntax.Program, tokens []lexer.Token, starts
 			} else {
 				markToken(node.Argument.Location().End.Offset, node.Operator, joined)
 			}
+		case *syntax.PropertyReference:
+			markToken(node.Object.Location().End.Offset, "::", joined)
+			starts[node.Property.Range.Start.Offset] = joined
 		case *syntax.TypeParameter:
 			start := firstToken(node.Range.Start.Offset)
 			if start > 0 && tokens[start-1].Value.String() == "<" {
-				if start > 1 && tokens[start-2].Kind == lexer.Identifier && tokens[start-2].Value.String() != "async" {
-					starts[tokens[start-1].Range.Start.Offset] = joined
+				if start > 1 && tokens[start-2].Kind == lexer.Identifier {
+					switch tokens[start-2].Value.String() {
+					case "async", "fun", "function", "var", "val", "let", "const":
+						starts[tokens[start-1].Range.Start.Offset] = spaced
+					default:
+						starts[tokens[start-1].Range.Start.Offset] = joined
+					}
 				}
 				starts[node.Range.Start.Offset] = joined
 			}
@@ -136,6 +160,7 @@ func markExpressionSpacing(program *syntax.Program, tokens []lexer.Token, starts
 			}
 			markTypeAnnotation(node.TypeAnnotation, tokens, firstToken, starts, layout)
 		case *syntax.Variable:
+			markReceiver(node.ReceiverType, node.ReceiverTypeArguments)
 			markTypeAnnotation(node.TypeAnnotation, tokens, firstToken, starts, layout)
 			for _, accessor := range node.Accessors {
 				starts[accessor.Range.Start.Offset] = lineBreak
@@ -144,8 +169,24 @@ func markExpressionSpacing(program *syntax.Program, tokens []lexer.Token, starts
 			if node.Unchecked {
 				markUnchecked(node.Name)
 			}
+		case *syntax.Export:
+			if node.Specifiers != nil {
+				open := firstToken(node.Range.Start.Offset) + 1
+				if node.TypeOnly {
+					open++
+				}
+				for i := open + 1; i < len(tokens) && tokens[i].Range.Start.Offset < node.Range.End.Offset; i++ {
+					if tokens[i].Kind == lexer.Symbol && tokens[i].Value.String() == "}" {
+						markBraces(open, i)
+						if tokens[i-1].Value.String() == "," && len(tokens[i-1].Comments()) == 0 {
+							layout.skipped[tokens[i-1].Range.Start.Offset] = true
+						}
+						break
+					}
+				}
+			}
 		case *syntax.Object:
-			markBraces(node.Range)
+			markBraces(firstToken(node.Range.Start.Offset), firstToken(node.Range.End.Offset)-1)
 			for _, property := range node.Properties {
 				if field, ok := property.(*syntax.ObjectEntry); ok && field.Method {
 					markToken(node.Range.End.Offset-1, "}", lineBreak)
@@ -159,6 +200,7 @@ func markExpressionSpacing(program *syntax.Program, tokens []lexer.Token, starts
 			markBody(node.Body, starts)
 			markTypeAnnotation(node.ReturnType, tokens, firstToken, starts, layout)
 		case *syntax.Function:
+			markReceiver(node.ReceiverType, node.ReceiverTypeArguments)
 			markTypeAnnotation(node.ReturnType, tokens, firstToken, starts, layout)
 		case *syntax.TypeAlias:
 			markTypeAnnotation(node.TargetType, tokens, firstToken, starts, layout)
@@ -255,7 +297,7 @@ func markExpressionSpacing(program *syntax.Program, tokens []lexer.Token, starts
 			if token := firstToken(node.Range.Start.Offset); !legacyTemplates && token < len(tokens) {
 				markToken(tokens[token].Range.End.Offset, "(", spaced)
 			}
-			markMatch(node, tokens, firstToken, starts)
+			markMatch(node, tokens, firstToken, starts, layout)
 		case *syntax.Method:
 			// Compound accessors start at get/set, after the shared property name.
 			if node.Accessor != "" && node.Name != nil && node.Name.Range.Start.Offset < node.Range.Start.Offset {
@@ -426,7 +468,7 @@ func arrayElementIsHole(element syntax.Node) bool {
 	return ok && base.Kind == syntax.ArrayHole
 }
 
-func markMatch(node *syntax.Match, tokens []lexer.Token, firstToken func(int) int, starts map[int]separator) {
+func markMatch(node *syntax.Match, tokens []lexer.Token, firstToken func(int) int, starts map[int]separator, layout tokenLayout) {
 	start := firstToken(node.Range.Start.Offset)
 	if node.Subject != nil {
 		start = firstToken(node.Subject.Location().End.Offset)
@@ -457,6 +499,9 @@ func markMatch(node *syntax.Match, tokens []lexer.Token, firstToken func(int) in
 		}
 		start = firstToken(arm.Body.Location().End.Offset)
 		if start < len(tokens) && tokens[start].Kind == lexer.Symbol && (tokens[start].Value.String() == "," || tokens[start].Value.String() == ";") {
+			if len(tokens[start].Comments()) == 0 {
+				layout.skipped[tokens[start].Range.Start.Offset] = true
+			}
 			start++
 		}
 	}

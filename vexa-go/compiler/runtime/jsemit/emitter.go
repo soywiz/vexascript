@@ -330,6 +330,9 @@ func (e emitter) expressionValue(node syntax.Node, parent int) string {
 		}
 	case *syntax.Update:
 		if delegate, ok := e.variableDelegate(n.Argument); ok {
+			if e.discarded != n {
+				return e.delegateWrite(n, delegate)
+			}
 			operator := "+"
 			if n.Operator == "--" {
 				operator = "-"
@@ -606,6 +609,18 @@ func logicalOperandPrecedence(operator string, operand syntax.Node, precedence i
 
 func (e emitter) binary(node *syntax.Binary, parent int) string {
 	if node.Kind == syntax.AssignmentExpression {
+		if delegate, ok := e.variableDelegate(node.Left); ok {
+			if e.discarded != node || node.Operator == "&&=" || node.Operator == "||=" || node.Operator == "??=" {
+				return e.delegateWrite(node, delegate)
+			}
+			if _, overloaded := e.operators[node]; !overloaded {
+				if node.Operator == "=" {
+					return delegate.write(e.expression(node.Right, syntax.Precedence("=")))
+				}
+				op := strings.TrimSuffix(node.Operator, "=")
+				return delegate.write(delegate.read() + " " + op + " " + e.expression(node.Right, syntax.Precedence(op)+1))
+			}
+		}
 		if write := e.extensionPropertyWrite(node, node.Left); write != "" {
 			return write
 		}
@@ -651,22 +666,12 @@ func (e emitter) binary(node *syntax.Binary, parent int) string {
 		return e.optionalAssignment(member, node.Right, operator)
 	}
 	if node.Kind == syntax.AssignmentExpression && operator != "=" {
-		if _, delegated := e.variableDelegate(node.Left); !delegated {
-			if write := e.integerWrite(node.Left, node.Right, strings.TrimSuffix(operator, "="), false); write != "" {
-				return wrap(write, precedence, parent)
-			}
+		if write := e.integerWrite(node.Left, node.Right, strings.TrimSuffix(operator, "="), false); write != "" {
+			return wrap(write, precedence, parent)
 		}
 	}
 	left := e.expression(node.Left, leftPrecedence)
 	right := e.expression(node.Right, rightPrecedence)
-	if node.Kind == syntax.AssignmentExpression {
-		if delegate, ok := e.variableDelegate(node.Left); ok {
-			if operator != "=" {
-				right = delegate.read() + " " + strings.TrimSuffix(operator, "=") + " " + right
-			}
-			return wrap(delegate.write(right), precedence, parent)
-		}
-	}
 	intOperands := e.types[node.Left] == "int" && e.types[node.Right] == "int"
 	switch {
 	case operator == "*" && intOperands:

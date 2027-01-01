@@ -52,11 +52,21 @@ func (r *Result) MemberExtension(member *syntax.Member) (Extension, bool) {
 }
 
 func (r *Result) resolveExtensionMember(node *syntax.Member, extension Extension, caller *scope) string {
-	r.extensionMembers[node] = extension
 	origin := extension.scope
 	if origin == nil {
 		origin = caller
 	}
+	if types := extension.receiverArguments(extensionTargetType(node, r.Types[node.Object])); len(types) > 0 {
+		origin = origin.child()
+		origin.arguments = make(map[string]typeMember, len(types))
+		for name, actual := range types {
+			origin.arguments[name] = caller.scopedArgument(actual, make(map[aliasReference]bool))
+		}
+		extension.scope = origin
+		extension.Type = substituteTypeNames(extension.Type, types)
+		extension.Argument = substituteTypeNames(extension.Argument, types)
+	}
+	r.extensionMembers[node] = extension
 	member := typeMember{name: extension.Type, scope: origin}
 	switch declaration := extension.Declaration.(type) {
 	case *syntax.Variable:
@@ -69,6 +79,38 @@ func (r *Result) resolveExtensionMember(node *syntax.Member, extension Extension
 	}
 	r.typeMembers[node] = member
 	return origin.resolveType(extension.Type)
+}
+
+// Bind the receiver's type arguments in declaration order. The parameter
+// names need not be T, and may occur inside a composite return type.
+func (extension Extension) receiverArguments(receiver string) map[string]string {
+	var arguments []*syntax.Identifier
+	var parameters []*syntax.TypeParameter
+	switch declaration := extension.Declaration.(type) {
+	case *syntax.Function:
+		arguments, parameters = declaration.ReceiverTypeArguments, declaration.TypeParameters
+	case *syntax.Variable:
+		arguments, parameters = declaration.ReceiverTypeArguments, declaration.TypeParameters
+	}
+	if len(arguments) == 0 || len(parameters) == 0 {
+		return nil
+	}
+	base, actual := typeReference(receiver)
+	if element, _, array := arrayType(receiver); array {
+		base, actual = "Array", []string{element}
+	}
+	if extension.Receiver != base || len(actual) != len(arguments) {
+		return nil
+	}
+	types := make(map[string]string, len(actual))
+	for i, argument := range arguments {
+		for _, parameter := range parameters {
+			if parameter.Name.Name == argument.Name {
+				types[argument.Name] = actual[i]
+			}
+		}
+	}
+	return types
 }
 
 func (r *Result) lookupExtension(receiver, name, argument string) (Extension, bool) {
@@ -87,11 +129,8 @@ func (r *Result) findExtension(receiver, name, argument string, importedOnly boo
 				extension = r.specializeIndexOperator(extension, original)
 			}
 			if !extension.isUnaryOperator() && (extension.Argument == "any" || extension.Argument == argument || argument == "any") {
-				switch {
-				case extension.Type == "this":
+				if extension.Type == "this" {
 					extension.Type = original
-				case receiver == "Array" && extension.Type == "T":
-					extension.Type = strings.TrimSuffix(original, "[]")
 				}
 				return extension, true
 			}

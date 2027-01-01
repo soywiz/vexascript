@@ -1,0 +1,8 @@
+declare const prefix: string;
+declare function hidden(): string;
+declare class Box {
+  constructor(value: string);
+  readonly value: string;
+}
+export declare function reveal(): string;
+export {};

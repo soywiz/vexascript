@@ -19,6 +19,7 @@ import {
   NamespaceStatement,
   Node,
   Program,
+  PropertyReferenceExpression,
   Statement,
   SwitchStatement,
   TryStatement,
@@ -308,6 +309,10 @@ export class DefiniteAssignmentChecker {
     if (node instanceof UpdateExpression) {
       this.visitExpression(node.argument, scope, state);
       this.markTargetAssigned(node.argument, scope, state);
+      return;
+    }
+    if (node instanceof PropertyReferenceExpression) {
+      this.visitExpression(node.object, scope, state);
       return;
     }
     if (node instanceof MemberExpression) {

@@ -63,7 +63,11 @@ func (e emitter) classWithName(node *syntax.Class, inferredName string) string {
 	hasPrimary := !explicitConstructor && (len(node.PrimaryParameters) > 0 || node.ExtendsArguments != nil && factory == nil)
 	init := e.classInitializers(node)
 	if hasPrimary {
-		methods = append(methods, e.primaryConstructor(node, init, decorations))
+		constructor := e.primaryConstructor(node, init, decorations)
+		if e.blockStatements != nil && node.Name != nil {
+			*e.blockStatements = append(*e.blockStatements, emittedStatement{node.Name, constructor})
+		}
+		methods = append(methods, constructor)
 	} else if !explicitConstructor && len(init) > 0 {
 		constructor := "constructor() {"
 		if e.analysis.RuntimeBaseName(node) != "" {
@@ -121,7 +125,10 @@ func (e emitter) classWithName(node *syntax.Class, inferredName string) string {
 			}
 			methods = append(methods, declaration+";"+suffix)
 		case *syntax.Method:
-			methods = append(methods, e.method(member, init, decorations))
+			slot := e.reserveStatement(member)
+			code := e.method(member, init, decorations)
+			e.recordStatement(slot, code)
+			methods = append(methods, code)
 		}
 	}
 	methods = append(methods, e.classDelegates(node)...)
@@ -325,7 +332,7 @@ func (e emitter) method(node *syntax.Method, init []string, decorations classDec
 	lines = append(lines, init...)
 	bodyEmitter := e.withOptionalAssignmentScope()
 	for i, child := range node.Body.Body {
-		code := bodyEmitter.statement(child)
+		code := bodyEmitter.mappedStatement(child)
 		if i == 0 && len(lines) > 0 && strings.HasPrefix(code, "super(") {
 			lines = append([]string{code}, lines...)
 		} else {

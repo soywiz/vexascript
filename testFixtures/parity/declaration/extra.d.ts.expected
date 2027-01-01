@@ -1,0 +1,33 @@
+import { scale } from "typed-upstream";
+import type { Factor } from "typed-upstream";
+import { number$$twice$$void } from "./api.js";
+import type { Entry as NamedValue, Maybe } from "./api.js";
+import { identity } from "./api.js";
+export { greet } from "./api.js";
+export type { Entry as EntryAlias } from "./api.js";
+export type List<T> = (T | undefined)[];
+export type Link<T> = { item: T, next?: Link<T> };
+export declare const delayed: string;
+export declare function first<T>(value: NamedValue<T>): Maybe<T>;
+export declare class Counter {
+  constructor(count?: number);
+  count: number;
+  increment(): void;
+}
+export declare enum Mode { Reader, Writer = 2 }
+export declare function stop(): void;
+export declare namespace Public {
+  export function getValue(): number;
+}
+export declare function scaled(factor: Factor): number;
+export interface Counts {
+  readonly [key: string]: number;
+}
+export interface Version {
+  readonly id: number;
+}
+export type Size<T> = T extends string ? number : bigint;
+export type Wrapped<T> = T extends number ? [T] : [string];
+export declare function copy$$number(n: number): number;
+export declare function copy$$string(s: string): string;
+export declare function twiceCount(value: number): number;

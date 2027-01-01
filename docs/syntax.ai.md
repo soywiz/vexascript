@@ -101,6 +101,10 @@ var x by property
 tween(view::x[0, 100], time: 1.seconds) // if Property<number>.operator[] is defined
 ```
 
+Preserve `by` when formatting. A delegated assignment evaluates to its
+assigned value. Return the prior value for postfix and the updated value
+for prefix. Read and write the delegate once per update.
+
 ## Numeric literals and division
 
 - Unsuffixed numeric literals use TypeScript semantics: `10`, `0xff`, and
@@ -236,6 +240,12 @@ In `.vx` files, public top-level runtime declarations are exported implicitly un
 - Give functions used across circular imports explicit return types. Delay reads of module variables and classes until initialization completes.
 - Distinguish an ordinary method named `operator()` from overloads such as `operator+(other: Vec)`.
 
+For TypeScript consumers use `vexa build api.vx --declaration` on each
+checked module. It also exposes implicit exports in JS. Pair `.js` with
+`.d.ts` and `.mjs` with `.d.mts`. Preserve relative imports. Do not mix
+this flag with bundling or transpile-only builds. Use the emitted free
+function name for an extension and pass the receiver first.
+
 **Named arguments:** `connect(port: 8080, host: "localhost")`
 
 Evaluate arguments once in written order, then pass values in parameter order.
@@ -302,6 +312,11 @@ var Hero.hearts: number {
   set { health = newValue * 2 }
 }
 ```
+
+Bind `Item` in `fun <Item> Box<Item>.read(): Item` from the receiver before
+inferring other parameters. In a subject match on a tagged union, use a
+literal field pattern to narrow the selected record. A failed multi-field
+pattern alone cannot eliminate the whole variant.
 
 Resolve extensions by receiver type. Respect subclass members and the nearest
 receiver block. Block locals shadow implicit receiver members. Use `this.hearts`

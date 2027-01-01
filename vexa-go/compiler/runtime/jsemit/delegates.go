@@ -43,3 +43,9 @@ func (delegate variableDelegate) write(value string) string {
 		return delegate.name + ".value = " + value
 	}
 }
+
+func (e emitter) delegateWrite(node syntax.Node, delegate variableDelegate) string {
+	return e.withAssignmentTemps(func(scope emitter) string {
+		return scope.setterWrite(node, delegate.read(), delegate.write)
+	})
+}

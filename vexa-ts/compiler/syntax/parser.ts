@@ -134,14 +134,30 @@ export class Parser {
 
     listStatement(body: Statement[], context: "file" | "block" | "switch"): void {
         const start = this.tokens.offset;
+        const modifier = context === "file" ? this.filePrivateModifier() : undefined;
         const statement = this.parseStatement();
         if (!statement) return;
+        if (modifier) {
+            statement.filePrivate = true;
+            statement.firstToken = modifier;
+        }
         body.push(statement);
         try {
             this.endStatement(context, this.tokens.offset > start ? this.getLastReadToken() : undefined, statement);
         } catch (error) {
             this.recoverFrom(error);
         }
+    }
+
+    private filePrivateModifier(): Token | undefined {
+        if (this.language !== "vexa" || !this.is("private") || hasLineBreakBetween(this.peek(), this.peek(1))) return;
+        const start = this.tokens.offset;
+        const modifier = this.advance();
+        if (this.startsFunction() || this.startsModifiedFunction() || this.startsVariable() ||
+            this.startsClass() || this.is("enum") || this.is("namespace") || this.is("module") ||
+            this.isTypeAliasStatementStart() || this.is("interface")) return modifier;
+        this.rewind(start);
+        return undefined;
     }
 
     private recoverFrom(error: unknown): void {

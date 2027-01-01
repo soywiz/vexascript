@@ -20,6 +20,7 @@ const (
 	lineBreak
 	continuation
 	blankLine
+	sourceBlankLine
 )
 
 func Format(source string) (string, error) {
@@ -56,9 +57,19 @@ func Format(source string) (string, error) {
 		if layout.skipped[token.Range.Start.Offset] {
 			continue
 		}
+		separator, marked := separators[token.Range.Start.Offset]
+		if separator == sourceBlankLine {
+			// Leading comments belong to the statement. Count only the gap
+			// before the first comment, preserving mandatory declaration gaps.
+			separator = blankLine
+			if comments := token.Comments(); len(comments) > 0 && index > 0 &&
+				comments[0].Range.Start.Line <= tokens[index-1].Range.End.Line+1 {
+				separator = lineBreak
+			}
+		}
 		for i, comment := range token.Comments() {
 			kind := lineBreak
-			if i == 0 && separators[token.Range.Start.Offset] == blankLine {
+			if i == 0 && separator == blankLine {
 				kind = blankLine
 			}
 			gap(&output, kind, depth)
@@ -89,7 +100,6 @@ func Format(source string) (string, error) {
 		if token.Kind == lexer.Symbol && value == "}" {
 			depth--
 		}
-		separator, marked := separators[token.Range.Start.Offset]
 		if len(token.Comments()) > 0 {
 			separator = lineBreak
 		} else if afterTopic && (value == "[" || value == "(") {
@@ -164,9 +174,10 @@ func markStatements(nodes []syntax.Node, topLevel bool, starts map[int]separator
 			_, currentImport := statement.(*syntax.Import)
 			switch {
 			case topLevel && currentImport:
-			case topLevel && (previousImport || separatesTopLevel(previous) || separatesTopLevel(statement)),
-				location.Start.Line > previous.Location().End.Line+1:
+			case topLevel && (previousImport || separatesTopLevel(previous) || separatesTopLevel(statement)):
 				gap = blankLine
+			case location.Start.Line > previous.Location().End.Line+1:
+				gap = sourceBlankLine
 			}
 			starts[location.Start.Offset] = gap
 		}

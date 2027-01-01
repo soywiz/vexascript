@@ -11,6 +11,7 @@ import (
 )
 
 type Module struct {
+	Source          string
 	Path            string
 	ID              string
 	Static          bool

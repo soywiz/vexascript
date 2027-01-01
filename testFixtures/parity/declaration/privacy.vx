@@ -1,0 +1,13 @@
+fun add(x: number = 1, y: number): number => x + y
+fun hello(name: string = "neighbor"): string => "welcome " + name
+fun make() => ({x: 1, y: 2})
+class Store(private val secret: number, protected val size: number) {
+   protected getStatus(): number => this.size
+   private value(): number => this.secret
+}
+class Restrict {
+    private constructor() {}
+    static create(): Restrict => Restrict()
+}
+val id = 1
+export { id }

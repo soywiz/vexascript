@@ -570,6 +570,17 @@ func (r *Result) callSignature(node syntax.Node, s *scope) (genericSignature, *s
 		signature := genericSignatureOf(member.method)
 		if access, ok := node.(*syntax.Member); ok {
 			signature.receiver = r.expressionType(access.Object, s)
+			// Receiver arguments are fixed before inferring the remaining
+			// arguments from the call or its expected result.
+			if extension, ok := r.extensionMembers[access]; ok && extension.scope != nil && len(extension.scope.arguments) > 0 {
+				var remaining []*syntax.TypeParameter
+				for _, parameter := range signature.typeParameters {
+					if _, bound := extension.scope.arguments[parameter.Name.Name]; !bound {
+						remaining = append(remaining, parameter)
+					}
+				}
+				signature.typeParameters = remaining
+			}
 		}
 		return signature, member.scope
 	}

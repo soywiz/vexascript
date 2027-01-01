@@ -1,0 +1,2 @@
+import { scale } from "typed-upstream"
+val wrong = scale("two", { size: 3 })

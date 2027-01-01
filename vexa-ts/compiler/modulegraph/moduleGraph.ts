@@ -1,3 +1,4 @@
+import type { SourceMapSection } from "../runtime/jsemit/sourcemap";
 import type { FunctionStatement } from "compiler/syntax/ast";
 import {
   collectGlobalSymbolFiles,
@@ -289,9 +290,16 @@ async function collectAssetBindings(
   return chunks;
 }
 
-function appendImplicitVexaCommonJsExports(code: string, ast: Program | null, filePath: string): string {
+function lineCount(chunks: readonly string[]): number {
+  let count = 0;
+  for (const chunk of chunks) if (chunk.trim()) count += chunk.split("\n").length;
+  return count;
+}
+
+function appendImplicitVexaCommonJsExports(code: string, ast: Program | null, filePath: string, section?: SourceMapSection): string {
   const hoisted = ast && hasRuntimeImports(ast) ? new Set<string>() : undefined;
   const plan = collectImplicitVexaExportPlan(ast, filePath, hoisted);
+  if (section) section.offset += hoisted?.size ?? 0;
   return [...(hoisted ?? []), code, ...plan.commonJsLines].filter(Boolean).join("\n");
 }
 
@@ -555,6 +563,7 @@ export async function bundleModuleGraphAsModules(
   target: TranspileTarget,
   options: ModuleGraphOptions & {
     moduleFormat?: "esm" | "commonjs";
+    sourceMaps?: Map<string, SourceMapSection[]>;
   } = {}
 ): Promise<ModuleGraphSourcesResult> {
   const phaseTimings = { parse: 0, analysis: 0, emit: 0 };
@@ -577,7 +586,8 @@ export async function bundleModuleGraphAsModules(
   const importMappings = options.importMappings ?? {};
   const resolveModule = createLocalModuleResolver(activeVfs, importMappings, options.baseUrl);
   const moduleFormat = options.moduleFormat ?? "esm";
-  const incrementalState = incrementalModuleGraphState(
+  const sourceMaps = options.sourceMaps;
+  const incrementalState = sourceMaps ? undefined : incrementalModuleGraphState(
     entryFilePath,
     target,
     moduleFormat,
@@ -902,12 +912,14 @@ export async function bundleModuleGraphAsModules(
         moduleAmbientEmitRuntimeSeed
       );
     }
+    const sourceLines: number[] | undefined = sourceMaps && extname(filePath).toLowerCase() === ".vx" ? [] : undefined;
     const result = transpile(source, {
       compilationArtifacts,
       sourceFilePath: filePath,
       target,
       emitSourceMap: false,
       emitCode: !checkOnly,
+      ...(sourceLines ? { sourceLines } : {}),
       extensionBindings,
       moduleFormat,
       parserOptions,
@@ -934,12 +946,14 @@ export async function bundleModuleGraphAsModules(
     }
 
     const emittedCode = moduleFormat === "commonjs"
-      ? stripBundledCommonJsImports(result.code, bundledAssetSpecifiers)
+      ? stripBundledCommonJsImports(result.code, bundledAssetSpecifiers, sourceLines)
       : stripBundledModuleSyntax(result.code, bundledAssetSpecifiers, {
           preserveExports: true
         });
+    const section = sourceLines?.length ? { path: filePath, source, lines: sourceLines, offset: lineCount(assetBindingChunks) } : undefined;
+    if (section) sourceMaps?.set(filePath, [section]);
     const emittedWithImplicitExports = moduleFormat === "commonjs"
-      ? appendImplicitVexaCommonJsExports(emittedCode, ast, filePath)
+      ? appendImplicitVexaCommonJsExports(emittedCode, ast, filePath, section)
       : appendImplicitVexaExports(emittedCode, ast, filePath);
     const globalAssignment = initializeGlobalModules && globalSourceFileSet.has(filePath) && filePath !== entryFilePath
       ? "Object.assign(globalThis, exports);"
@@ -963,6 +977,7 @@ export async function bundleModuleGraphAsModules(
   await visit(entryFilePath);
 
   const globalChunks: string[] = [];
+  const globalSections: SourceMapSection[] = [];
   if (!assumeGlobals) {
     for (const filePath of globalSourceFiles) {
       if (initializeGlobalModules && filePath !== entryFilePath) {
@@ -988,7 +1003,9 @@ export async function bundleModuleGraphAsModules(
       phaseTimings.analysis += monotonicNow() - analysisStartedAt;
       const emitStartedAt = monotonicNow();
       workCounts.emittedModuleCount += 1;
+      const sourceLines: number[] | undefined = sourceMaps && extname(filePath).toLowerCase() === ".vx" ? [] : undefined;
       const result = transpile(source, {
+        ...(sourceLines ? { sourceLines } : {}),
         compilationArtifacts,
         sourceFilePath: filePath,
         target,
@@ -1010,8 +1027,14 @@ export async function bundleModuleGraphAsModules(
         ? stripBundledCommonJsImports(result.code, new Set())
         : stripBundledModuleSyntax(result.code, new Set(), { preserveExports: false });
       const assignments = globalThisAssignments(parsed.ast, filePath);
+      if (sourceLines?.length) globalSections.push({ path: filePath, source, lines: sourceLines, offset: lineCount(globalChunks) });
       globalChunks.push([code, assignments].filter((chunk) => chunk.trim().length > 0).join("\n"));
     }
+  }
+  if (sourceMaps && globalChunks.length) {
+    const entrySections = sourceMaps.get(entryFilePath) ?? [];
+    for (const section of entrySections) section.offset += lineCount(globalChunks);
+    sourceMaps.set(entryFilePath, [...globalSections, ...entrySections]);
   }
 
   const moduleCount = parsedByPath.size;

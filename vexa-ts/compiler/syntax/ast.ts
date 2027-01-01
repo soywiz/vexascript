@@ -222,6 +222,8 @@ export function nodeStartOffset(node: Node): number | undefined {
 }
 
 export abstract class Statement extends Node {
+    /** A top-level VexaScript declaration excluded from implicit exports. */
+    declare filePrivate?: boolean
     // Final JavaScript name supplied via the `@JsName("...")` annotation.
     protected constructor(kind: NodeKind, public annotations?: AnnotationApplication[], public jsName?: string) {
         super(kind)

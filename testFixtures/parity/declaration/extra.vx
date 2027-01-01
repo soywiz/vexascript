@@ -1,0 +1,26 @@
+import { scale, type Factor } from "typed-upstream"
+import { twice, type Entry as NamedValue, type Maybe } from "./api.vx"
+import { identity } from "./api.vx"
+export { greet } from "./api.vx"
+export type { Entry as EntryAlias } from "./api.vx"
+export type List<T> = T?[]
+export type Link<T> = { item: T; next?: Link<T> }
+val delayed = "yes"
+fun first<T>(value: NamedValue<T>): Maybe<T> => identity(value.value)
+class Counter(var count: number = 1) {
+    increment() { count = count + 1 }
+}
+export enum Mode { Reader, Writer = 2 }
+fun stop() { console.log("stop") }
+namespace Public {
+  fun internalHelper() => 5
+  export fun getValue(): number => internalHelper()
+}
+fun scaled(factor: Factor): number => scale(2, factor)
+interface Counts { readonly [name: string]: int }
+interface Version { readonly id: int }
+type Size<T> = T extends string ? int : long
+type Wrapped<T> = T extends number ? [T] : [string]
+fun copy(n: number) => n
+fun copy(s: string) => s
+fun twiceCount(value: number): number => value.twice()

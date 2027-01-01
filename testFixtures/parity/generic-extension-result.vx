@@ -1,0 +1,7 @@
+class Box<T>(val item: T)
+fun <Item> Box<Item>.read(): Item => this.item
+fun <Item> Array<Item>.second(): Item => this[1]
+fun check(box: Box<number>, xs: string[]) {
+  val a: string = box.read()
+  val b: number = xs.second()
+}

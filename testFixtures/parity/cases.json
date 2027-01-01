@@ -1,7 +1,31 @@
 [
   {"name":"match-subject-collision","args":["ast","match-subject-collision.vx"]},
+  {"name":"match-record-narrowing","args":["build","match-record-narrowing.vx"],"exitCode":1},
+  {"name":"generic-extension-result","args":["build","generic-extension-result.vx"],"exitCode":1},
+  {"name":"generic-extension-and-result","args":["run","generic-extension-and-result.vx"]},
+  {"name":"delegate-write-results","args":["run","delegate-write-results.vx"]},
+  {"name":"file-private-bundle","args":["bundle","main.vx","--platform","node","--out","out.mjs"],"setup":[{"source":"file-private","destination":"."}],"expected":"file-private/bundle.expected","execute":{"file":"out.mjs","expected":"file-private/run.expected"}},
+  {"name":"file-private-declaration","args":["build","library.vx","--declaration"],"timing":true,"setup":[{"source":"file-private","destination":"."}],"expected":"file-private/build.expected","files":{"library.d.ts":"file-private/library.d.ts.expected"}},
+  {"name":"lsp-file-private","args":["lsp","--stdio"],"input":"lsp-file-private.input","protocol":"lsp","setup":[{"source":"file-private","destination":"."}]},
+  {"name":"init help","args":["init","--help"],"expected":"../../shared/command-help/init.txt"},
+  {"name":"init","args":["init","my project/vexa"],"setup":[],"files":{"my project/vexa/main.vx":"../../shared/starter/main.vx.txt","my project/vexa/main.test.vx":"../../shared/starter/main.test.vx.txt","my project/vexa/vexascript.json":"../../shared/starter/vexascript.json.txt"}},
+  {"name":"init-conflict","args":["init"],"setup":[{"source":"init-existing.input","destination":"vexascript.json"}],"exitCode":1,"files":{"vexascript.json":"init-existing.input"}},
+  {"name":"init-extra","args":["init","a","b"],"setup":[],"exitCode":1},
   {"name": "lsp-expression-actions", "args": ["lsp", "--stdio"], "input": "lsp-expression-actions.input", "protocol": "lsp", "setup": []},
+  {"name":"build-declaration","args":["build","api.vx","--declaration"],"setup":[{"source":"declaration/api.vx","destination":"api.vx"}],"timing":true,"expected":"declaration/build.expected","files":{"api.js":"declaration/api.js.expected","api.d.ts":"declaration/api.d.ts.expected"}},
+  {"name":"build-declaration-bundle","args":["build","api.vx","--bundle","--declaration"],"setup":[{"source":"declaration/api.vx","destination":"api.vx"}],"exitCode":1,"expected":"declaration/error.expected"},
+  {"name":"debugger-multi-source-map","args":["build","main.vx","--bundle","--source-map","--platform","node","--out","out.js"],"setup":[{"source":"../../validation/debugger/main.vx","destination":"main.vx"},{"source":"../../validation/debugger/lib/math.vx","destination":"lib/math.vx"}],"expected":"debugger/bundle.expected","files":{"out.js.map":"debugger/out.js.map.expected"}},
   {"name": "lsp-rename-and-method", "args": ["lsp", "--stdio"], "input": "lsp-rename-and-method.input", "protocol": "lsp", "setup": []},
+  {"name":"ambient-reexports","args":["build","main.vx"],"timing":true,"setup":[
+    {"source":"ambient-reexports/main.vx","destination":"main.vx"},
+    {"source":"ambient-reexports/tsconfig.json","destination":"tsconfig.json"},
+    {"source":"ambient-reexports/declarations","destination":"node_modules/@types/ambient"}
+  ],"expected":"ambient-reexports/build.expected","files":{"main.js":"ambient-reexports/main.js.expected"}},
+  {"name":"ambient-reexports-invalid","args":["build","invalid.vx"],"exitCode":1,"setup":[
+    {"source":"ambient-reexports/invalid.vx","destination":"invalid.vx"},
+    {"source":"ambient-reexports/tsconfig.json","destination":"tsconfig.json"},
+    {"source":"ambient-reexports/declarations","destination":"node_modules/@types/ambient"}
+  ],"expected":"ambient-reexports/invalid.expected"},
   {"name": "help", "args": [], "expected": "../../vexa-ts/cli/help.txt"},
   {"name": "ast help", "args": ["ast", "--help"], "expected": "../../shared/command-help/ast.txt"},
   {"name": "build help", "args": ["build", "--help"], "expected": "../../shared/command-help/build.txt"},

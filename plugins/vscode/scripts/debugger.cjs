@@ -5,6 +5,27 @@ const { readdir, writeFile } = require("node:fs/promises");
 const path = require("node:path");
 const vscode = require("vscode");
 
+async function setBreakpoint(doc, line) {
+  const point = new vscode.Position(line, 0);
+  await vscode.window.showTextDocument(doc, { selection: new vscode.Range(point, point) });
+  // F9 can finish before the workbench sends its breakpoint change to this host.
+  const events = new EventEmitter();
+  const listener = vscode.debug.onDidChangeBreakpoints(({ added }) => {
+    if (added.some(bp => bp.location?.uri.fsPath === doc.uri.fsPath &&
+        bp.location.range.start.line === line)) events.emit("added");
+  });
+  try {
+    await Promise.all([
+      once(events, "added", { signal: AbortSignal.timeout(10000) }),
+      vscode.commands.executeCommand("editor.debug.action.toggleBreakpoint")
+    ]);
+  } catch (error) {
+    throw new Error(`F9 did not set a breakpoint in ${doc.uri.fsPath}:${line + 1}`, { cause: error });
+  } finally {
+    listener.dispose();
+  }
+}
+
 exports.run = async function run() {
   const folder = vscode.workspace.workspaceFolders[0];
   const root = folder.uri.fsPath;
@@ -19,14 +40,8 @@ exports.run = async function run() {
     assert.ok(offset >= 0, text);
     return doc.positionAt(offset).line;
   };
-  for (const [doc, text] of [[math, "return result"], [main, "twice(base)"]]) {
-    const editor = await vscode.window.showTextDocument(doc);
-    const point = new vscode.Position(lineOf(doc, text), 0);
-    editor.selection = new vscode.Selection(point, point);
-    await vscode.commands.executeCommand("editor.debug.action.toggleBreakpoint");
-    assert.ok(vscode.debug.breakpoints.some(bp => bp.location?.uri.fsPath === doc.uri.fsPath &&
-      bp.location.range.start.line === point.line), "F9 did not set a breakpoint in " + doc.uri.fsPath);
-  }
+  await setBreakpoint(math, lineOf(math, "return result"));
+  await setBreakpoint(main, lineOf(main, "twice(base)"));
 
   const events = new EventEmitter();
   const tracker = vscode.debug.registerDebugAdapterTrackerFactory("*", {
@@ -89,7 +104,7 @@ async function testExplorer(root, { controller, profiles }, stop, lineOf) {
   await writeFile(file, 'test("sum") {\n  val total = 20 + 22\n\n  assert(total == 42)\n}\n');
   await writeFile(path.join(root, "broken.test.vx"), 'test("broken") { assert(false) }\n');
   const doc = await vscode.workspace.openTextDocument(file);
-  const editor = await vscode.window.showTextDocument(doc);
+  await vscode.window.showTextDocument(doc);
   await controller.resolveHandler();
   assert.equal(controller.items.size, 2);
   const item = controller.items.get(doc.uri.toString());
@@ -127,9 +142,7 @@ async function testExplorer(root, { controller, profiles }, stop, lineOf) {
   const details = await profile.loadDetailedCoverage(testRun, coveredFile, cancel.token);
   assert.ok(details.some(s => s.location.line === lineOf(doc, "assert(") && s.executed > 0),
     JSON.stringify(details));
-  const point = new vscode.Position(lineOf(doc, "assert("), 0);
-  editor.selection = new vscode.Selection(point, point);
-  await vscode.commands.executeCommand("editor.debug.action.toggleBreakpoint");
+  await setBreakpoint(doc, lineOf(doc, "assert("));
   let running;
   const resume = await stop(() => { running = run(kind.Debug, [item]); }, doc, "assert(", { total: "42" });
   await resume("continue");

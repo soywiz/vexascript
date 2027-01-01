@@ -1,0 +1,9 @@
+Usage: vexa init [dir]
+
+Create a VexaScript project with a sample and a test
+
+Arguments:
+  [dir]
+
+Options:
+  -h, --help  Display help for command

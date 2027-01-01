@@ -11,6 +11,8 @@ Options:
   --jsx-factory <factory>  Callee used for embedded XML/JSX elements (default: React.createElement)
   --jsx-fragment-factory <factory>  Expression used for JSX fragments (default: React.Fragment)
   --bundle  Bundle the entry and all referenced VexaScript, TypeScript, JavaScript, and node_modules packages as ESM
+  --declaration  Emit TypeScript declarations and public ES module exports for a checked .vx file
   --transpile-only  Emit TypeScript without failing on VexaScript semantic diagnostics
+  --source-map  Emit a source map with the original .vx sources for bundles
   --platform <platform>  Bundle platform: browser|node
   -h, --help  Display help for command

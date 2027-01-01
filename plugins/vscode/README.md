@@ -25,10 +25,20 @@ This extension wires VS Code `.vx` files to the VexaScript language server.
 
 ## Debug a VexaScript program
 
-Use the built-in Node.js debugger. Build the entry file and its local modules
-individually so each generated file has a source map. For example, in a Node
-project with `"type": "module"` and a main file that imports `./lib/math.vx`,
-create the output directories and run these commands from the workspace root.
+Use the built-in Node.js debugger. In a project with `"type": "module"` and
+an entry file importing `./lib/math.vx`, build a single JavaScript bundle
+and its map from the workspace root.
+
+```sh
+mkdir -p out
+vexa bundle main.vx --platform node --source-map --out out/main.js
+```
+
+`vexa build main.vx --bundle` and configured directory builds also accept
+`--source-map`. The map embeds the original `.vx` sources. Omit the option
+when distributing a bundle that must keep its source private.
+
+To keep modules separate, build each file with its own map.
 
 ```sh
 mkdir -p out/lib
@@ -57,8 +67,10 @@ Save this configuration as `.vscode/launch.json`.
 ```
 
 Use **F9** on an executable line in the original `.vx` file, then **F5**.
-Rebuild after editing. Keep the adjacent `.js.map` files. Directory builds
-and `vexa bundle` currently generate bundles without individual module maps.
+Step into a call with **F11**, step over with **F10**, or step out with
+**Shift+F11**. Rebuild after editing and keep the adjacent `.js.map` files.
+Locations identify statement lines. External JavaScript and TypeScript
+dependencies are outside the VexaScript bundle map.
 
 ## Run and debug tests
 
@@ -136,8 +148,9 @@ Alternative debug flow:
 
 To test VexaScript breakpoints, async stepping, module navigation, stack
 frames and local variables from the repository root, build the extension
-and use the desktop VS Code executable. This starts two extension hosts,
-each with a temporary workspace and profile. Omit `VEXA_DEBUG_VSCODE`
+and use the desktop VS Code executable. Each backend runs once with
+separate modules and once with a single bundle. Each run has its own
+temporary workspace and profile. Omit `VEXA_DEBUG_VSCODE`
 to check the Node stack traces alone.
 
 ```sh

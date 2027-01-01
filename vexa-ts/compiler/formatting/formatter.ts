@@ -17,6 +17,8 @@ import {
   InterfacePropertyMember,
   MatcherBindingPattern,
   MemberExpression,
+  PropertyReferenceExpression,
+  VarDeclarator,
   NodeKind,
   ObjectSpreadProperty,
   ReturnStatement,
@@ -1061,6 +1063,7 @@ class AstFormatter {
       }
     }
     this.emitComments(ftok(stmt as Node));
+    if (stmt.filePrivate) { this.tok("private"); this.sp(); }
 
     switch (stmt.kind) {
       case NodeKind.ImportStatement: this.emitImportStmt(stmt as ImportStatement); break;
@@ -1219,16 +1222,7 @@ class AstFormatter {
     if (stmt.uncheckedInitialization) this.write("!");
     this.sp();
     if (stmt.receiverType) {
-      this.emitTypeAnno(stmt.receiverType as Node);
-      if (stmt.receiverTypeArguments?.length) {
-        this.write("<");
-        stmt.receiverTypeArguments.forEach((ta, i) => {
-          if (i > 0) { this.write(","); this.sp(); }
-          this.emitTypeAnno(ta as Node);
-        });
-        this.write(">");
-      }
-      this.write(".");
+      this.emitExtensionReceiver(stmt);
       this.emitBindingName(stmt.name);
       if (stmt.typeAnnotation) { this.write(":"); this.sp(); this.emitTypeAnno(stmt.typeAnnotation as Node); }
       if (stmt.accessors?.length) {
@@ -1237,19 +1231,37 @@ class AstFormatter {
       } else if (stmt.initializer) {
         this.sp(); this.write("=>"); this.sp(); this.emitExpr(stmt.initializer);
       }
-    } else if (stmt.declarations && stmt.declarations.length > 0) {
-      stmt.declarations.forEach((d, i) => {
-        if (i > 0) { this.write(","); this.sp(); }
-        this.emitBindingName(d.name);
-        if (d.typeAnnotation) { this.write(":"); this.sp(); this.emitTypeAnno(d.typeAnnotation as Node); }
-        if (d.initializer) { this.sp(); this.write("="); this.sp(); this.emitExpr(d.initializer); }
-      });
     } else {
-      this.emitBindingName(stmt.name);
-      if (stmt.typeAnnotation) { this.write(":"); this.sp(); this.emitTypeAnno(stmt.typeAnnotation as Node); }
-      if (stmt.initializer) { this.sp(); this.write("="); this.sp(); this.emitExpr(stmt.initializer); }
+      this.emitDeclarators(stmt);
     }
     this.emitTrailSemi(stmt);
+  }
+
+  private emitDeclarators(stmt: VarStatement): void {
+    const declarations: readonly (VarDeclarator | VarStatement)[] = stmt.declarations?.length ? stmt.declarations : [stmt];
+    declarations.forEach((d, i) => {
+      if (i > 0) { this.write(","); this.sp(); }
+      this.emitBindingName(d.name);
+      if (d.typeAnnotation) { this.write(":"); this.sp(); this.emitTypeAnno(d.typeAnnotation as Node); }
+      if (d.delegate) { this.write(" by "); this.emitExpr(d.delegate); }
+      else if (d.initializer) { this.write(" = "); this.emitExpr(d.initializer); }
+    });
+  }
+
+  private emitExtensionReceiver(stmt: FunctionStatement | VarStatement): void {
+    const receiver = stmt.receiverType;
+    if (!receiver) return;
+    if (stmt.typeParameters?.length) { this.emitTypeParams(stmt.typeParameters); this.sp(); }
+    this.emitTypeAnno(receiver);
+    if (stmt.receiverTypeArguments?.length) {
+      this.write("<");
+      stmt.receiverTypeArguments.forEach((ta, i) => {
+        if (i > 0) { this.write(","); this.sp(); }
+        this.emitTypeAnno(ta as Node);
+      });
+      this.write(">");
+    }
+    this.write(".");
   }
 
   private emitFunctionStmt(stmt: FunctionStatement): void {
@@ -1260,21 +1272,10 @@ class AstFormatter {
     this.tok(stmt.declarationKind);
     if (stmt.generator) this.write(" *");
     this.sp();
-    if (stmt.receiverType) {
-      this.emitTypeAnno(stmt.receiverType as Node);
-      if (stmt.receiverTypeArguments?.length) {
-        this.write("<");
-        stmt.receiverTypeArguments.forEach((ta, i) => {
-          if (i > 0) { this.write(","); this.sp(); }
-          this.emitTypeAnno(ta as Node);
-        });
-        this.write(">");
-      }
-      this.write(".");
-    }
+    this.emitExtensionReceiver(stmt);
     this.write(stmt.name.name);
     if (stmt.operator) this.write(stmt.operator);
-    if (stmt.typeParameters?.length) this.emitTypeParams(stmt.typeParameters);
+    if (!stmt.receiverType && stmt.typeParameters?.length) this.emitTypeParams(stmt.typeParameters);
     this.write("(");
     this.emitFunctionParams(stmt.parameters);
     this.write(")");
@@ -1741,9 +1742,7 @@ class AstFormatter {
 
   private emitVarStmtNoSemi(stmt: VarStatement): void {
     this.tok(stmt.declarationKind); this.sp();
-    this.emitBindingName(stmt.name);
-    if (stmt.typeAnnotation) { this.write(":"); this.sp(); this.emitTypeAnno(stmt.typeAnnotation as Node); }
-    if (stmt.initializer) { this.sp(); this.write("="); this.sp(); this.emitExpr(stmt.initializer); }
+    this.emitDeclarators(stmt);
   }
 
   private emitWhileStmt(stmt: WhileStatement): void {
@@ -2034,6 +2033,13 @@ class AstFormatter {
       case NodeKind.UnaryExpression: this.emitUnaryExpr(expr as UnaryExpression); break;
       case NodeKind.UpdateExpression: this.emitUpdateExpr(expr as UpdateExpression); break;
       case NodeKind.CallExpression: this.emitCallExpr(expr as CallExpression); break;
+      case NodeKind.PropertyReferenceExpression: {
+        const ref = expr as PropertyReferenceExpression;
+        this.emitExpr(ref.object);
+        this.write("::");
+        this.write(ref.property.name);
+        break;
+      }
       case NodeKind.MemberExpression: this.emitMemberExpr(expr as MemberExpression); break;
       case NodeKind.NewExpression: this.emitNewExpr(expr as NewExpression); break;
       case NodeKind.ConditionalExpression: this.emitCondExpr(expr as ConditionalExpression); break;

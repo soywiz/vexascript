@@ -1,0 +1,7 @@
+@WORK@/match-record-narrowing.vx:3:27 - error MYL2004: Property 'error' does not exist on type '{ kind: "ok", value: number }'
+3   { kind: "ok" } -> reply.error
+                            ~~~~~
+@WORK@/match-record-narrowing.vx:4:17 - error MYL2004: Property 'value' does not exist on type '{ kind: "err", error: string }'
+4   else -> reply.value
+                  ~~~~~
+Compilation failed for @WORK@/match-record-narrowing.vx

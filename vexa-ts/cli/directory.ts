@@ -3,10 +3,9 @@ import { type TranspileTarget } from "../compiler/runtime/transpile";
 import { LANGUAGE_FILE_EXTENSION, replaceLanguageExtension } from "../compiler/language";
 import { loadProject } from "../compiler/project/project";
 import { basename, dirname, extname, resolve } from "../compiler/utils/path";
-import { vfs } from "../compiler/vfs";
 import { createBundledModuleArtifacts } from "./cliShared";
 import { ensureRuntimeDependencies } from "./deps";
-import { JsxOptions, printDiagnostics } from "./compile";
+import { JsxOptions, printDiagnostics, writeJavaScript } from "./compile";
 
 class CopyDirectoryOptions {
   constructor(public bundleFileName?: string) {}
@@ -110,7 +109,8 @@ export async function buildDirectory(
   input: string,
   out?: string,
   target: TranspileTarget = "optimized",
-  jsxOptions: JsxOptions = new JsxOptions()
+  jsxOptions: JsxOptions = new JsxOptions(),
+  sourceMap = false
 ): Promise<void> {
   const rootDir = resolve(process.cwd(), input);
   const project = await loadProject(rootDir);
@@ -126,7 +126,8 @@ export async function buildDirectory(
 
   const bundleFileName = buildOutputFileName(bundleInput);
   const bundleOutputPath = resolve(outputDir, bundleFileName);
-  const result = await createBundledModuleArtifacts(bundleInput, target, project, jsxOptions);
+  const result = await createBundledModuleArtifacts(bundleInput, target, project, jsxOptions,
+    sourceMap ? { sourceMapOutput: bundleOutputPath } : {});
   if (result.errors.length > 0) {
     printDiagnostics(result.errors, result.diagnostics, bundleInput);
     throw new Error(`Compilation failed for ${bundleInput}`);
@@ -136,7 +137,7 @@ export async function buildDirectory(
   await mkdir(outputDir, { recursive: true });
   await copyBuildRootStaticFiles(rootDir, outputDir, bundleFileName);
   await copyServeMappingsToBuildOutput(outputDir, project?.serveMappings ?? [], bundleFileName);
-  await vfs().writeFile(bundleOutputPath, result.code);
+  await writeJavaScript(bundleOutputPath, result.code, result.sourceMap);
 
   console.log(`Built: ${rootDir} -> ${outputDir}`);
   if (result.warnings.length > 0) {

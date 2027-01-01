@@ -1,0 +1,28 @@
+function greet(name) {
+return "Hello " + name;
+}
+export function identity(value) {
+return value;
+}
+class Box {
+constructor(value) { this.value = value; }
+secret() {
+return "private";
+}
+twice() {
+return this.value * 2;
+}
+}
+const answer = 42;
+function lookup(value) {
+return value;
+}
+function number$$twice$$void($this) {
+return $this * 2;
+}
+async function ping() {
+return "ok";
+}
+export default Box;
+export { greet, Box, answer, lookup, number$$twice$$void, ping };
+//# sourceMappingURL=api.js.map

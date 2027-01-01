@@ -8,6 +8,8 @@ export interface DistributionBuildPaths {
   entryPoint: string;
   viteEntryPoint: string;
   viteTypesPath: string;
+  esbuildEntryPoint?: string;
+  esbuildTypesPath?: string;
   outputDir: string;
   runtimeDir: string;
 }
@@ -16,7 +18,8 @@ const runtimeFiles = ["es2025.d.ts", "dom.d.ts", "vexascript.d.vx"] as const;
 
 export async function buildDistribution(paths: DistributionBuildPaths): Promise<void> {
   const outputFile = join(paths.outputDir, "vexa.js");
-  const viteOutputFile = join(paths.outputDir, "vite.js");
+  const plugins: Record<string, string> = { vite: paths.viteEntryPoint };
+  if (paths.esbuildEntryPoint) plugins["esbuild"] = paths.esbuildEntryPoint;
   await rm(paths.outputDir, { recursive: true, force: true });
   await mkdir(paths.outputDir, { recursive: true });
   await Promise.all(
@@ -41,16 +44,18 @@ export async function buildDistribution(paths: DistributionBuildPaths): Promise<
         logLevel: "error",
       }),
       build({
-        entryPoints: [paths.viteEntryPoint],
+        entryPoints: plugins,
+        splitting: true,
         bundle: true,
         platform: "node",
         format: "esm",
         target: "node20",
-        outfile: viteOutputFile,
+        outdir: paths.outputDir,
         sourcemap: true,
         plugins: [textModulePlugin()],
         logLevel: "error",
       }),
+      ...(paths.esbuildTypesPath ? [copyFile(paths.esbuildTypesPath, join(paths.outputDir, "esbuild.d.ts"))] : []),
       copyFile(paths.viteTypesPath, join(paths.outputDir, "vite.d.ts")),
       ...runtimeFiles.map((fileName) => copyFile(join(paths.runtimeDir, fileName), join(paths.outputDir, fileName)))
     ]
@@ -64,6 +69,8 @@ async function main(): Promise<void> {
     entryPoint: join(rootDir, "vexa-ts", "cli", "cli-bin.ts"),
     viteEntryPoint: join(rootDir, "vexa-ts", "cli", "vitePlugin.ts"),
     viteTypesPath: join(rootDir, "vexa-ts", "cli", "vitePlugin.public.d.ts"),
+    esbuildEntryPoint: join(rootDir, "vexa-ts", "cli", "esbuildPlugin.ts"),
+    esbuildTypesPath: join(rootDir, "vexa-ts", "cli", "esbuildPlugin.public.d.ts"),
     outputDir: join(rootDir, "dist"),
     runtimeDir: join(rootDir, "vexa-ts", "compiler", "runtime"),
   });

@@ -180,9 +180,10 @@ func build(command string, args []string, stdout, stderr io.Writer) error {
 		{flag: "--jsx-factory", takesValue: true},
 		{flag: "--jsx-fragment-factory", takesValue: true},
 		{flag: "--transpile-only"},
+		{flag: "--source-map"},
 	}
 	if command == "build" {
-		flags = append(flags, option{flag: "--bundle"})
+		flags = append(flags, option{flag: "--bundle"}, option{flag: "--declaration"})
 	}
 	inputs, options, err := parseOptions(args, flags)
 	if err != nil {
@@ -201,7 +202,14 @@ func build(command string, args []string, stdout, stderr io.Writer) error {
 	if err != nil {
 		return err
 	}
-	if info, err := os.Stat(input); err == nil && info.IsDir() {
+	info, statErr := os.Stat(input)
+	directory := statErr == nil && info.IsDir()
+	declaration := options["--declaration"] == "true"
+	if output := options["--out"]; declaration && (directory || options["--bundle"] == "true" || options["--transpile-only"] == "true" ||
+		!strings.HasSuffix(input, ".vx") || output != "" && !strings.HasSuffix(output, ".js") && !strings.HasSuffix(output, ".mjs")) {
+		return errors.New("--declaration requires a checked, unbundled .vx file and a .js or .mjs output")
+	}
+	if directory {
 		return buildDirectory(input, options["--out"], options, stdout, stderr)
 	}
 	output := options["--out"]
@@ -221,7 +229,7 @@ func build(command string, args []string, stdout, stderr io.Writer) error {
 	if err != nil {
 		return compilationFailure(input, err)
 	}
-	if err := writeCompiledFile(file, output, compilerOptions(input, options), start, stdout); err != nil {
+	if err := writeCompiledFile(file, output, compilerOptions(input, options), declaration, start, stdout); err != nil {
 		return err
 	}
 	printWarnings(stderr, file.warnings)
@@ -247,12 +255,7 @@ func buildBundle(input, output string, options map[string]string, check bool, st
 	if err != nil {
 		return compilationFailure(input, err)
 	}
-	emit := compilerOptions(input, options)
-	code, err := jsemit.Bundle(graph, platform == "node", emit)
-	if err != nil {
-		return err
-	}
-	if err := os.WriteFile(output, []byte(code), 0o666); err != nil {
+	if err := writeBundle(graph, input, output, output, platform == "node", options); err != nil {
 		return err
 	}
 	_, err = fmt.Fprintf(stdout, "Bundled: %s -> %s\n", filepath.ToSlash(input), filepath.ToSlash(output))
@@ -376,7 +379,11 @@ func compileGraphWithOptions(input string, check bool, options modulegraph.Optio
 	var warnings []analysis.Issue
 	hasErrors := false
 	for _, module := range diagnosticOrder {
-		if file := sources[module.Path]; check && file != nil {
+		file := sources[module.Path]
+		if file != nil {
+			module.Source = file.source
+		}
+		if check && file != nil {
 			file.analysis = module.Analysis
 			hasErrors = file.printErrors(stderr) || hasErrors
 			warnings = appendWarnings(warnings, file.analysis.Issues)
@@ -391,7 +398,29 @@ func compileGraphWithOptions(input string, check bool, options modulegraph.Optio
 	return graph, warnings, nil
 }
 
-func writeCompiledFile(file *compiled, output string, options jsemit.Options, started time.Time, stdout io.Writer) error {
+func writeBundle(graph *modulegraph.Graph, input, destination, output string, node bool, flags map[string]string) error {
+	mapOutput := ""
+	if flags["--source-map"] == "true" {
+		mapOutput = output
+	}
+	code, sourceMap, err := jsemit.EmitBundle(graph, node, compilerOptions(input, flags), mapOutput)
+	if err != nil {
+		return err
+	}
+	return writeJavaScript(destination, code, sourceMap)
+}
+
+func writeJavaScript(output, code string, sourceMap []byte) error {
+	if sourceMap != nil {
+		if err := os.WriteFile(output+".map", sourceMap, 0o666); err != nil {
+			return err
+		}
+		code += "\n//# sourceMappingURL=" + filepath.Base(output) + ".map"
+	}
+	return os.WriteFile(output, []byte(code), 0o666)
+}
+
+func writeCompiledFile(file *compiled, output string, options jsemit.Options, declaration bool, started time.Time, stdout io.Writer) error {
 	start := time.Now()
 	options.RewriteImports = true
 	options.EmitSourceMap = true
@@ -403,14 +432,27 @@ func writeCompiledFile(file *compiled, output string, options jsemit.Options, st
 	if err != nil {
 		return err
 	}
+	var types string
+	if declaration {
+		var clause string
+		types, clause = jsemit.Declarations(file.program, file.analysis, file.source)
+		if clause != "" {
+			emitted.Code += "\n" + clause
+		}
+	}
 	file.phases = append(file.phases, phase{"emit", time.Since(start)})
 	start = time.Now()
-	if err := os.WriteFile(output+".map", sourceMap, 0o666); err != nil {
+	if err := writeJavaScript(output, emitted.Code, sourceMap); err != nil {
 		return err
 	}
-	code := emitted.Code + "\n//# sourceMappingURL=" + filepath.Base(output) + ".map"
-	if err := os.WriteFile(output, []byte(code), 0o666); err != nil {
-		return err
+	if declaration {
+		extension := ".d.ts"
+		if strings.HasSuffix(output, ".mjs") {
+			extension = ".d.mts"
+		}
+		if err := os.WriteFile(strings.TrimSuffix(output, filepath.Ext(output))+extension, []byte(types), 0o666); err != nil {
+			return err
+		}
 	}
 	file.phases = append(file.phases, phase{"write", time.Since(start)}, phase{"total", time.Since(started)})
 	times := make(map[string]time.Duration, len(file.phases))

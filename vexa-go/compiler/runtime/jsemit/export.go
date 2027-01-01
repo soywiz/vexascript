@@ -109,7 +109,7 @@ func (e emitter) commonJSExport(decl *syntax.Export, hoisted *moduleSection) (st
 		if ok {
 			lines = []string{"exports.default = " + e.namedInitializer(expression.Expression, "default") + ";"}
 		} else {
-			lines = []string{e.statement(decl.Declaration)}
+			lines = []string{e.mappedStatement(decl.Declaration)}
 			bindings := e.runtimeExportNames(decl.Declaration, true)
 			if len(bindings) == 0 {
 				return lines[0], nil
@@ -119,7 +119,7 @@ func (e emitter) commonJSExport(decl *syntax.Export, hoisted *moduleSection) (st
 		}
 		names = append(names, "default")
 	default:
-		code := e.statement(decl.Declaration)
+		code := e.mappedStatement(decl.Declaration)
 		if code == "" {
 			return "", nil
 		}

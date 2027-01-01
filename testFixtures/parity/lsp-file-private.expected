@@ -1,0 +1,3 @@
+{"id":1,"result":{"serverInfo":{"name":"VexaScript","version":"@VERSION@"}}}
+{"id":2,"result":{"items":[{"code":"MYL2020","message":"Module './library.vx' has no exported symbol 'hidden'","range":{"start":{"line":0,"character":9},"end":{"line":0,"character":15}},"severity":1,"source":"vexa-sema"}],"kind":"full","resultId":"1"}}
+{"id":3,"result":null}

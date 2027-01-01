@@ -139,6 +139,12 @@ count += 1
 count++
 ```
 
+When a delegated write is itself an expression, it produces the assigned
+value even if the setter returns `void`. For example, with a mutable cell
+initially holding 1, `val old = cell++` captures 1 and stores 2. A following
+`val next = ++cell` captures and stores 3. Each update reads once and writes
+once. A simple assignment skips the read.
+
 ### Property references
 
 `expr::field` captures a reference to a concrete property. Its semantic type is `Property<T>`, where `T` is the property type. At runtime the receiver expression is evaluated once and lowered to an object with `name: string` and a get/set `value: T` property:
@@ -1032,6 +1038,12 @@ let empty = [].doubledLength   // 0
 
 The receiver's base type name drives runtime mangling (the type arguments are erased), so `Array<T>` extensions are emitted as `Array$$...` functions and resolve for any array value, including array literals like `[]`. Inside the body, implicit member access resolves against the receiver type's members; for `Array<T>` receivers this includes built-in members such as `length`.
 
+A type parameter in the receiver comes from the receiver's actual type.
+For example, `fun <Item> Box<Item>.read(): Item => this.item` returns a
+`number` on a `Box<number>`. An expected `string` at the call site cannot
+change that binding. Parameters independent of the receiver remain available
+for inference from call arguments.
+
 ### Generic function declarations
 
 A type parameter declared by a method shadows a parameter with the same name
@@ -1404,6 +1416,39 @@ import { greet } from "./helpers"
 ```
 
 The explicit `export` keyword is still supported and remains useful for re-exports, default exports, type-only exports, and codebases that prefer the extra clarity at the declaration site.
+
+### TypeScript consumers
+
+Run `vexa build api.vx --declaration` to produce `api.js`, its source map
+and `api.d.ts`. Using `-o lib.mjs` produces `lib.mjs` and `lib.d.mts`.
+This mode also exposes the implicit VexaScript bindings in the generated ES
+module. A plain single-file build continues to emit explicit exports only.
+
+```vexa
+export type Entry<T> = { name: string, value: T }
+fun identity<T>(value: T): T => value
+class Box(val value: int)
+```
+
+```ts
+import { Box, identity, type Entry } from "./api.js"
+const item: Entry<number> = { name: "count", value: identity(new Box(3).value) }
+```
+
+The declaration uses TypeScript runtime types. `int` becomes `number`,
+`long` becomes `bigint`, `numeric` becomes `number | bigint` and `T?`
+becomes `T | undefined`. A primary `val` is a readonly property. Extension
+methods use their emitted JavaScript names and take the receiver first.
+For example, TypeScript calls `fun number.twice(): number => this * 2`
+as `number$$twice$$void(3)`. A VexaScript importer can still write
+`import { twice } from "./api.vx"` and call the method on a number.
+Only exported namespace members appear in the public declaration.
+
+Build each referenced local module separately and preserve its relative
+location. Write the `.vx` extension on relative imports and re-exports
+so both the JavaScript and the declaration refer to the emitted `.js`.
+The option requires one checked `.vx` file with `.js` or `.mjs` output.
+Directory builds, `--bundle` and `--transpile-only` are incompatible with it.
 
 Type-only exports and exported type aliases/interfaces participate in analysis but are omitted from emitted JavaScript output. Exported namespaces are supported both as runtime VexaScript declarations and in TypeScript declaration files such as `export namespace Models { ... }`. `export as namespace` is supported for TypeScript-style global UMD declarations; it participates in parsing and editor highlighting and is omitted from JavaScript output. Namespace re-exports such as `export * as MathHelpers from "./math"` emit as standard JavaScript namespace re-exports in ESM mode and as CommonJS namespace assignments in CommonJS mode.
 
@@ -2912,6 +2957,12 @@ type. Bindings may be nested in array elements and object property values, and
 are available only in the selected arm. They are deliberately limited to
 subject `match` arms; a boolean `is` expression performs matching and narrowing
 but does not introduce names.
+
+A two-variant result can be represented as a structural union such as
+`type Result<T, E> = { kind: "ok", value: T } | { kind: "err", error: E }`.
+A match on `{ kind: "ok" }` selects the success record and leaves the error
+record for the fallback. A second condition on the payload can fail even
+for a success record, so that failure alone cannot exclude all successes.
 
 The last expression in a braced arm is its value, so the arm does not need an
 explicit `do` keyword. An arm may also be a single expression or a control

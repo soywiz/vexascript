@@ -34,6 +34,7 @@ import {
 } from "./io";
 import { JsxOptions, printDiagnostics, buildFile, bundleFile } from "./compile";
 import { buildDirectory } from "./directory";
+import { initializeProject } from "./init";
 import { formatFile } from "./format";
 import { printSyntax } from "./syntax";
 
@@ -224,6 +225,11 @@ function createProgram(): Command {
     await printSyntax(opts);
   });
 
+  const initCommand = program.command("init");
+  initCommand.description("Create a VexaScript project with a sample and a test");
+  initCommand.argument("[dir]", "Project directory", ".");
+  initCommand.actionStrings(initializeProject);
+
   const resolveBuildOptions = (opts: { target?: string; jsxFactory?: string; jsxFragmentFactory?: string }): BuildOptions =>
     new BuildOptions(
       opts.target === "conservative" ? "conservative" : "optimized",
@@ -237,27 +243,33 @@ function createProgram(): Command {
   buildCommand.option("--jsx-factory <factory>", "Callee used for embedded XML/JSX elements (default: React.createElement)");
   buildCommand.option("--jsx-fragment-factory <factory>", "Expression used for JSX fragments (default: React.Fragment)");
   buildCommand.option("--bundle", "Bundle the entry and all referenced VexaScript, TypeScript, JavaScript, and node_modules packages as ESM");
+  buildCommand.option("--declaration", "Emit TypeScript declarations and public ES module exports for a checked .vx file");
   buildCommand.option("--transpile-only", "Emit TypeScript without failing on VexaScript semantic diagnostics");
+  buildCommand.option("--source-map", "Emit a source map with the original .vx sources for bundles");
   buildCommand.option("--platform <platform>", "Bundle platform: browser|node", "browser");
-  buildCommand.actionInput(async (input: string, opts: { out?: string; target?: string; jsxFactory?: string; jsxFragmentFactory?: string; bundle?: boolean; transpileOnly?: boolean; platform?: string }): Promise<void> => {
+  buildCommand.actionInput(async (input: string, opts: { out?: string; target?: string; jsxFactory?: string; jsxFragmentFactory?: string; bundle?: boolean; declaration?: boolean; transpileOnly?: boolean; sourceMap?: boolean; platform?: string }): Promise<void> => {
       const buildOptions = resolveBuildOptions(opts);
       const target = buildOptions.target;
       const jsxOptions = buildOptions.jsxOptions;
       input = input || await resolveProjectEntrypoint(".");
       const inputPath = resolve(process.cwd(), input);
       const inputStats = await vfs().stat(inputPath).catch((_error) => null);
+      if (opts.declaration && (inputStats?.isDirectory || opts.bundle || opts.transpileOnly ||
+          !inputPath.endsWith(".vx") || opts.out && !/\.m?js$/.test(opts.out))) {
+        throw new Error("--declaration requires a checked, unbundled .vx file and a .js or .mjs output");
+      }
       if (inputStats?.isDirectory) {
-        await buildDirectory(input, opts.out, target, jsxOptions);
+        await buildDirectory(input, opts.out, target, jsxOptions, opts.sourceMap);
         return;
       }
       if (opts.bundle === true) {
         if (opts.platform !== "browser" && opts.platform !== "node") {
           throw new Error(`Unsupported bundle platform "${opts.platform}". Supported platforms: browser, node`);
         }
-        await bundleFile(input, opts.out, target, jsxOptions, opts.transpileOnly !== true, opts.platform);
+        await bundleFile(input, opts.out, target, jsxOptions, opts.transpileOnly !== true, opts.platform, opts.sourceMap);
         return;
       }
-      await buildFile(input, opts.out, target, jsxOptions, opts.transpileOnly !== true);
+      await buildFile(input, opts.out, target, jsxOptions, opts.transpileOnly !== true, opts.declaration === true);
   });
 
   const bundleCommand = program.command("bundle");
@@ -268,8 +280,9 @@ function createProgram(): Command {
   bundleCommand.option("--jsx-factory <factory>", "Callee used for embedded XML/JSX elements (default: React.createElement)");
   bundleCommand.option("--jsx-fragment-factory <factory>", "Expression used for JSX fragments (default: React.Fragment)");
   bundleCommand.option("--transpile-only", "Emit TypeScript without failing on VexaScript semantic diagnostics");
+  bundleCommand.option("--source-map", "Emit a source map with the original .vx sources for bundles");
   bundleCommand.option("--platform <platform>", "Bundle platform: browser|node", "browser");
-  bundleCommand.actionInput(async (input: string, opts: { out?: string; target?: string; jsxFactory?: string; jsxFragmentFactory?: string; transpileOnly?: boolean; platform?: string }): Promise<void> => {
+  bundleCommand.actionInput(async (input: string, opts: { out?: string; target?: string; jsxFactory?: string; jsxFragmentFactory?: string; transpileOnly?: boolean; sourceMap?: boolean; platform?: string }): Promise<void> => {
       const buildOptions = resolveBuildOptions(opts);
       const target = buildOptions.target;
       const jsxOptions = buildOptions.jsxOptions;
@@ -277,13 +290,13 @@ function createProgram(): Command {
       const inputPath = resolve(process.cwd(), input);
       const inputStats = await vfs().stat(inputPath).catch((_error) => null);
       if (inputStats?.isDirectory) {
-        await buildDirectory(input, opts.out, target, jsxOptions);
+        await buildDirectory(input, opts.out, target, jsxOptions, opts.sourceMap);
         return;
       }
       if (opts.platform !== "browser" && opts.platform !== "node") {
         throw new Error(`Unsupported bundle platform "${opts.platform}". Supported platforms: browser, node`);
       }
-      await bundleFile(input, opts.out, target, jsxOptions, opts.transpileOnly !== true, opts.platform);
+      await bundleFile(input, opts.out, target, jsxOptions, opts.transpileOnly !== true, opts.platform, opts.sourceMap);
   });
 
   const serveCommand = program.command("serve");
@@ -402,7 +415,7 @@ export async function runCli(argv: string[] = process.argv): Promise<void> {
     return;
   }
 
-  const knownCommands = new Set(["build", "cpp", "bundle", "serve", "run", "test", "tokens", "ast", "format", "syntax", "lsp", "mcp"]);
+  const knownCommands = new Set(["init", "build", "cpp", "bundle", "serve", "run", "test", "tokens", "ast", "format", "syntax", "lsp", "mcp"]);
   const firstArg = argv[2];
   if (firstArg !== undefined && !firstArg.startsWith("-") && !knownCommands.has(firstArg)) {
     const looksLikeFile = firstArg.includes("/") || firstArg.includes(".");

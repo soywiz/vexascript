@@ -120,7 +120,7 @@ export function collectImplicitVexaExportPlan(ast: Program | null, filePath: str
   const functionExports = hoisted ?? commonJsLines;
 
   for (const statement of ast.body) {
-    if (statement instanceof ExportStatement) {
+    if (statement.filePrivate || statement instanceof ExportStatement) {
       continue;
     }
     if (statement instanceof VarStatement) {

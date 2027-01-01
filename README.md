@@ -31,6 +31,18 @@ dependencies disabled, use `vexa`. See the [supported targets](docs/go-port.md#n
 
 ## Quick start
 
+Create a project with an entry point, a test and a configuration file.
+Both CLIs check all three paths before writing and refuse to replace existing files.
+
+```bash
+vexa init hello
+cd hello
+vexa run main.vx
+vexa test
+```
+
+For an existing file, run the commands below from its project directory.
+
 ```bash
 # Run a file directly
 vexa run hello.vx
@@ -51,6 +63,8 @@ Install the [VexaScript VS Code extension](https://marketplace.visualstudio.com/
 
 The extension starts its bundled Go server by default. Set `"vexa.lsp.backend": "typescript"`
 in VS Code to switch to the bundled TypeScript server. Neither backend needs a global CLI install.
+Select an expression and use **Refactor** to extract a variable or a function.
+The Testing view can run, debug and collect coverage for `.test.vx` files.
 
 ## Vite
 
@@ -74,12 +88,34 @@ Vite can then load `.vx` entrypoints and imports directly. The plugin emits ESM 
 
 Like Vite's TypeScript transform, this per-module transform does not perform whole-project type checking. Use the VexaScript language server for editor diagnostics and a CLI check in CI. See the runnable [`samples/vite`](samples/vite) project.
 
+## esbuild
+
+Install `vexascript` and `esbuild` as development dependencies. The plugin
+shares Vite's per-file transform and emits source maps for esbuild to compose.
+Run `vexa build` separately for project type checks.
+
+```javascript
+import { build } from "esbuild";
+import { vexascript } from "vexascript/esbuild";
+
+build({
+  entryPoints: ["main.vx"],
+  bundle: true,
+  outfile: "dist/main.js",
+  sourcemap: true,
+  plugins: [vexascript()]
+}).catch(() => { process.exitCode = 1; });
+```
+
 ## CLI reference
 
 | Command | Description |
 |---|---|
+| `vexa init [dir]` | Create a runnable project in the given directory or the current directory |
 | `vexa run <file>` | Execute a `.vx` file |
 | `vexa build <file> -o <out>` | Compile to JavaScript |
+| `vexa build api.vx --declaration` | Generate an ES module and its TypeScript declarations |
+| `vexa build main.vx --bundle --source-map` | Bundle with a map back to the original source files |
 | `vexa bundle <file> -o <out>` | Bundle local and package modules as JavaScript |
 | `vexa format <file> [--write]` | Format source (print or overwrite) |
 | `vexa tokens <file>` | Print the token stream |
@@ -138,7 +174,7 @@ language-specific modules. Run the following commands from the repository root.
 # Install dependencies
 pnpm install
 
-# Build the CLI and package integrations (dist/vexa.js and dist/vite.js)
+# Build the CLI, Vite and esbuild plugins
 pnpm build
 
 # Build the native CLI in vexa-go/dist/<platform>-<arch>/ and run Go tests

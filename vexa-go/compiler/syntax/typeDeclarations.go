@@ -30,6 +30,7 @@ type InterfaceProperty struct {
 	TypeAnnotation  *Identifier     `json:"typeAnnotation"`
 	DeclarationKind string          `json:"declarationKind,omitempty"`
 	Optional        bool            `json:"optional,omitempty"`
+	Readonly        bool            `json:"-"`
 }
 
 type InterfaceMethod struct {
@@ -107,7 +108,8 @@ func (p *parser) interfaceMember() Node {
 			Parameters: parameters, ReturnType: returnType, TypeParameters: typeParameters,
 		}
 	}
-	if p.is("readonly") && !p.tokenAfterIs(":") && !p.tokenAfterIs("?") && !p.tokenAfterIs("(") {
+	readonly := p.is("readonly") && !p.tokenAfterIs(":") && !p.tokenAfterIs("?") && !p.tokenAfterIs("(")
+	if readonly {
 		p.advance()
 	}
 	variableKind := p.declarationKind()
@@ -158,7 +160,7 @@ func (p *parser) interfaceMember() Node {
 	if key != nil {
 		return nil
 	}
-	return &InterfaceProperty{p.location(InterfacePropertyMember, start), comments, name, annotation, variableKind, optional}
+	return &InterfaceProperty{p.location(InterfacePropertyMember, start), comments, name, annotation, variableKind, optional, readonly}
 }
 
 func (p *parser) propertyName() *Identifier {

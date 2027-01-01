@@ -29,6 +29,11 @@ breakpoints list empty. The extension must contribute `vexa` as a
 breakpoint language. A test that injected breakpoints directly through
 the API would have missed this.
 
+A later repeat also exposed a race in the test. The F9 command can
+return before the workbench delivers its change to the extension host.
+The harness now selects the line as it opens the document and listens
+for the exact file and line in `onDidChangeBreakpoints` before toggling.
+
 ## Verification
 
 Two parity maps now resolve to the original input directories. Four others
@@ -43,7 +48,61 @@ both source files. The debugger paused after await, entered the imported
 function, stepped over a calculation, continued to its return, stepped
 out and stepped over the caller's log. The caller and callee exposed
 the expected local values 21 and 42. Mapping is at statement line
-granularity. Bundles do not yet have a multi-source map.
+granularity.
+
+## Debugging a single project bundle
+
+The same project originally printed `bundle.mjs:17` and `bundle.mjs:33`
+for the two application frames. Single-file maps could not recover
+`lib/math.vx:6` and `main.vx:7` after factories, imports and hoisted exports
+had shifted the code. Each compiler now records the original lines as it
+emits a module. The final assembler adds the actual module offsets and
+writes one flat source map. The TypeScript implementation composes the
+second CommonJS pass with the first pass, which matters when a compact
+constructor expands to several lines.
+
+Leaving the final generated lines blank in the map made Node attribute
+the bundle runtime to the last user statement. Even a terminal `;A`
+was insufficient in Node 24. A one-field segment with a trailing line
+separator (`;A;`) kept those frames in JavaScript. The stack test checks
+this alongside the two original source locations.
+
+Comparing an initial prototype against 309 existing positive bundle
+fixtures yielded identical JavaScript but 14 mismatched maps. Causes
+included generated temporaries with no source span, a constructor body
+that bypassed statement tracking, and `match` arms inheriting the
+enclosing return's location. Reusing the ordinary block emitter directly
+also changed the numbering of optional assignment temporaries. Keeping
+the constructor's counter when entering the delegate scope preserved the
+emitted JavaScript. A direct emitter import of the map helper introduced
+a type cycle in the checked compiler build. An optional emission callback
+lets the bundler collect lines without that cycle.
+
+The resulting single-file maps were also checked against their inputs.
+In the structural-context fixture, the optional assignment and the
+`run` method now point to lines 22 and 24 instead of 23 and 25. In the
+class fixture, the generated `label` getter points to line 8 instead of
+the class closing brace on line 9. In the private-field fixture the
+method ends at line 3. Line 4 closes the class.
+
+Bundle maps are opt-in because `sourcesContent` embeds the VexaScript
+source. The command below exercises each existing positive `.vx` bundle
+fixture with both executables, checks JavaScript against the existing
+golden file, compares streams and maps, and reads back the referenced
+source files.
+
+```sh
+VEXA_DEBUG_BUNDLE_PARITY=1 VEXA_GO="$PWD/vexa-go/dist/darwin-arm64/vexa" \
+node --import tsx --import ./scripts/registerTextModuleLoader.cjs --test \
+  --test-name-pattern 'bundle source maps' vexa-ts/cli/parity.test.ts
+```
+
+All 309 cases produced matching maps and identical JavaScript with the
+map link. Four isolated VS Code hosts (one per backend and build mode)
+stopped at `main.vx:7`, stepped into `lib/math.vx:3`, stepped over to
+line 4, continued to the breakpoint on line 9, stepped out to
+`main.vx:8` and stepped over to line 9. Each host also exercised passing
+and failing tests through Test Explorer.
 
 ## Test Explorer and coverage
 

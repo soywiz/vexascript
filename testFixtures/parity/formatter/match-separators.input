@@ -1,0 +1,1 @@
+val answer=match(value){{kind:"ok"}->value.payload;else -> 0;}

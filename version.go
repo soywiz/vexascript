@@ -88,6 +88,9 @@ var DOMDeclarations string
 //go:embed vexa-ts/cli/help-all.txt
 var FullHelp string
 
+//go:embed shared/starter/*.txt
+var Starter embed.FS
+
 //go:embed shared/command-help/*.txt
 var commandHelp embed.FS
 

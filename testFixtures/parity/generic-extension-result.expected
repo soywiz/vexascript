@@ -1,0 +1,13 @@
+@WORK@/generic-extension-result.vx:5:7 - error MYL2002: Type 'number' is not assignable to type 'string'
+5   val a: string = box.read()
+        ~
+@WORK@/generic-extension-result.vx:5:19 - error MYL2000: Nested type mismatch: expression 'box ... )' is 'number' but expected 'string'
+5   val a: string = box.read()
+                    ~~~
+@WORK@/generic-extension-result.vx:6:7 - error MYL2002: Type 'string' is not assignable to type 'number'
+6   val b: number = xs.second()
+        ~
+@WORK@/generic-extension-result.vx:6:19 - error MYL2000: Nested type mismatch: expression 'xs ... )' is 'string' but expected 'number'
+6   val b: number = xs.second()
+                    ~~
+Compilation failed for @WORK@/generic-extension-result.vx

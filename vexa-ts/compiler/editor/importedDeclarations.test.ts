@@ -475,6 +475,29 @@ test("supports trailing closures") {
     expect(typeToString(importedSymbols.get("readFile")!.type!)).toContain("(path: string | Buffer) => Promise<Buffer>");
   });
 
+  it("resolves renamed types through cyclic ambient export stars", async () => {
+    const declarations = {
+      values: "export type LookupKey = number | string",
+      bridge: 'export * from "loop"; export * from "values"',
+      loop: 'export * from "bridge"',
+      facade: 'export type { LookupKey as Key } from "bridge"',
+      api: 'import { Key } from "facade"; export function read(key: Key): string'
+    };
+    const ambientModuleDeclarations = new Map(Object.entries(declarations).map(([name, body]) =>
+      [name, parseAmbientModule(`declare module "${name}" { ${body} }`, name)]
+    ));
+    const source = 'import { read } from "api"\nread("yes")\nread(1)\nread(false)';
+    const imported = await collectAllImportedDeclarations(parseSource(source, {}).ast!, {
+      uri: "file:///tmp/main.vx", sourceRoots: [], ambientModuleDeclarations
+    });
+    expect(typeToString(imported.importedSymbols.get("read")!.type!)).toBe("(key: number | string) => string");
+    const session = createAnalysisSession(source, imported);
+    expect(session.semanticIssues.map(issue => issue.message)).toEqual([
+      "Argument 1 of type 'boolean' is not assignable to parameter 'key' of type 'number | string'",
+      "Nested type mismatch: expression 'false' is 'boolean' but expected 'number | string'"
+    ]);
+  });
+
   it("resolves a namespace-qualified ambient type through a namespace import", async () => {
     const modelsDecls = parseAmbientModule(
       `declare module "models" {

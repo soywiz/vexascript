@@ -2,6 +2,7 @@ import { ExportStatement, FunctionStatement, Identifier, ImportStatement, NodeKi
 import type { Program, Statement } from "compiler/syntax/ast";
 
 import { bindingIdentifiers } from "compiler/syntax/bindingPatterns";
+import { directTopLevelDeclarationNames } from "./navigation";
 import { unwrapExportedDeclaration } from "compiler/syntax/traversal";
 import { type ParseArtifacts } from "compiler/parse";
 import type { TopLevelTypes } from "compiler/analysis/Analysis";
@@ -32,6 +33,7 @@ interface ProjectExport {
 }
 
 interface ProjectLocalExports {
+  privateNames: Set<string>;
   names: Map<string, string>;
   declarations: Map<string, Statement>;
   extensions: Map<string, Statement[]>;
@@ -47,10 +49,14 @@ export function projectLocalExports(program: Program): ProjectLocalExports {
   const extensions = new Map<string, Statement[]>();
 
   const names = new Map<string, string>();
+  const privateNames = new Set<string>();
   const add = (name: string, localName: string): void => {
     if (!names.has(name)) names.set(name, localName);
   };
   for (const statement of program.body) {
+    if (statement.filePrivate) {
+      for (const name of directTopLevelDeclarationNames(statement)) privateNames.add(name);
+    }
     // A named export can refer to an unwrapped declaration elsewhere in
     // this module. Retain the original statement once for all importers.
     const candidate = unwrapExportedDeclaration(statement);
@@ -83,7 +89,7 @@ export function projectLocalExports(program: Program): ProjectLocalExports {
       }
     }
   }
-  const index = { names, declarations, extensions };
+  const index = { names, declarations, extensions, privateNames };
   localExports.set(program, index);
   return index;
 }
@@ -111,6 +117,7 @@ export function projectExportType(
   };
   const localName = index?.names.get(name);
   if (localName !== undefined) return localType(localName);
+  if (index?.privateNames.has(name)) return undefined;
 
   const exports = reexports.get(filePath);
   if (!exports?.length) return localType(name);
@@ -336,6 +343,7 @@ function declarationName(statement: Statement): string | null {
 export function collectImportedDeclarations(dependencyAst: Program, importedNames: Set<string>): Statement[] {
   const result: Statement[] = [];
   for (const statement of dependencyAst.body) {
+    if (statement.filePrivate) continue;
     const declaration = unwrapExportedDeclaration(statement) ?? statement;
     const isHelperTypeDeclaration = TYPE_DECLARATION_KINDS.has(declaration.kind);
     const name = declarationName(statement);

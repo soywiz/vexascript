@@ -63,7 +63,12 @@ func (e emitter) matchValueBranch(body syntax.Node, continuation continueExpress
 	if _, block := body.(*syntax.Block); block {
 		return e.lowerValueBranch(body, continuation)
 	}
-	return e.lowerControlExpression(body, continuation)
+	slot := e.reserveStatement(body)
+	value := e.lowerControlExpression(body, continuation)
+	if e.blockStatements != nil {
+		e.recordStatement(slot, strings.Join(value, "\n"))
+	}
+	return value
 }
 
 func (e emitter) matchChain(node *syntax.Match, subject string, emitBranch func(syntax.Node) string) string {

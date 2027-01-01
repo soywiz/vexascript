@@ -53,7 +53,7 @@ func (r *Result) validateLocalCall(call *syntax.Call, caller *scope, objectArgum
 			if binding.Type == "unknown" {
 				r.addIssue(call.Callee, CodeSemanticError, "Type 'unknown' is not callable")
 			}
-			if item, owner := r.importedCalleeType(call.Callee, caller); owner != nil && !item.PackageDependency {
+			if item, owner := r.importedCalleeType(call.Callee, caller); owner != nil {
 				function, ok := item.Declaration.(*syntax.Function)
 				if !ok {
 					return
@@ -66,7 +66,7 @@ func (r *Result) validateLocalCall(call *syntax.Call, caller *scope, objectArgum
 					if objectArgument && len(function.TypeParameters) == 0 {
 						r.checkContextualObjectArguments(call, signature, nil, origin, caller)
 					}
-					check := callCheck{Result: r, origin: origin, caller: caller, projectImport: true}
+					check := callCheck{Result: r, origin: origin, caller: caller, imported: true}
 					check.validateSignature(call, signature)
 					return
 				}
@@ -130,7 +130,7 @@ func (r *Result) validateLocalCall(call *syntax.Call, caller *scope, objectArgum
 type callCheck struct {
 	*Result
 	origin, caller *scope
-	projectImport  bool
+	imported       bool
 	typeParameters []*syntax.TypeParameter
 }
 
@@ -475,7 +475,7 @@ func (r callCheck) validateArgument(argument syntax.Node, parameter *syntax.Para
 	actual := r.Types[argument]
 	// Imported structural types may lose fields and literal unions may have
 	// widened. Object literals use the contextual check in their original scope.
-	if r.projectImport {
+	if r.imported {
 		_, literal := argument.(*syntax.Literal)
 		if !primitiveAssignmentType(expected) || !literal && dependsOnLiteral(expected) {
 			return
@@ -532,7 +532,7 @@ func (r callCheck) validateArgument(argument syntax.Node, parameter *syntax.Para
 	if named && !restElement {
 		expected = label
 	}
-	if r.projectImport {
+	if r.imported {
 		expected = optionalTypeLabel(expected)
 	}
 	if optional {

@@ -5,8 +5,9 @@ import {
 import { annotatedName } from "./annotations";
 import {
   emitDefaultExpression, type Emitter,
-  overloadedFunctionNameFromParameterTypes, statementCode
+  overloadedFunctionNameFromParameterTypes
 } from "./emitter";
+import { mappedStatement } from "./control";
 import { commonJsRuntimeExportBindings } from "./export";
 import { nextGeneratedSymbol } from "./optionalAssignment";
 import { ImportStatement, Statement } from "compiler/syntax/ast";
@@ -14,7 +15,7 @@ import { ImportStatement, Statement } from "compiler/syntax/ast";
 // Rewrite source-language import paths so the emitted JS resolves correctly:
 // .vx → .js, .ts/.tsx → .js, .mts → .mjs (only for relative paths).
 // Only applied when e.rewriteImportExtensions is true (vexa build).
-export function rewriteImportPath(e: Emitter, path: string): string {
+export function rewriteImportPath(e: { rewriteImportExtensions?: boolean }, path: string): string {
   if (!e.rewriteImportExtensions) return path;
   if (!path.startsWith("./") && !path.startsWith("../")) return path;
   return path.replace(/\.(vx|ts|tsx)$/, ".js").replace(/\.mts$/, ".mjs");
@@ -68,7 +69,7 @@ export function commonJsEmitterContext(e: Emitter): CommonJsEmitterContext {
     rewriteImportPath: (path) => rewriteImportPath(e, path),
     nextGeneratedSymbol: (prefix) => nextGeneratedSymbol(e, prefix),
     emitExpression: (expr) => emitDefaultExpression(e, expr),
-    emitStatement: (node: Statement) => statementCode(e, node),
+    emitStatement: (node: Statement) => mappedStatement(e, node),
     commonJsRuntimeExportBindings: (node) => commonJsRuntimeExportBindings(e, node),
     resolveJsName: (name) => annotatedName(e, name),
     importedOverloadRuntimeNames: (name, local) => importedOverloadRuntimeNames(e, name, local),

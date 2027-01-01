@@ -1,0 +1,19 @@
+var reads = 0
+var writes = 0
+var stored = 1
+fun state() {
+  return [() => { reads++; return stored }, (next: number) => { writes++; stored = next }]
+}
+var n by state()
+val old = n++
+val current = ++n
+val total = (n *= 2 + 3)
+val changed = (n = 9)
+console.log(old, current, total, changed, stored, reads, writes)
+
+class View(var x: number)
+var calls = 0
+val view = View(1)
+fun getView(): View { calls++; return view }
+var x by getView()::x
+console.log(x++, ++x, x--, --x, view.x, calls)

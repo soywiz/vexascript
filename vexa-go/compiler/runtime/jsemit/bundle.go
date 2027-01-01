@@ -19,6 +19,14 @@ import (
 )
 
 func Bundle(graph *modulegraph.Graph, nodePlatform bool, options Options) (string, error) {
+	code, _, err := EmitBundle(graph, nodePlatform, options, "")
+	return code, err
+}
+
+// EmitBundle collects VexaScript source locations only when a map is requested.
+func EmitBundle(graph *modulegraph.Graph, nodePlatform bool, options Options, mapOutput string) (string, []byte, error) {
+	options.EmitSourceMap = mapOutput != ""
+	var sections, globalSections []sourceMapSection
 	var out strings.Builder
 	external := "__vexaMissingExternal"
 	if nodePlatform {
@@ -34,11 +42,16 @@ func Bundle(graph *modulegraph.Graph, nodePlatform bool, options Options) (strin
 				globalCode = append(globalCode, "await __vexaImport("+quoted(module.GlobalSpecifier)+");")
 				continue
 			}
-			code, names, err := moduleCode(module, options, true, true)
+			var section sourceMapSection
+			code, names, err := moduleCode(module, options, true, true, &section)
 			if err != nil {
-				return "", err
+				return "", nil, err
 			}
 			globalExports = append(globalExports, names...)
+			if len(section.lines) > 0 {
+				section.offset += lineCount(globalCode)
+				globalSections = append(globalSections, section)
+			}
 			if code != "" {
 				globalCode = append(globalCode, code)
 			}
@@ -55,6 +68,7 @@ func Bundle(graph *modulegraph.Graph, nodePlatform bool, options Options) (strin
 	out.WriteString("\n};\nconst __vexaModules = {\n")
 	root := graph.Root()
 	var exported []string
+	lastOffset, line := 0, 0
 	emissions := emitBundleModules(graph, options)
 	for index, module := range graph.Modules {
 		if index > 0 {
@@ -63,31 +77,62 @@ func Bundle(graph *modulegraph.Graph, nodePlatform bool, options Options) (strin
 		entry := module == graph.Entry
 		code, names, err := emissions[index].code, emissions[index].names, emissions[index].err
 		if err != nil {
-			return "", err
+			return "", nil, err
 		}
+		section := emissions[index].section
 		if entry {
 			exported = append(globalExports, names...)
 			if len(globalCode) > 0 {
+				if options.EmitSourceMap {
+					section.offset += lineCount(globalCode)
+				}
 				if code != "" {
 					globalCode = append(globalCode, code)
 				}
 				code = strings.Join(globalCode, "\n")
 			}
 		}
-		writeModule(&out, module, displayFilename(root, module.Path), code)
+		offset := writeModule(&out, module, displayFilename(root, module.Path), code)
+		if options.EmitSourceMap {
+			line += strings.Count(out.String()[lastOffset:offset], "\n")
+			lastOffset = offset
+			if entry {
+				for _, global := range globalSections {
+					global.offset += line
+					sections = append(sections, global)
+				}
+			}
+			if len(section.lines) > 0 {
+				section.offset += line
+				sections = append(sections, section)
+			}
+		}
 	}
 
 	out.WriteString("\n};\n")
 	out.WriteString(strings.ReplaceAll(vexascript.BundleRuntime, "__VEXA_EXTERNAL__", external))
 	fmt.Fprintf(&out, "const __vexaEntry = await __vexaAwaitModule(%q);\n", graph.Entry.ID)
 	writeExports(&out, exported)
-	return out.String(), nil
+	if !options.EmitSourceMap {
+		return out.String(), nil, nil
+	}
+	data, err := encodeSourceMap(mapOutput, sections, true)
+	return out.String(), data, err
+}
+
+func lineCount(chunks []string) int {
+	count := 0
+	for _, chunk := range chunks {
+		count += 1 + strings.Count(chunk, "\n")
+	}
+	return count
 }
 
 type bundledModuleEmission struct {
-	code  string
-	names []string
-	err   error
+	section sourceMapSection
+	code    string
+	names   []string
+	err     error
 }
 
 // Module emission uses private state. Bundle assembly reads the results in
@@ -99,8 +144,8 @@ func emitBundleModules(graph *modulegraph.Graph, options Options) []bundledModul
 	emit := func(worker int) {
 		for index := worker; index < len(graph.Modules); index += workers {
 			module := graph.Modules[index]
-			code, names, err := moduleCode(module, options, module == graph.Entry, false)
-			emissions[index] = bundledModuleEmission{code, names, err}
+			emission := &emissions[index]
+			emission.code, emission.names, emission.err = moduleCode(module, options, module == graph.Entry, false, &emission.section)
 		}
 	}
 	for worker := 1; worker < workers; worker++ {
@@ -139,7 +184,7 @@ func displayFilename(root, module string) string {
 	return relative
 }
 
-func writeModule(out *strings.Builder, module *modulegraph.Module, filename, code string) {
+func writeModule(out *strings.Builder, module *modulegraph.Module, filename, code string) int {
 	id := module.ID
 	fmt.Fprintf(out, "%q: async function (module, exports, __requireFrom) {\n", id)
 	var external []string
@@ -162,6 +207,7 @@ func writeModule(out *strings.Builder, module *modulegraph.Module, filename, cod
   const __filename = %s;
   const __dirname = %s;
 `, fallback, id, resolve, quoted(filename), quoted(filepath.ToSlash(filepath.Dir(filename))))
+	offset := out.Len()
 	for line := range strings.SplitSeq(code, "\n") {
 		if line != "" {
 			out.WriteString("  " + line)
@@ -169,6 +215,7 @@ func writeModule(out *strings.Builder, module *modulegraph.Module, filename, cod
 		out.WriteByte('\n')
 	}
 	out.WriteByte('}')
+	return offset
 }
 
 func writeExports(out *strings.Builder, names []string) {
@@ -200,7 +247,7 @@ type moduleSection struct {
 	lines, names []string
 }
 
-func moduleCode(module *modulegraph.Module, options Options, entry, global bool) (string, []string, error) {
+func moduleCode(module *modulegraph.Module, options Options, entry, global bool, section *sourceMapSection) (string, []string, error) {
 	if module.JavaScript != nil {
 		return module.JavaScript.Code, module.JavaScript.Exports, nil
 	}
@@ -230,30 +277,37 @@ func moduleCode(module *modulegraph.Module, options Options, entry, global bool)
 	if global {
 		destination = "globalThis."
 	}
+	var children []emittedStatement
+	if options.EmitSourceMap && implicitExports {
+		e.blockStatements = &children
+		section.path, section.source = module.Path, module.Source
+	}
+	add := func(statement syntax.Node, code string) {
+		if code == "" {
+			return
+		}
+		body = append(body, code)
+		if e.blockStatements != nil {
+			section.lines = appendSourceLines(section.lines, statement, code, children)
+		}
+	}
 	for _, statement := range module.Program.Body {
+		children = children[:0]
 		if dependency, ok := statement.(*syntax.Import); ok {
 			if asset, exists := module.Assets[dependency]; exists {
 				assets = append(assets, e.assetBindings(dependency, asset)...)
 				continue
 			}
-			code := e.importCode(dependency, true, false)
-			if code != "" {
-				body = append(body, code)
-			}
+			add(statement, e.importCode(dependency, true, false))
 			continue
 		}
 		if export, ok := statement.(*syntax.Export); ok {
 			code, names := e.commonJSExport(export, hoisted)
-			code = e.withDecoratorRuntime(code)
-			if code != "" {
-				body = append(body, code)
-			}
+			add(statement, e.withDecoratorRuntime(code))
 			exported = append(exported, names...)
 			continue
 		}
-		if code := e.withDecoratorRuntime(e.statement(statement)); code != "" {
-			body = append(body, code)
-		}
+		add(statement, e.withDecoratorRuntime(e.statement(statement)))
 		if implicitExports {
 			section := &implicit
 			if _, ok := statement.(*syntax.Function); ok && hoisted != nil {
@@ -281,6 +335,9 @@ func moduleCode(module *modulegraph.Module, options Options, entry, global bool)
 		binding := fmt.Sprintf("const { h: %s, Fragment: %s } = require(%s);",
 			e.options.JSXFactory, e.options.JSXFragmentFactory, quoted(module.JSXImportSource))
 		assets = append(assets, binding)
+	}
+	if e.blockStatements != nil {
+		section.offset = lineCount(assets) + lineCount(prelude.lines) + lineCount(functions.lines)
 	}
 	lines := slices.Concat(assets, prelude.lines, functions.lines, body)
 	names := slices.Concat(prelude.names, functions.names, exported, implicit.names)
@@ -338,6 +395,9 @@ func (e emitter) assetLiteral(asset modulegraph.Asset) string {
 }
 
 func (e emitter) runtimeExportNames(node syntax.Node, explicit bool) []string {
+	if !explicit && syntax.FilePrivate(node) {
+		return nil
+	}
 	switch n := node.(type) {
 	case *syntax.Variable:
 		if n.Declared {

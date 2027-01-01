@@ -1,0 +1,13 @@
+export interface Entry<T> { name: string; value: T }
+export type Maybe<T> = T?
+fun greet(name: string) => "Hello " + name
+export fun identity<T>(value: T): T => value
+class Box(val value: int) {
+    private secret(): string => "private"
+    twice() => value * 2
+}
+val answer = 42
+fun lookup(value: string?): string? => value
+fun number.twice(): number => this * 2
+async fun ping(): string => "ok"
+export default Box

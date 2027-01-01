@@ -105,7 +105,7 @@ func parse(source string, options lexer.Options, mode parseMode) (program *Progr
 	}()
 	for p.tokens.KindAt(p.index) != lexer.EndOfFile {
 		if !p.editorRecovery {
-			body = append(body, p.listStatement())
+			body = append(body, p.fileStatement())
 		} else if statement := p.editorStatement(); statement != nil {
 			body = append(body, statement)
 		}
@@ -130,7 +130,29 @@ func (p *parser) editorStatement() (statement Node) {
 			p.resumeAfterError(before.index, problem.Token.Range.Start.Line)
 		}
 	}()
-	return p.listStatement()
+	return p.fileStatement()
+}
+
+func (p *parser) fileStatement() Node {
+	if p.typeScript || !p.is("private") || p.lookahead(1).Range.Start.Line != p.position().Line {
+		return p.listStatement()
+	}
+	start := p.position()
+	p.advance()
+	if !p.startsFunction() && !((p.is("sync") || p.is("async")) && p.functionKeyword(p.lookahead(1))) &&
+		!p.startsVariable() && !p.startsClass(p.index) && !p.is("enum") && !p.is("namespace") &&
+		!p.is("module") && !(p.is("type") && p.lookahead(1).Kind == lexer.Identifier) && !p.is("interface") {
+		p.index--
+		return p.listStatement()
+	}
+	decl := p.listStatement()
+	meta := decl.(interface{ Metadata() *Base }).Metadata()
+	meta.Range.Start = start
+	if meta.AnnotationMetadata == nil {
+		meta.AnnotationMetadata = &AnnotationMetadata{}
+	}
+	meta.FilePrivate = true
+	return decl
 }
 
 func (p *parser) resumeAfterError(start, line int) {

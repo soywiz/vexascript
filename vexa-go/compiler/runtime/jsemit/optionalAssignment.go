@@ -103,40 +103,49 @@ func (e emitter) extensionPropertyWrite(write, target syntax.Node) string {
 	}
 
 	return e.withAssignmentTemps(func(scope emitter) string {
-		receiver, value := scope.nextOptionalAssignmentTemp(), scope.nextOptionalAssignmentTemp()
-		read := value + " = " + property.RuntimeName + "(" + receiver + "), "
-		store := func(expression string) string {
-			return "(" + property.Setter + "(" + receiver + ", " + expression + "), " + value + ")"
-		}
-		var body string
-		switch node := write.(type) {
-		case *syntax.Update:
-			result, update := value, node.Operator+value
-			if !node.Prefix {
-				result = scope.nextOptionalAssignmentTemp()
-				update = result + " = " + value + node.Operator
-			}
-			body = "(" + read + update + ", " + property.Setter + "(" + receiver + ", " + value + "), " + result + ")"
-		case *syntax.Binary:
-			right := scope.expression(node.Right, syntax.Precedence("="))
-			switch node.Operator {
-			case "=":
-				body = store(value + " = " + right)
-			case "&&=", "||=", "??=":
-				body = "(" + read + value + " " + strings.TrimSuffix(node.Operator, "=") + " " + store(value+" = "+right) + ")"
-			default:
-				updated := value + " " + node.Operator + " " + right
-				if operator, ok := e.operators[node]; ok {
-					updated = value + " = " + operatorCallText(operator, value, right)
-				}
-				body = "(" + read + store(updated) + ")"
-			}
-		}
+		receiver := scope.nextOptionalAssignmentTemp()
+		body := scope.setterWrite(write, property.RuntimeName+"("+receiver+")", func(value string) string {
+			return property.Setter + "(" + receiver + ", " + value + ")"
+		})
 		if optional {
 			body = receiver + " == null ? undefined : " + body
 		}
 		return "(" + receiver + " = " + object + ", " + body + ")"
 	})
+}
+
+// The setter's return value is independent of the assignment or update result.
+func (e emitter) setterWrite(write syntax.Node, getter string, setter func(string) string) string {
+	value := e.nextOptionalAssignmentTemp()
+	read := value + " = " + getter + ", "
+	store := func(expression string) string {
+		return "(" + setter(expression) + ", " + value + ")"
+	}
+	var body string
+	switch node := write.(type) {
+	case *syntax.Update:
+		result, update := value, node.Operator+value
+		if !node.Prefix {
+			result = e.nextOptionalAssignmentTemp()
+			update = result + " = " + value + node.Operator
+		}
+		body = "(" + read + update + ", " + setter(value) + ", " + result + ")"
+	case *syntax.Binary:
+		right := e.expression(node.Right, syntax.Precedence("="))
+		switch node.Operator {
+		case "=":
+			body = store(value + " = " + right)
+		case "&&=", "||=", "??=":
+			body = "(" + read + value + " " + strings.TrimSuffix(node.Operator, "=") + " " + store(value+" = "+right) + ")"
+		default:
+			updated := value + " " + node.Operator + " " + right
+			if operator, ok := e.operators[node]; ok {
+				updated = value + " = " + operatorCallText(operator, value, right)
+			}
+			body = "(" + read + store(updated) + ")"
+		}
+	}
+	return body
 }
 
 func (e emitter) withAssignmentTemps(emit func(emitter) string) string {

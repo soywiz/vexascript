@@ -3,25 +3,22 @@ import { withVariableDelegateScope } from "./delegates";
 import { emitExpression, emitListElement, type Emitter, statementCode } from "./emitter";
 import { emitVarStatementBody, normalizeVarKind } from "./variables";
 import {
-  BlockStatement, Expr, ForStatement, Identifier, RangeExpression, TryStatement, VarStatement
+  BlockStatement, Expr, ForStatement, Identifier, RangeExpression, Statement, TryStatement, VarStatement
 } from "compiler/syntax/ast";
 import { containsIdentifier, unusedIdentifierName } from "compiler/syntax/traversal";
 
 export function block(e: Emitter, statement: BlockStatement): string {
-  if (statement.body.length === 0) {
-    return "{}";
-  }
-  return withVariableDelegateScope(e, statement.body, (e) => {
-    const body = statement.body.map((child) => {
-      if (!e.blockStatements) return statementCode(e, child);
-      // Reserve the slot before emitting any nested blocks to keep source order.
-      const pair = { statement: child, emitted: "" };
-      e.blockStatements.push(pair);
-      pair.emitted = statementCode(e, child);
-      return pair.emitted;
-    });
-    return `{\n${body.join("\n")}\n}`;
-  });
+  const body = withVariableDelegateScope(e, statement.body, scope => statement.body.map(child => mappedStatement(scope, child)));
+  return body.length ? `{\n${body.join("\n")}\n}` : "{}";
+}
+
+export function mappedStatement(e: Emitter, statement: Statement): string {
+  if (!e.blockStatements) return statementCode(e, statement);
+  // Reserve the slot before emitting nested statements to keep source order.
+  const pair = { statement, emitted: "" };
+  e.blockStatements.push(pair);
+  pair.emitted = statementCode(e, statement);
+  return pair.emitted;
 }
 
 function emitForIteratorHeader(e: Emitter, iterator: ForStatement["iterator"]): string {

@@ -18,6 +18,23 @@ func (r *Result) narrowMatchPattern(subject syntax.Node, pattern *syntax.Pattern
 	if subject == nil || pattern == nil {
 		return
 	}
+	if pattern.Kind == syntax.PatternObject {
+		// A multi-field pattern may fail on a different field. Only a
+		// single literal test can exclude the variant from later arms.
+		if matched || len(pattern.Properties) == 1 {
+			for _, field := range pattern.Properties {
+				if field.Pattern == nil || field.Pattern.Kind != syntax.PatternLiteral {
+					continue
+				}
+				if checked := r.comparedFlowType(field.Pattern.Operand); checked != "" {
+					r.narrowDiscriminantField(subject, field.Key, scope, false, func(literal string) bool {
+						return (literal == checked) == matched
+					})
+				}
+			}
+		}
+		return
+	}
 	if pattern.Kind == syntax.PatternType {
 		r.narrowInstance(subject, pattern.Type, scope, matched)
 		return

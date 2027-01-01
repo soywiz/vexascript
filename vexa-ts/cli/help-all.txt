@@ -10,6 +10,7 @@ Commands:
   lsp  Start the language server
   mcp [options]  Start the VexaScript MCP codebase navigation server
   syntax [options]  Print embedded VexaScript syntax definitions for editor integrations
+  init [dir]  Create a VexaScript project with a sample and a test
   build [options] [input]  Compile a VexaScript file to JavaScript
   bundle [options] [input]  Bundle a VexaScript entry file, or build a configured project directory
   serve [options] [dir]  Serve a static folder, inject the bundle into HTML, and live-reload on bundle changes

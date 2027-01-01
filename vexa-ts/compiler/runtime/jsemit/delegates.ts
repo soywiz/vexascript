@@ -1,5 +1,5 @@
-import { emitExpression, type Emitter, PREC_ASSIGNMENT } from "./emitter";
-import { nextGeneratedSymbol } from "./optionalAssignment";
+import { binaryPrecedence, emitExpression, type Emitter, PREC_ASSIGNMENT } from "./emitter";
+import { nextGeneratedSymbol, setterWrite, withAssignmentTemps } from "./optionalAssignment";
 import { type AnalysisType, FunctionType, NamedType, ObjectType, TupleType } from "compiler/analysis/types";
 import {
   AssignmentExpression, ClassMethodMember, ClassStatement, compoundAssignmentBinaryOperator, EnumStatement, Expr,
@@ -177,27 +177,22 @@ function variableDelegate(e: Emitter, target: Expr): RuntimeVariableDelegateInfo
   return e.variableDelegates.get((target as Identifier).name) ?? null;
 }
 
-export function emitVariableDelegateAssignment(e: Emitter, assignment: AssignmentExpression): string | null {
-  const delegate = variableDelegate(e, assignment.left);
-  if (!delegate) {
-    return null;
+export function emitVariableDelegateWrite(e: Emitter, node: AssignmentExpression | UpdateExpression, discarded: boolean): string | null {
+  const delegate = variableDelegate(e, node instanceof AssignmentExpression ? node.left : node.argument);
+  if (!delegate) return null;
+  if (discarded) {
+    if (node instanceof UpdateExpression) {
+      return write(delegate, `${read(delegate)} ${node.operator === "++" ? "+" : "-"} 1`);
+    } else {
+      const operator = node.operator;
+      if (operator === "=") return write(delegate, emitExpression(e, node.right, PREC_ASSIGNMENT, "right"));
+      const binary = compoundAssignmentBinaryOperator(operator);
+      if (!binary) return null;
+      if (binary !== "&&" && binary !== "||" && binary !== "??") {
+        const right = emitExpression(e, node.right, binaryPrecedence(binary), "right");
+        return write(delegate, `${read(delegate)} ${binary} ${right}`);
+      }
+    }
   }
-  if (assignment.operator === "=") {
-    return write(delegate, emitExpression(e, assignment.right, PREC_ASSIGNMENT, "right"));
-  }
-  const operator = compoundAssignmentBinaryOperator(assignment.operator);
-  if (!operator) {
-    return null;
-  }
-  const valueText = `${read(delegate)} ${operator} ${emitExpression(e, assignment.right, PREC_ASSIGNMENT, "right")}`;
-  return write(delegate, valueText);
-}
-
-export function emitVariableDelegateUpdate(e: Emitter, update: UpdateExpression): string | null {
-  const delegate = variableDelegate(e, update.argument);
-  if (!delegate) {
-    return null;
-  }
-  const operator = update.operator === "++" ? "+" : "-";
-  return write(delegate, `${read(delegate)} ${operator} 1`);
+  return withAssignmentTemps(e, () => setterWrite(e, node, read(delegate), value => write(delegate, value)));
 }

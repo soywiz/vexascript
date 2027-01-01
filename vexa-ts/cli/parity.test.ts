@@ -1,9 +1,9 @@
 import type { JsonRpcRequest } from "../compiler/utils/jsonrpc/message";
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
-import { copyFile, mkdtemp, readFile, realpath, rename, rm, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, mkdtemp, readdir, readFile, realpath, rename, rm, symlink, writeFile } from "node:fs/promises";
 import { createServer as createNetServer } from "node:net";
 import { tmpdir } from "node:os";
-import { delimiter, join, resolve } from "node:path";
+import { basename, delimiter, dirname, join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterAll, assert, beforeAll, describe, it } from "../compiler/test/expect";
@@ -406,6 +406,65 @@ async function checkFixture(command: Command, fixture: Fixture): Promise<void> {
   }
 }
 
+async function checkBundleSourceMaps(cli: Command, native: Command, fixture: Fixture, file: string, golden: string) {
+  const cwd = await realpath(await mkdtemp(join(tmpdir(), "vexa-bundle-map-")));
+  const mapped = { ...fixture, args: [...fixture.args, "--source-map"] };
+  const output = resolve(cwd, file);
+  try {
+    await stageParityFiles(fixtures, cwd, fixture.setup ?? []);
+    const expected = await expectedText(golden);
+    async function build(command: Command) {
+      const result = await execute(command, mapped, cwd, "");
+      assert.equal(result.code, 0, result.stderr);
+      const js = await readFile(output, "utf8");
+      assert.equal(js, expected + "\n//# sourceMappingURL=" + basename(file) + ".map");
+      const sourceMap = await readFile(output + ".map", "utf8");
+      const map = JSON.parse(sourceMap) as { sources: string[]; sourcesContent: string[] };
+      const inputs = await Promise.all(map.sources.map(path => readFile(resolve(dirname(output), path), "utf8")));
+      assert.deepEqual(map.sourcesContent, inputs);
+      return { result, sourceMap };
+    }
+    const first = await build(cli);
+    await rm(output);
+    await rm(output + ".map");
+    assert.deepEqual(await build(native), first);
+  } finally {
+    await rm(cwd, { force: true, recursive: true });
+  }
+}
+
+async function checkStarter(command: Command) {
+  const cwd = await mkdtemp(join(tmpdir(), "vexa-starter-"));
+  const run = (...args: string[]) => runCommandCapture(command.executable, [...command.args, ...args], { cwd });
+  try {
+    // A collision on the last file must leave the entire directory unchanged.
+    for (const kind of ["file", "directory", ...(process.platform === "win32" ? [] : ["symlink"])]) {
+      const path = join(cwd, kind, "vexascript.json");
+      await mkdir(join(cwd, kind));
+      if (kind === "file") await writeFile(path, "preserve");
+      else if (kind === "directory") await mkdir(path);
+      else await symlink("missing.json", path);
+      const result = await run("init", kind);
+      assert.equal(result.code, 1);
+      assert.match(result.stderr, /'vexascript.json' already exists/);
+      assert.deepEqual(await readdir(join(cwd, kind)), ["vexascript.json"]);
+      if (kind === "file") assert.equal(await readFile(path, "utf8"), "preserve");
+    }
+    const starter = await run("init");
+    assert.equal(starter.code, 0, starter.stderr);
+    const built = await run("build");
+    assert.equal(built.code, 0, built.stderr);
+    const result = await run("run", "main.vx");
+    assert.equal(result.code, 0, result.stderr);
+    assert.equal(result.stdout, "Hello, VexaScript!\n");
+    const tests = await run("test", "main.test.vx");
+    assert.equal(tests.code, 0, tests.stderr);
+    assert.match(tests.stdout, /1 test file passed/);
+  } finally {
+    await rm(cwd, { force: true, recursive: true });
+  }
+}
+
 describe("shared CLI fixtures", async () => {
   const cases = JSON.parse(await readFile(resolve(fixtures, "cases.json"), "utf8")) as Fixture[];
   // A filtered-out suite never runs its teardown. Only build when a case runs.
@@ -427,10 +486,25 @@ describe("shared CLI fixtures", async () => {
   });
 
   for (const fixture of cases) it("TypeScript " + fixture.name, () => checkFixture(cli, fixture));
+  it("TypeScript init protects existing files and creates a runnable project", () => checkStarter(cli));
   const binary = process.env["VEXA_GO"];
+  const checkMaps = process.env["VEXA_DEBUG_BUNDLE_PARITY"] === "1";
+  if (checkMaps && !binary) throw new Error("VEXA_DEBUG_BUNDLE_PARITY requires VEXA_GO");
   if (binary) {
     const native = { executable: resolve(binary), args: [] };
     for (const fixture of cases) it("Go " + fixture.name, () => checkFixture(native, fixture));
+    it("Go init protects existing files and creates a runnable project", () => checkStarter(native));
+    if (checkMaps) {
+      for (const fixture of cases) {
+        const [command, input] = fixture.args;
+        if (command !== "bundle" || !input?.endsWith(".vx") || !fixture.setup || fixture.exitCode ||
+            fixture.args.includes("--source-map")) continue;
+        for (const [file, golden] of Object.entries(fixture.files ?? {})) {
+          if (!/\.m?js$/.test(file)) continue;
+          it("bundle source maps " + fixture.name, () => checkBundleSourceMaps(cli, native, fixture, file, golden));
+        }
+      }
+    }
   }
 });
 

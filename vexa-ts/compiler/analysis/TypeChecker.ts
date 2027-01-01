@@ -1615,6 +1615,7 @@ export class TypeChecker {
           );
           if (statement.receiverType) {
             const methods = this.extensionMethodsByReceiver.get(statement.receiverType.name) ?? new Map<string, AnalysisType>();
+            resolvedFunctionType.boundDeclaration = statement;
             methods.set(statement.name.name, resolvedFunctionType);
             this.extensionMethodsByReceiver.set(statement.receiverType.name, methods);
           }
@@ -11473,9 +11474,10 @@ export class TypeChecker {
     for (const extensionReceiverName of receiverNames) {
       const extensionMethods = this.extensionMethodsByReceiver.get(extensionReceiverName);
       if (extensionMethods) {
-        for (const [name, type] of extensionMethods) {
+        for (const [name, method] of extensionMethods) {
           if (declarations.has(name) || declaredExtensionNames.has(name)) continue;
           declaredExtensionNames.add(name);
+          const type = this.specializeExtensionMethodType(receiverType, extensionReceiverName, method);
           scope.symbols.set(name, new AnalysisSymbol(name, "method", node, -1, undefined, true, undefined, extensionReceiverName, type, typeToString(type)));
         }
       }
@@ -11934,26 +11936,30 @@ export class TypeChecker {
     receiverName: string,
     property: ExtensionPropertyInfo
   ): AnalysisType {
-    if (property.typeParameterNames.length === 0 || !property.receiverTypeArguments) {
-      return property.type;
-    }
-    const receiverTypeArguments = extensionReceiverTypeArguments(objectType, receiverName);
-    if (receiverTypeArguments.length === 0) {
-      return property.type;
-    }
+    return this.specializeExtensionType(objectType, receiverName, property.type, property.receiverTypeArguments, property.typeParameterNames);
+  }
 
-    const localTypeParameterNames = new Set(property.typeParameterNames);
+  private specializeExtensionMethodType(objectType: AnalysisType, receiverName: string, method: AnalysisType): AnalysisType {
+    if (!(method instanceof FunctionType) || !method.boundDeclaration?.receiverTypeArguments?.length) return method;
+    const declaration = method.boundDeclaration;
+    return this.specializeExtensionType(objectType, receiverName, method, declaration.receiverTypeArguments,
+      typeParameterNameList(declaration.typeParameters ?? []));
+  }
+
+  private specializeExtensionType(objectType: AnalysisType, receiverName: string, type: AnalysisType,
+    receiverArguments: Identifier[] | undefined, parameters: string[]): AnalysisType {
+    if (!receiverArguments?.length || !parameters.length) return type;
+    const actual = extensionReceiverTypeArguments(objectType, receiverName);
     const substitutions = new Map<string, AnalysisType>();
-    for (let index = 0; index < property.receiverTypeArguments.length; index += 1) {
-      const receiverArgument = property.receiverTypeArguments[index];
-      if (!receiverArgument || !localTypeParameterNames.has(receiverArgument.name)) {
-        continue;
-      }
-      substitutions.set(receiverArgument.name, receiverTypeArguments[index] ?? namedType(receiverArgument.name));
+    for (const [index, argument] of receiverArguments.entries()) {
+      if (parameters.includes(argument.name) && actual[index]) substitutions.set(argument.name, actual[index]!);
     }
-    return substitutions.size > 0
-      ? this.substituteTypeParameters(property.type, substitutions)
-      : property.type;
+    if (!substitutions.size) return type;
+    const resolved = this.substituteTypeParameters(type, substitutions);
+    if (resolved instanceof FunctionType && resolved.typeParameters) {
+      resolved.typeParameters = resolved.typeParameters.filter(name => !substitutions.has(name));
+    }
+    return resolved;
   }
 
   resolveExtensionMemberType(objectType: AnalysisType, memberName: string): AnalysisType | null {
@@ -11965,7 +11971,9 @@ export class TypeChecker {
     const receiverNames = extensionReceiverNames(this, objectType);
     for (const receiverName of receiverNames) {
       const methodType = this.extensionMethodsByReceiver.get(receiverName)?.get(memberName);
-      if (methodType && !shadowsInheritedExtension(this, objectType, receiverName, memberName)) return methodType;
+      if (methodType && !shadowsInheritedExtension(this, objectType, receiverName, memberName)) {
+        return this.specializeExtensionMethodType(objectType, receiverName, methodType);
+      }
     }
     return null;
   }
@@ -12011,6 +12019,7 @@ export class TypeChecker {
             this.typeFromAnnotationLoose(extension.returnType, receiverType.name) ?? UNKNOWN_TYPE,
             extension.typeParameters ? typeParameterNameList(extension.typeParameters) : undefined
           );
+      methodType.boundDeclaration = extension;
       methods.set(extension.name.name, methodType);
       this.extensionMethodsByReceiver.set(receiverType.name, methods);
       if ((extension.typeParameters ?? []).some((parameter) => parameter.name.name === receiverType.name)) {
@@ -12524,8 +12533,9 @@ export class TypeChecker {
     }
     const receiverNames = this.extensionMethodsByReceiver.size > 0 ? extensionReceiverNames(this, resolvedObjectType) : [];
     for (const receiverName of receiverNames) {
-      const type = this.extensionMethodsByReceiver.get(receiverName)?.get(memberName);
-      if (type && !shadowsInheritedExtension(this, resolvedObjectType, receiverName, memberName)) {
+      const method = this.extensionMethodsByReceiver.get(receiverName)?.get(memberName);
+      if (method && !shadowsInheritedExtension(this, resolvedObjectType, receiverName, memberName)) {
+        const type = this.specializeExtensionMethodType(resolvedObjectType, receiverName, method);
         return new AnalysisSymbol(
           memberName,
           "method",

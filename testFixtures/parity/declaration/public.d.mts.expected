@@ -1,0 +1,14 @@
+export declare function add(x: number | undefined, y: number): number;
+export declare function hello(name?: string): string;
+export declare function make(): { x: number, y: number };
+export declare class Store {
+  constructor(arg0: number, size: number);
+  protected readonly size: number;
+  protected getStatus(): number;
+}
+export declare class Restrict {
+  private constructor();
+  static create(): Restrict;
+}
+declare const id: number;
+export { id };

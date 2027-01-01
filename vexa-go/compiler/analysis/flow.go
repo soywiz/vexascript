@@ -375,13 +375,19 @@ func (r *Result) narrowDiscriminantSelection(expression syntax.Node, target *sco
 		return
 	}
 	property, ok := access.Property.(*syntax.Identifier)
-	reference := r.flowReference(access.Object)
-	if !ok || reference.binding == nil {
+	if ok {
+		r.narrowDiscriminantField(access.Object, property.Name, target, booleanOnly, keep)
+	}
+}
+
+func (r *Result) narrowDiscriminantField(subject syntax.Node, key string, target *scope, booleanOnly bool, keep func(string) bool) {
+	reference := r.flowReference(subject)
+	if reference.binding == nil {
 		return
 	}
 	receiver := target.narrowedType(reference)
 	if receiver.scope == nil {
-		receiver = r.expressionType(access.Object, target)
+		receiver = r.expressionType(subject, target)
 	}
 	branches := receiver.unionAlternatives(make(map[aliasReference]bool))
 	if len(branches) < 2 {
@@ -389,7 +395,7 @@ func (r *Result) narrowDiscriminantSelection(expression syntax.Node, target *sco
 	}
 	var selected []typeMember
 	for _, branch := range branches {
-		field, found := branch.at(strconv.Quote(property.Name), make(map[aliasReference]bool))
+		field, found := branch.at(strconv.Quote(key), make(map[aliasReference]bool))
 		if !found {
 			return
 		}

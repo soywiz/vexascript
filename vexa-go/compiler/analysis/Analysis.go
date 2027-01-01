@@ -147,6 +147,9 @@ func (r *Result) ImportedClass(name string) *syntax.Class {
 func (r *Result) ExportTypes(program *syntax.Program) map[string]ImportedType {
 	result := make(map[string]ImportedType)
 	for _, statement := range program.Body {
+		if syntax.FilePrivate(statement) {
+			continue
+		}
 		names := declarationNames(declaration(statement))
 		for _, name := range names {
 			if symbol := r.Bindings[name]; symbol != nil {

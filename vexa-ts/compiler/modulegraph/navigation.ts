@@ -1,5 +1,5 @@
 import { ClassStatement, ExportStatement, FunctionStatement, InterfaceStatement, NodeKind, VarStatement } from "compiler/syntax/ast";
-import type { AnnotationStatement, EnumStatement, Identifier, Program, StringLiteral, Statement, TypeAliasStatement } from "compiler/syntax/ast";
+import type { AnnotationStatement, EnumStatement, Identifier, NamespaceStatement, Program, StringLiteral, Statement, TypeAliasStatement } from "compiler/syntax/ast";
 
 import { bindingIdentifiers } from "compiler/syntax/bindingPatterns";
 import { unwrapExportedDeclaration } from "compiler/syntax/traversal";
@@ -28,6 +28,7 @@ export function isInterfaceStatement(statement: Statement): statement is Interfa
 }
 
 export function topLevelDeclarationNames(statement: Statement): string[] {
+  if (statement.filePrivate) return [];
   if (statement instanceof VarStatement) {
     const varStatement = statement as VarStatement;
     if (varStatement.receiverType && varStatement.name) {
@@ -44,7 +45,7 @@ export function topLevelDeclarationNames(statement: Statement): string[] {
   return declaration ? directTopLevelDeclarationNames(declaration) : [];
 }
 
-function directTopLevelDeclarationNames(declaration: Statement): string[] {
+export function directTopLevelDeclarationNames(declaration: Statement): string[] {
   switch (declaration.kind) {
     case NodeKind.ClassStatement:
     case NodeKind.AnnotationStatement:
@@ -62,12 +63,15 @@ function directTopLevelDeclarationNames(declaration: Statement): string[] {
         ...(variableStatement.declarations ?? []).flatMap((item) => bindingIdentifiers(item.name))
       ].map((identifier) => identifier.name);
     }
+    case NodeKind.NamespaceStatement:
+      return (declaration as NamespaceStatement).names?.slice(0, 1).map(id => id.name) ?? [];
     default:
       return [];
   }
 }
 
 export function importableTopLevelDeclarationNames(statement: Statement, filePath: string): string[] {
+  if (statement.filePrivate) return [];
   const explicitNames = topLevelDeclarationNames(statement);
   if (explicitNames.length > 0 || extname(filePath).toLowerCase() !== ".vx") {
     return explicitNames;
@@ -130,14 +134,18 @@ interface ProjectReexports {
 
 // Reuse syntax only. Resolved paths and open document sessions belong to
 // the request and must be looked up again after a workspace change.
-const reexportsByProgram = new WeakMap<Program, ProjectReexports>();
+const reexportsByBody = new WeakMap<readonly Statement[], ProjectReexports>();
 
 export function projectReexports(ast: Program): ProjectReexports {
-  const cached = reexportsByProgram.get(ast);
+  return declarationReexports(ast.body);
+}
+
+export function declarationReexports(statements: readonly Statement[]): ProjectReexports {
+  const cached = reexportsByBody.get(statements);
   if (cached) return cached;
   const named: ProjectReexports["named"] = new Map();
   const stars: string[] = [];
-  for (const statement of ast.body) {
+  for (const statement of statements) {
     if (!(statement instanceof ExportStatement) || statement.namespaceExport) continue;
     if (statement.exportAll && statement.from) stars.push(statement.from.value);
     for (const specifier of statement.specifiers ?? []) {
@@ -147,6 +155,6 @@ export function projectReexports(ast: Program): ProjectReexports {
     }
   }
   const index = { named, stars };
-  reexportsByProgram.set(ast, index);
+  reexportsByBody.set(statements, index);
   return index;
 }
