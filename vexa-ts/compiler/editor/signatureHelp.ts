@@ -469,12 +469,8 @@ export async function createSignatureHelp(
     return null;
   }
 
-  const start = context.callee.firstToken?.range.start;
-  const selected = signatures.length > 1 && start && context.callee instanceof Identifier
-    && analysis.getSymbolAt(start.line, start.column)?.symbol.implicitReceiver
-    ? analysis.getSelectedCallResolutionAt(start.line, start.column)
-    : null;
-  const selectedLabel = selected && candidates[selected.overloadIndex]?.label;
+  const selected = signatures.length > 1 ? analysis.getSelectedCallResolution(context.callee) : undefined;
+  const selectedLabel = selected?.overload.methodOrigin ? candidates[selected.overloadIndex]?.label : undefined;
   const activeSignature = selectedLabel
     ? signatures.findIndex(({ label }) => label === selectedLabel)
     : bestActiveSignature(signatures, context.activeParameter, context.arguments.length);

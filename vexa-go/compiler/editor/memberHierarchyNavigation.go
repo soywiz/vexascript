@@ -58,7 +58,11 @@ func (w Workspace) Definition(doc *Document, pos Position, overridingTargets boo
 		}
 		return location
 	}
-	if selected := hierarchy.memberAccess(doc, pos); selected.name != nil {
+	access := doc.memberAt(pos)
+	if target := doc.selectedMethodDefinition(access); target != nil {
+		return *target
+	}
+	if selected := hierarchy.memberAccess(doc, access); selected.name != nil {
 		return selected.location()
 	}
 	return w.SymbolDefinition(doc, pos)
@@ -75,7 +79,7 @@ func (w Workspace) Implementations(doc *Document, pos Position) []Location {
 		}
 		return hierarchy.implementations(selected)
 	}
-	if selected := hierarchy.memberAccess(doc, pos); selected.name != nil {
+	if selected := hierarchy.memberAccess(doc, doc.memberAt(pos)); selected.name != nil {
 		return hierarchy.implementations(selected)
 	}
 	if definition := w.SymbolDefinition(doc, pos); definition != nil {
@@ -151,30 +155,20 @@ func (h *methodHierarchy) selectedDeclaration(doc *Document, pos Position) metho
 	return methodDeclaration{}
 }
 
-func (h *methodHierarchy) memberAccess(doc *Document, pos Position) methodDeclaration {
-	if doc.Analysis == nil || h.path == "" {
+func (h *methodHierarchy) memberAccess(doc *Document, member *syntax.Member) methodDeclaration {
+	if doc.Analysis == nil || h.path == "" || member == nil || member.Computed {
 		return methodDeclaration{}
 	}
-	var selected methodDeclaration
-	syntax.WalkNodes(doc.Program, func(node syntax.Node) bool {
-		if selected.name != nil || !LSPRange(node).contains(pos) {
-			return false
-		}
-		if member, ok := node.(*syntax.Member); ok && !member.Computed {
-			if name, ok := member.Property.(*syntax.Identifier); ok && LSPRange(name).contains(pos) {
-				receiverType := doc.Analysis.TextualType(member.Object)
-				for _, asInterface := range []bool{false, true} {
-					owner := h.resolveType(h.path, receiverType, asInterface)
-					selected = h.nearest(owner, name.Name, make(map[*methodType]bool))
-					if selected.name != nil {
-						break
-					}
-				}
+	if name, ok := member.Property.(*syntax.Identifier); ok {
+		receiverType := doc.Analysis.TextualType(member.Object)
+		for _, asInterface := range []bool{false, true} {
+			owner := h.resolveType(h.path, receiverType, asInterface)
+			if selected := h.nearest(owner, name.Name, make(map[*methodType]bool)); selected.name != nil {
+				return selected
 			}
 		}
-		return true
-	}, nil)
-	return selected
+	}
+	return methodDeclaration{}
 }
 
 func (h *methodHierarchy) resolveType(path, typeName string, asInterface bool) *methodType {

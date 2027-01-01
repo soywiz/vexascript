@@ -181,8 +181,7 @@ function findInnermostObjectLiteralCompletionContext(
   const properties = analysis.getContextualObjectLiteralProperties(objectLiteral);
   const argument = findArgumentCompletionContext(ast, line, character);
   if (argument) {
-    const start = nodeRange(argument.callee)?.start;
-    const selected = start && analysis.getSelectedCallResolutionAt(start.line, start.character);
+    const selected = analysis.getSelectedCallResolution(argument.callee);
     const expectedType = selected?.overload.parameters[argument.argumentIndex]?.type ?? null;
     // A scoped interface needs the checker's field map. Looking up its
     // printed name can merge unrelated modules. For other call signatures

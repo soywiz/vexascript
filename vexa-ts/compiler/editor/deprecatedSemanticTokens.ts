@@ -10,7 +10,6 @@ import { boxedPrimitiveTypeName, parseTypeNameShape } from "compiler/analysis/ty
 import { typeToString } from "compiler/analysis/types";
 import { bindingNameText } from "compiler/syntax/bindingPatterns";
 
-import type { SourceRange } from "compiler/lexer/tokenizer";
 import { walkAst } from "compiler/syntax/traversal";
 import { getEcmaScriptRuntimeProgram } from "compiler/runtime/ecmascriptDeclarations.shared";
 import {
@@ -19,19 +18,12 @@ import {
   resolveInterfaceMember,
   resolveClassStatementAcrossFiles,
   resolveInterfaceStatementAcrossFiles,
-  type ClassResolverOptions
+  type ClassResolverOptions,
+  type ResolutionContext
 } from "./classResolver";
 import type { ResolveContext } from "./crossFileContext";
-import {
-  readDocumentationInfoFromNamedNode,
-  readDocumentationInfoFromParameterLike
-} from "./documentation";
+import { readDocumentationInfoFromNamedNode } from "./documentation";
 import { DEPRECATED_TOKEN_MODIFIER, semanticTokenRangeKey } from "./semanticTokens";
-
-export interface DeprecatedMemberRange {
-  memberName: string;
-  range: SourceRange;
-}
 
 export interface DeprecatedSemanticTokenWorkMetrics {
   collections: number;
@@ -58,7 +50,6 @@ function emptyDeprecatedSemanticTokenWorkMetrics(): DeprecatedSemanticTokenWorkM
 }
 
 interface DeprecatedDeclarationIndex {
-  declaredOwners: Set<string>;
   classOwners: Set<string>;
   interfaceOwners: Set<string>;
   parentsByOwner: Map<string, Set<string>>;
@@ -78,7 +69,6 @@ export function resetDeprecatedSemanticTokenWorkMetrics(): void {
 
 function emptyDeprecatedDeclarationIndex(): DeprecatedDeclarationIndex {
   return {
-    declaredOwners: new Set(),
     classOwners: new Set(),
     interfaceOwners: new Set(),
     parentsByOwner: new Map(),
@@ -110,37 +100,28 @@ function deprecatedDeclarationsForRoot(root: Node): DeprecatedDeclarationIndex {
   const index = emptyDeprecatedDeclarationIndex();
   walkAst(root, (node) => {
     workMetrics.candidateDeclarationNodesVisited += 1;
+    if (!(node instanceof ClassStatement || node instanceof InterfaceStatement)) return true;
+    const owner = node.name.name;
     if (node instanceof ClassStatement) {
-      const owner = node.name.name;
-      index.declaredOwners.add(owner);
       index.classOwners.add(owner);
       if (node.extendsType) {
         addToSetMap(index.parentsByOwner, owner, declarationOwnerName(node.extendsType.name));
       }
-      for (const implementedType of node.implementsTypes ?? []) {
-        addToSetMap(index.parentsByOwner, owner, declarationOwnerName(implementedType.name));
-      }
-      for (const member of node.members) {
-        if (readDocumentationInfoFromNamedNode(member)?.deprecated === true) {
-          addToSetMap(index.deprecatedOwnersByMember, member.name.name, owner);
-        }
-      }
       for (const parameter of node.primaryConstructorParameters ?? []) {
-        if (readDocumentationInfoFromParameterLike(parameter)?.deprecated === true) {
+        if (readDocumentationInfoFromNamedNode(parameter)?.deprecated) {
           addToSetMap(index.deprecatedOwnersByMember, bindingNameText(parameter.name), owner);
         }
       }
-    } else if (node instanceof InterfaceStatement) {
-      const owner = node.name.name;
-      index.declaredOwners.add(owner);
+    } else {
       index.interfaceOwners.add(owner);
-      for (const parent of node.extendsTypes ?? []) {
-        addToSetMap(index.parentsByOwner, owner, declarationOwnerName(parent.name));
-      }
-      for (const member of node.members) {
-        if (readDocumentationInfoFromNamedNode(member)?.deprecated === true) {
-          addToSetMap(index.deprecatedOwnersByMember, member.name.name, owner);
-        }
+    }
+    const parents = node instanceof ClassStatement ? node.implementsTypes : node.extendsTypes;
+    for (const parent of parents ?? []) {
+      addToSetMap(index.parentsByOwner, owner, declarationOwnerName(parent.name));
+    }
+    for (const member of node.members) {
+      if (readDocumentationInfoFromNamedNode(member)?.deprecated) {
+        addToSetMap(index.deprecatedOwnersByMember, member.name.name, owner);
       }
     }
     return true;
@@ -168,9 +149,6 @@ function collectDeprecatedDeclarationCandidates(
   }
   for (const root of roots) {
     const rootIndex = deprecatedDeclarationsForRoot(root);
-    for (const owner of rootIndex.declaredOwners) {
-      combined.declaredOwners.add(owner);
-    }
     for (const owner of rootIndex.classOwners) {
       combined.classOwners.add(owner);
     }
@@ -191,21 +169,6 @@ function collectDeprecatedDeclarationCandidates(
   return combined;
 }
 
-function memberResolverTypeName(
-  context: Omit<ResolveContext, "line" | "character">,
-  member: MemberExpression
-): string | null {
-  const objectType = context.session.analysis?.getExpressionTypes().get(member.object);
-  if (!objectType) {
-    return null;
-  }
-  return objectType instanceof ArrayType
-    ? "Array"
-    : objectType instanceof NamedType || objectType instanceof BuiltinType
-      ? boxedPrimitiveTypeName(objectType.name)
-      : null;
-}
-
 function declarationIndexMayDeprecateMember(
   index: DeprecatedDeclarationIndex,
   typeName: string,
@@ -215,7 +178,7 @@ function declarationIndexMayDeprecateMember(
   if (!deprecatedOwners) {
     return false;
   }
-  if (!index.declaredOwners.has(typeName)) {
+  if (!index.classOwners.has(typeName) && !index.interfaceOwners.has(typeName)) {
     return true;
   }
   const pending = [typeName];
@@ -234,63 +197,16 @@ function declarationIndexMayDeprecateMember(
   return false;
 }
 
-function memberPropertyPosition(member: MemberExpression): { line: number; character: number } | null {
-  if (member.computed || !(member.property instanceof Identifier) || !member.property.firstToken) {
-    return null;
-  }
-  return {
-    line: member.property.firstToken.range.start.line,
-    character: member.property.firstToken.range.start.column
-  };
-}
-
-function deprecatedMemberCacheKey(
-  context: Omit<ResolveContext, "line" | "character">,
-  member: MemberExpression
-): string | null {
-  if (member.computed || !(member.property instanceof Identifier) || !context.session.analysis) {
-    return null;
-  }
-  const property = member.property as Identifier;
-  const objectType = context.session.analysis.getExpressionTypes().get(member.object);
-  if (!objectType) {
-    return null;
-  }
-  return `${typeToString(objectType)}::${property.name}`;
-}
-
 async function hasDeprecatedResolvedDocumentation(
-  context: Omit<ResolveContext, "line" | "character">,
-  member: MemberExpression,
-  resolutionKinds: { class: boolean; interface: boolean },
-  resolverContext: {
-    ast: Program;
-    options: ClassResolverOptions;
-    analysis: NonNullable<ResolveContext["session"]["analysis"]>;
-    cache: ReturnType<typeof createClassResolverCache>;
-  }
+  index: DeprecatedDeclarationIndex,
+  typeName: string,
+  objectTypeName: string,
+  memberName: string,
+  resolverContext: ResolutionContext
 ): Promise<boolean> {
-  if (member.computed || !(member.property instanceof Identifier) || !context.session.analysis || !context.session.ast) {
-    return false;
-  }
-
-  const objectType = context.session.analysis.getExpressionTypes().get(member.object);
-  if (!objectType) {
-    return false;
-  }
-  const typeName = objectType instanceof ArrayType
-    ? "Array"
-    : objectType instanceof NamedType || objectType instanceof BuiltinType
-      ? boxedPrimitiveTypeName(objectType.name)
-      : null;
-  const property = member.property as Identifier;
-  const memberName = property.name;
-  const objectTypeName = typeToString(objectType);
-  if (!typeName) {
-    return false;
-  }
-
-  if (resolutionKinds.class) {
+  const hasClass = index.classOwners.has(typeName);
+  const hasInterface = index.interfaceOwners.has(typeName);
+  if (hasClass || !hasInterface) {
     const classResolution = await resolveClassStatementAcrossFiles(
       resolverContext.ast,
       typeName,
@@ -310,7 +226,7 @@ async function hasDeprecatedResolvedDocumentation(
     }
   }
 
-  if (!resolutionKinds.interface) {
+  if (hasClass && !hasInterface) {
     return false;
   }
   const interfaceResolution = await resolveInterfaceStatementAcrossFiles(
@@ -335,22 +251,10 @@ export async function collectDeprecatedSemanticTokenModifiers(
   context: Omit<ResolveContext, "line" | "character">
 ): Promise<Map<string, number>> {
   const tokenModifiers = new Map<string, number>();
-  for (const member of await collectDeprecatedMemberRanges(context)) {
-    const key = semanticTokenRangeKey(member.range);
-    tokenModifiers.set(key, (tokenModifiers.get(key) ?? 0) | DEPRECATED_TOKEN_MODIFIER);
-  }
-  return tokenModifiers;
-}
-
-export async function collectDeprecatedMemberRanges(
-  context: Omit<ResolveContext, "line" | "character">
-): Promise<DeprecatedMemberRange[]> {
-  const ast = context.session.ast as Program | null;
-  if (!ast || !context.session.analysis) {
-    return [];
-  }
+  const { ast, analysis } = context.session;
+  if (!ast || !analysis) return tokenModifiers;
   workMetrics.collections += 1;
-  const deprecatedDeclarationCandidates = collectDeprecatedDeclarationCandidates(context, ast);
+  const index = collectDeprecatedDeclarationCandidates(context, ast);
 
   const resolverOptions: ClassResolverOptions = {
     uri: context.uri,
@@ -363,66 +267,52 @@ export async function collectDeprecatedMemberRanges(
   const sharedResolverContext = {
     ast,
     options: resolverOptions,
-    analysis: context.session.analysis,
+    analysis,
     cache: createClassResolverCache()
   };
-  const deprecatedStateByMemberKey = new Map<string, boolean>();
-
-  const deprecatedMembers: DeprecatedMemberRange[] = [];
+  // Prefer the checker's exact overload. Only unresolved accesses need an
+  // owner lookup, which can be shared across uses of the same receiver type.
+  const resolved = new Map<Node | string, boolean>();
   const members: MemberExpression[] = [];
   walkAst(ast, (node) => {
-    if (node instanceof MemberExpression) {
-      const member = node as MemberExpression;
-      if (!member.computed && member.property instanceof Identifier && member.property.firstToken) {
-        workMetrics.memberExpressionsVisited += 1;
-        members.push(member);
-      }
+    if (node instanceof MemberExpression && !node.computed && node.property instanceof Identifier && node.property.firstToken) {
+      workMetrics.memberExpressionsVisited += 1;
+      if (index.deprecatedOwnersByMember.has(node.property.name)) members.push(node);
     }
     return true;
   });
 
   for (const member of members) {
-    const position = memberPropertyPosition(member);
-    if (!position || !member.property.firstToken) {
-      continue;
-    }
-    const memberName = (member.property as Identifier).name;
-    const resolverTypeName = memberResolverTypeName(context, member);
-    if (
-      !resolverTypeName
-      || !declarationIndexMayDeprecateMember(deprecatedDeclarationCandidates, resolverTypeName, memberName)
-    ) {
-      continue;
+    const property = member.property as Identifier;
+    const selected = analysis.getSelectedCallResolution(member)?.overload.methodOrigin?.declaration;
+    let key: Node | string;
+    let typeName = "";
+    let objectTypeName = "";
+    if (selected) {
+      key = selected;
+    } else {
+      const receiver = analysis.getExpressionTypes().get(member.object);
+      if (!receiver) continue;
+      if (receiver instanceof ArrayType) typeName = "Array";
+      else if (receiver instanceof NamedType || receiver instanceof BuiltinType) typeName = boxedPrimitiveTypeName(receiver.name);
+      else continue;
+      if (!declarationIndexMayDeprecateMember(index, typeName, property.name)) continue;
+      objectTypeName = typeToString(receiver);
+      key = objectTypeName + "::" + property.name;
     }
     workMetrics.candidateMemberExpressions += 1;
-    const memberKey = deprecatedMemberCacheKey(context, member);
-    const cachedDeprecated = memberKey ? deprecatedStateByMemberKey.get(memberKey) : undefined;
-    if (cachedDeprecated !== undefined) {
-      workMetrics.memberResolutionCacheHits += 1;
-    } else {
+    let deprecated = resolved.get(key);
+    if (deprecated === undefined) {
       workMetrics.uniqueMemberResolutions += 1;
+      deprecated = selected
+        ? readDocumentationInfoFromNamedNode(selected)?.deprecated === true
+        : await hasDeprecatedResolvedDocumentation(index, typeName, objectTypeName, property.name, sharedResolverContext);
+      resolved.set(key, deprecated);
+    } else {
+      workMetrics.memberResolutionCacheHits += 1;
     }
-    const hasKnownDeclarationKind = deprecatedDeclarationCandidates.declaredOwners.has(resolverTypeName);
-    const isDeprecated = cachedDeprecated ?? await hasDeprecatedResolvedDocumentation(
-      context,
-      member,
-      {
-        class: !hasKnownDeclarationKind || deprecatedDeclarationCandidates.classOwners.has(resolverTypeName),
-        interface: !hasKnownDeclarationKind || deprecatedDeclarationCandidates.interfaceOwners.has(resolverTypeName)
-      },
-      sharedResolverContext
-    );
-    if (memberKey) {
-      deprecatedStateByMemberKey.set(memberKey, isDeprecated);
-    }
-    if (!isDeprecated) {
-      continue;
-    }
-    deprecatedMembers.push({
-      memberName: (member.property as Identifier).name,
-      range: member.property.firstToken.range
-    });
+    if (deprecated) tokenModifiers.set(semanticTokenRangeKey(property.firstToken!.range), DEPRECATED_TOKEN_MODIFIER);
   }
 
-  return deprecatedMembers;
+  return tokenModifiers;
 }

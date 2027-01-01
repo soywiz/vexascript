@@ -77,7 +77,7 @@ async function inlayValueType(
     const token = (callee instanceof MemberExpression ? callee.property : callee).firstToken;
     if (token) {
       const { line, column } = token.range.start;
-      const resolution = analysis.getSelectedCallResolutionAt(line, column);
+      const resolution = analysis.getSelectedCallResolution(callee);
       const signature = analysis.getSymbolAt(line, column)?.symbol.valueType;
       if (resolution && signature && !resolution.overload.typeParameters?.length) {
         // Preserve the published alias of an auto-awaited result. Only unwrap
@@ -211,18 +211,14 @@ async function inlayParameters(
       }
       if (receiver instanceof UnionType) return [];
     }
-    const token = (member?.property ?? callee).firstToken;
-    if (token) {
-      const { line, column } = token.range.start;
-      const selected = analysis.getSelectedCallResolutionAt(line, column)?.overload;
-      if (selected && !selected.parameters[0]?.receiver) {
-        const method = callable instanceof UnionType && (receiver instanceof ArrayType ||
-          (receiver instanceof NamedType && receiver.typeArguments?.length));
-        const callableObject = callable instanceof NamedType && !selected.typeParameters?.length &&
-          (receiver || selected.returnType instanceof BuiltinType);
-        const genericProperty = receiver instanceof ObjectType && selected.typeParameters?.length;
-        if (method || callableObject || genericProperty) return selected.parameters.map(parameter => parameter.name);
-      }
+    const selected = analysis.getSelectedCallResolution(callee)?.overload;
+    if (selected && !selected.parameters[0]?.receiver) {
+      const method = callable instanceof UnionType && (receiver instanceof ArrayType ||
+        (receiver instanceof NamedType && receiver.typeArguments?.length));
+      const callableObject = callable instanceof NamedType && !selected.typeParameters?.length &&
+        (receiver || selected.returnType instanceof BuiltinType);
+      const genericProperty = receiver instanceof ObjectType && selected.typeParameters?.length;
+      if (method || callableObject || genericProperty) return selected.parameters.map(parameter => parameter.name);
     }
   }
   const signature = call instanceof NewExpression

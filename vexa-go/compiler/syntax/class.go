@@ -49,32 +49,34 @@ func (c *Class) BaseName() string {
 
 type PrimaryParameter struct {
 	Base
-	TypeAnnotation  *Identifier `json:"typeAnnotation,omitempty"`
-	DefaultValue    Node        `json:"defaultValue,omitempty"`
-	DeclarationKind string      `json:"declarationKind"`
-	Name            *Identifier `json:"name"`
-	AccessModifier  string      `json:"accessModifier,omitempty"`
-	Readonly        bool        `json:"isReadonly,omitempty"`
+	Comments        []lexer.Comment `json:"-"`
+	TypeAnnotation  *Identifier     `json:"typeAnnotation,omitempty"`
+	DefaultValue    Node            `json:"defaultValue,omitempty"`
+	DeclarationKind string          `json:"declarationKind"`
+	Name            *Identifier     `json:"name"`
+	AccessModifier  string          `json:"accessModifier,omitempty"`
+	Readonly        bool            `json:"isReadonly,omitempty"`
 }
 
 type Field struct {
 	Base
-	AutoAccessor       bool        `json:"autoAccessor,omitempty"`
-	ComputedKey        Node        `json:"computedKey,omitempty"`
-	Computed           bool        `json:"-"`
-	Name               *Identifier `json:"name"`
-	DeclarationKind    string      `json:"declarationKind,omitempty"`
-	Override           bool        `json:"override,omitempty"`
-	Optional           bool        `json:"optional,omitempty"`
-	DefiniteAssignment bool        `json:"definiteAssignment,omitempty"`
-	Unchecked          bool        `json:"uncheckedInitialization,omitempty"`
-	TypeAnnotation     *Identifier `json:"typeAnnotation,omitempty"`
-	Initializer        Node        `json:"initializer,omitempty"`
-	AccessModifier     string      `json:"accessModifier,omitempty"`
-	Readonly           bool        `json:"isReadonly,omitempty"`
-	Static             bool        `json:"isStatic,omitempty"`
-	Abstract           bool        `json:"abstract,omitempty"`
-	Declared           bool        `json:"declared,omitempty"`
+	Comments           []lexer.Comment `json:"-"`
+	AutoAccessor       bool            `json:"autoAccessor,omitempty"`
+	ComputedKey        Node            `json:"computedKey,omitempty"`
+	Computed           bool            `json:"-"`
+	Name               *Identifier     `json:"name"`
+	DeclarationKind    string          `json:"declarationKind,omitempty"`
+	Override           bool            `json:"override,omitempty"`
+	Optional           bool            `json:"optional,omitempty"`
+	DefiniteAssignment bool            `json:"definiteAssignment,omitempty"`
+	Unchecked          bool            `json:"uncheckedInitialization,omitempty"`
+	TypeAnnotation     *Identifier     `json:"typeAnnotation,omitempty"`
+	Initializer        Node            `json:"initializer,omitempty"`
+	AccessModifier     string          `json:"accessModifier,omitempty"`
+	Readonly           bool            `json:"isReadonly,omitempty"`
+	Static             bool            `json:"isStatic,omitempty"`
+	Abstract           bool            `json:"abstract,omitempty"`
+	Declared           bool            `json:"declared,omitempty"`
 }
 
 type Method struct {
@@ -322,6 +324,7 @@ func (p *parser) declarationKind() string {
 func (p *parser) primaryParameters() []*PrimaryParameter {
 	parameters := make([]*PrimaryParameter, 0)
 	for !p.take(")") {
+		comments := p.peek().Comments()
 		annotations := p.annotationApplications()
 		for _, annotation := range annotations {
 			switch annotation.Name.Name {
@@ -346,7 +349,7 @@ func (p *parser) primaryParameters() []*PrimaryParameter {
 		if len(annotations) > 0 {
 			base.AnnotationMetadata = &AnnotationMetadata{Annotations: annotations}
 		}
-		parameters = append(parameters, &PrimaryParameter{base,
+		parameters = append(parameters, &PrimaryParameter{base, comments,
 			annotation, value, kind, name, modifiers.access, modifiers.readonly})
 		if !p.take(",") {
 			p.expect(")")
@@ -443,7 +446,7 @@ func (p *parser) classMembers(declared bool) []Node {
 		body := p.callableBody()
 		return []Node{&Method{
 			Base: p.location(ClassMethodMember, start), Name: name, Parameters: []*Parameter{}, ReturnType: annotation,
-			Body: body, Accessor: "get", Override: modifiers.override, AccessModifier: modifiers.access,
+			Body: body, Accessor: "get", Comments: comments, Override: modifiers.override, AccessModifier: modifiers.access,
 			Static: modifiers.static, Abstract: modifiers.abstract,
 		}}
 	}
@@ -453,6 +456,7 @@ func (p *parser) classMembers(declared bool) []Node {
 		setters := make([]Node, 0, len(accessors))
 		for _, method := range accessors {
 			method.Override, method.AccessModifier = modifiers.override, modifiers.access
+			method.Comments = comments
 			method.Readonly, method.Static, method.Abstract = modifiers.readonly, modifiers.static, modifiers.abstract
 			if method.Accessor == "get" {
 				getters = append(getters, method)
@@ -467,8 +471,8 @@ func (p *parser) classMembers(declared bool) []Node {
 		value = p.expression(1)
 	}
 	field := &Field{
-		AutoAccessor: autoAccessor,
-		Base:         p.location(ClassFieldMember, start), Name: name, DeclarationKind: kind, Computed: key != nil, ComputedKey: key,
+		AutoAccessor: autoAccessor, Comments: comments,
+		Base: p.location(ClassFieldMember, start), Name: name, DeclarationKind: kind, Computed: key != nil, ComputedKey: key,
 		Override: modifiers.override, Optional: optional, DefiniteAssignment: definite, Unchecked: unchecked,
 		TypeAnnotation: annotation, Initializer: value, AccessModifier: modifiers.access,
 		Readonly: modifiers.readonly || kind == "val", Static: modifiers.static,

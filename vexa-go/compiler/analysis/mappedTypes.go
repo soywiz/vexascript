@@ -154,7 +154,7 @@ func interfaceShape(declaration *syntax.Interface, origin *scope, seen map[alias
 			}) {
 			continue
 		}
-		if field, declared := interfaceField(child, origin); declared {
+		if field, declared := interfaceField(child, declaration, origin); declared {
 			if strings.HasPrefix(field.name, "[") {
 				if mode != recordWithStringIndex {
 					return nil, false

@@ -169,7 +169,7 @@ export class Analysis {
   readonly recordCompletionMembers?: (type: AnalysisType) => ReturnType<typeof recordCompletionMembers>;
   private readonly contextualObjectLiteralProperties: ReadonlyMap<ObjectLiteral, ReadonlyMap<string, AnalysisType>>;
   private readonly contextualObjectLiteralPropertyOwnerTypeNames: ReadonlyMap<ObjectLiteral, ReadonlyMap<string, string>>;
-  private readonly selectedCallResolutions: SelectedCallResolution[];
+  private readonly selectedCallResolutions: ReadonlyMap<Node, SelectedCallResolution>;
   private readonly receiverLambdas: ReadonlyMap<Node, ReceiverLambdaInfo>;
   private readonly extensionMethodsByReceiver: ReadonlyMap<string, ReadonlyMap<string, AnalysisType>>;
   private readonly autoAwaitExpressions: Set<Node>;
@@ -252,7 +252,7 @@ export class Analysis {
       this.expressionTypes = new Map();
       this.contextualObjectLiteralProperties = new Map();
       this.contextualObjectLiteralPropertyOwnerTypeNames = new Map();
-      this.selectedCallResolutions = [];
+      this.selectedCallResolutions = new Map();
       this.receiverLambdas = new Map();
       this.extensionMethodsByReceiver = new Map();
       this.autoAwaitExpressions = new Set();
@@ -396,8 +396,12 @@ export class Analysis {
     return unusedImports(this.program, this, this.importedSymbols);
   }
 
+  getSelectedCallResolution(callee: Node): SelectedCallResolution | undefined {
+    return this.selectedCallResolutions.get(callee);
+  }
+
   getSelectedCallResolutionAt(line: number, character: number): SelectedCallResolution | null {
-    for (const resolution of this.selectedCallResolutions) {
+    for (const resolution of this.selectedCallResolutions.values()) {
       const range = this.nodeToRange(resolution.callee);
       if (range && this.rangeContains(range, line, character)) {
         return resolution;
@@ -463,7 +467,7 @@ export class Analysis {
 
   getResolvedCallTypes(): ReadonlyMap<Node, AnalysisType> {
     const result = new Map<Node, AnalysisType>();
-    for (const resolution of this.selectedCallResolutions) {
+    for (const resolution of this.selectedCallResolutions.values()) {
       result.set(resolution.call, resolution.resolvedOverload);
     }
     return result;

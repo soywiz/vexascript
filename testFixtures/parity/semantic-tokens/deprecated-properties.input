@@ -1,0 +1,23 @@
+declare class Options {
+  /** @deprecated Replaced */
+  legacy: string
+  /** Mentions @deprecated in prose. */
+  modern(): void
+}
+class Point(
+  /// @deprecated Use width
+  val x: number
+)
+declare interface Config {
+  /** @deprecated Use value */
+  legacy: number
+}
+declare function config(): Config
+class Current {
+  val legacy: string => "ok"
+}
+val first = Options().legacy
+Options().modern()
+val second = Point(0).x
+val third = config().legacy
+val fourth = Current().legacy

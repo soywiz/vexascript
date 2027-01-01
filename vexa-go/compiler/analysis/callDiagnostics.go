@@ -89,7 +89,7 @@ func (r *Result) validateLocalCall(call *syntax.Call, caller *scope, objectArgum
 		case *syntax.Method:
 			if member.scope.filePath() != "" && !member.scope.isPackageDependency() {
 				origin = member.scope
-				signature = genericSignatureOf(r.projectedOverload(call, method, member, caller))
+				signature = genericSignatureOf(method)
 			}
 		default:
 			if selection, ok := call.Callee.(*syntax.Member); ok {

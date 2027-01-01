@@ -139,7 +139,7 @@ export async function resolveMemberHoverAcrossFiles(
       inferredMemberTypeLabel = inferredMemberTypeLabel.slice(0, -1) + " | undefined";
     }
   }
-  const selectedCall = context.session.analysis.getSelectedCallResolutionAt(context.line, context.character);
+  const selectedCall = context.session.analysis.getSelectedCallResolution(memberExpression);
   if (selectedCall) {
     inferredMemberTypeLabel = instantiatedCallTypeLabel(formatCallType(selectedCall.resolvedOverload));
   }
@@ -226,7 +226,7 @@ export async function resolveMemberHoverAcrossFiles(
     inferredMemberTypeLabel !== null
     && inferredMemberTypeLabel !== "unknown"
     && (
-      selectedCall !== null
+      selectedCall !== undefined
       || property?.field.optional
       || referencesUnsubstitutedTypeParameter(resolvedTypeLabel, primaryResolution.declaration)
       || referencesUnsubstitutedTypeParameter(fallbackTypeLabel, secondary ?? null)
@@ -234,7 +234,8 @@ export async function resolveMemberHoverAcrossFiles(
   const typeLabel = shouldPreferInferredType
     ? inferredMemberTypeLabel!
     : resolvedTypeLabel ?? fallbackTypeLabel ?? structuralMember?.typeLabel ?? inferredMemberTypeLabel!;
-  const documentation = methodDocumentation ?? resolvedMember?.documentation;
+  // An undocumented overload must not borrow a sibling's documentation.
+  const documentation = selectedMethod ? methodDocumentation : resolvedMember?.documentation;
   return {
     contents: createTypedHoverContents(memberName, typeLabel, documentation),
     ...(memberRange ? { range: memberRange } : {})

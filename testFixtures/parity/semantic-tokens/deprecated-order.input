@@ -1,0 +1,9 @@
+declare class Chart {
+  render(x: string): void
+  /** @deprecated Use a label */
+  render(x: number): void
+}
+val chart = Chart()
+chart.render(1)
+chart.render("label")
+chart.render(2)

@@ -1,0 +1,10 @@
+declare interface Chart {
+  render(x: number): number
+  render(x: string): string
+}
+declare function make(): Chart
+val render = make().render
+val text: string = render("label")
+val size: number = render(123)
+val bad: number = render("label")
+val wrong: string = render(123)

@@ -166,7 +166,7 @@ export interface CheckedAnalysis {
   contextualObjectLiteralProperties: ReadonlyMap<ObjectLiteral, ReadonlyMap<string, AnalysisType>>;
   /** Declaration owners resolved by the checker for existing contextual object keys. */
   contextualObjectLiteralPropertyOwnerTypeNames: ReadonlyMap<ObjectLiteral, ReadonlyMap<string, string>>;
-  selectedCallResolutions: SelectedCallResolution[];
+  selectedCallResolutions: ReadonlyMap<Node, SelectedCallResolution>;
   receiverLambdas: ReadonlyMap<Node, ReceiverLambdaInfo>;
   extensionMethodsByReceiver: ReadonlyMap<string, ReadonlyMap<string, AnalysisType>>;
   // Expressions that receive an implicit `await` because they evaluate to a Promise inside a

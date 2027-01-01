@@ -14,7 +14,11 @@ func (r *Result) MemberDeclaration(member *syntax.Member) syntax.Node {
 		if binding := r.Bindings[name]; binding != nil {
 			return binding.Declaration
 		}
-		return r.typeMembers[member].method
+		resolved := r.typeMembers[member]
+		if resolved.method != nil {
+			return resolved.method
+		}
+		return resolved.declaration
 	}
 	return nil
 }

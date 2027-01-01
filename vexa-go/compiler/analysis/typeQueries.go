@@ -160,7 +160,8 @@ type projectedUnion struct {
 func sharedMethod(branches []typeMember) bool {
 	first := branches[0]
 	method, ok := first.method.(*syntax.Method)
-	if !ok || first.methodOwner == nil {
+	owner, class := first.methodOwner.(*syntax.Class)
+	if !ok || !class || owner == nil {
 		return false
 	}
 	for _, branch := range branches[1:] {
@@ -168,7 +169,7 @@ func sharedMethod(branches []typeMember) bool {
 			return false
 		}
 	}
-	if len(first.methodOwner.TypeParameters) == 0 {
+	if len(owner.TypeParameters) == 0 {
 		return true
 	}
 	shared := true
@@ -326,11 +327,30 @@ func (r *Result) MemberSource(node *syntax.Member) (string, syntax.Node) {
 	return r.typeMembers[node].source()
 }
 
+// Keep the declaration for documentation and use its name for navigation.
+func (member typeMember) sourceName() syntax.Node {
+	switch node := member.declaration.(type) {
+	case *syntax.InterfaceProperty:
+		return node.Name
+	case *syntax.InterfaceMethod:
+		return node.Name
+	case *syntax.Field:
+		return node.Name
+	case *syntax.PrimaryParameter:
+		return node.Name
+	case *syntax.Parameter:
+		return node.Name
+	case *syntax.Method:
+		return node.Name
+	}
+	return member.declaration
+}
+
 func (member typeMember) source() (string, syntax.Node) {
 	if member.declarationPath != "" {
-		return member.declarationPath, member.declaration
+		return member.declarationPath, member.sourceName()
 	}
-	return member.scope.filePath(), member.declaration
+	return member.scope.filePath(), member.sourceName()
 }
 
 func (member typeMember) at(index string, seen map[aliasReference]bool) (typeMember, bool) {
@@ -500,7 +520,7 @@ func (member typeMember) at(index string, seen map[aliasReference]bool) (typeMem
 func (alias typeAlias) interfaceMember(index string, origin *scope, seen map[aliasReference]bool) (typeMember, bool) {
 	name := propertyKey(index)
 	for _, child := range alias.object.Members {
-		if field, declared := interfaceField(child, origin); declared && propertyKey(field.name) == name {
+		if field, declared := interfaceField(child, alias.object, origin); declared && propertyKey(field.name) == name {
 			return field.readType(), true
 		}
 	}
@@ -512,17 +532,17 @@ func (alias typeAlias) interfaceMember(index string, origin *scope, seen map[ali
 	return typeMember{}, false
 }
 
-func interfaceField(child syntax.Node, origin *scope) (typeField, bool) {
+func interfaceField(child syntax.Node, owner *syntax.Interface, origin *scope) (typeField, bool) {
 	origin = origin.ambientDeclarationScope(child)
 	switch property := child.(type) {
 	case *syntax.InterfaceProperty:
 		return typeField{
 			name: property.Name.Name, optional: property.Optional,
-			member: typeMember{declaration: property.Name, name: property.TypeAnnotation.Name, scope: origin},
+			member: typeMember{declaration: property, name: property.TypeAnnotation.Name, scope: origin},
 		}, true
 	case *syntax.InterfaceMethod:
 		if !property.Computed {
-			member := typeMember{declaration: property.Name, scope: origin}
+			member := typeMember{declaration: property, scope: origin}
 			switch property.Accessor {
 			case "get":
 				member.name = typeName(property.ReturnType, "unknown")
@@ -532,7 +552,7 @@ func interfaceField(child syntax.Node, origin *scope) (typeField, bool) {
 					member.name = typeName(property.Parameters[0].TypeAnnotation, "unknown")
 				}
 			default:
-				member.name, member.method = "function", property
+				member.name, member.method, member.methodOwner = "function", property, owner
 			}
 			return typeField{name: property.Name.Name, optional: property.Optional, member: member}, true
 		}

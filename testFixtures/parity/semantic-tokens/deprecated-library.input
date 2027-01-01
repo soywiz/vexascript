@@ -1,0 +1,4 @@
+import { Chart } from "charts"
+val chart = Chart()
+chart.render(1)
+chart.render("label")

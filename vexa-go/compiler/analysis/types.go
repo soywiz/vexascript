@@ -13,7 +13,7 @@ type typeMember struct {
 	name            string
 	scope           *scope
 	method          syntax.Node
-	methodOwner     *syntax.Class
+	methodOwner     syntax.Node
 	shape           *typeShape
 	instance        *scope
 	displayName     string

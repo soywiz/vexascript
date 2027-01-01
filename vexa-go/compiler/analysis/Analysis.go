@@ -127,6 +127,15 @@ func declaration(statement syntax.Node) syntax.Node {
 	return statement
 }
 
+// The use-site binding stores class methods. Projected types, including
+// interface methods, carry the same declaration directly on the callee.
+func (r *Result) getSelectedCallResolution(callee syntax.Node) (typeMember, *Binding) {
+	if binding := r.Bindings[calleeIdentifier(callee)]; binding != nil && binding.overloaded && binding.methodOwner != nil {
+		return typeMember{method: binding.Declaration, methodOwner: binding.methodOwner, scope: binding.declaredIn}, binding
+	}
+	return r.typeMembers[callee], nil
+}
+
 // ImportedClass returns the bound class declaration for a local import name.
 func (r *Result) ImportedClass(name string) *syntax.Class {
 	if info := r.imports[name].classInfo; info != nil {

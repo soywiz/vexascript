@@ -557,6 +557,15 @@ func (r *Result) invocationSignatureForCall(call *syntax.Call, caller *scope) (g
 }
 
 func (r *Result) callSignature(node syntax.Node, s *scope) (genericSignature, *scope) {
+	// A method stored in a variable keeps its overloads even though the
+	// variable's own declaration has no call signature.
+	if member := r.typeMembers[node]; member.method != nil {
+		signature := genericSignatureOf(member.method)
+		if access, ok := node.(*syntax.Member); ok {
+			signature.receiver = r.expressionType(access.Object, s)
+		}
+		return signature, member.scope
+	}
 	var name *syntax.Identifier
 	switch node := node.(type) {
 	case *syntax.Identifier:
@@ -564,11 +573,6 @@ func (r *Result) callSignature(node syntax.Node, s *scope) (genericSignature, *s
 	case *syntax.Member:
 		if !node.Computed {
 			name, _ = node.Property.(*syntax.Identifier)
-			if member := r.typeMembers[node]; member.method != nil {
-				signature := genericSignatureOf(member.method)
-				signature.receiver = r.expressionType(node.Object, s)
-				return signature, member.scope
-			}
 			if signature, origin := r.promiseMethodSignature(node, s); origin != nil {
 				return signature, origin
 			}

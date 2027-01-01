@@ -19,19 +19,31 @@ type InvocationSignature struct {
 }
 
 func (r *Result) InvocationSignatures(call *syntax.Call) []InvocationSignature {
-	if binding, method := r.overloadedReceiver(call.Callee); method != nil {
+	if member, _ := r.getSelectedCallResolution(call.Callee); member.methodOwner != nil {
 		var candidates []InvocationSignature
-		for overload := range classOverloads(binding.methodOwner, method) {
-			signature := invocationSignature(method.Name.Name, genericSignatureOf(overload), binding.declaredIn, overload.Comments)
+		for overload := range member.overloads() {
+			var name string
+			var comments []lexer.Comment
+			switch method := overload.(type) {
+			case *syntax.Method:
+				name, comments = method.Name.Name, method.Comments
+			case *syntax.InterfaceMethod:
+				name, comments = method.Name.Name, method.Comments
+			}
+			signature := invocationSignature(name, genericSignatureOf(overload), member.scope, comments)
 			if signature.ReturnType == "this" {
-				if receiver := r.lexicalScope(call.Range.Start.Offset).lookup("this"); receiver != nil {
+				if access, ok := call.Callee.(*syntax.Member); ok {
+					signature.ReturnType, _ = typeReference(r.TextualType(access.Object))
+				} else if receiver := r.lexicalScope(call.Range.Start.Offset).lookup("this"); receiver != nil {
 					signature.ReturnType = receiver.Type
 				}
 			}
-			signature.Selected = overload == method
+			signature.Selected = overload == member.method
 			candidates = append(candidates, signature)
 		}
-		return candidates
+		if len(candidates) > 1 {
+			return candidates
+		}
 	}
 	if signature := r.ReceiverInvocation(call.Callee); signature != nil {
 		return []InvocationSignature{*signature}

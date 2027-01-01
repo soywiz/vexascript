@@ -451,8 +451,8 @@ func (r *Result) bindExtensionClassMembers(local *scope, receiver string) {
 			continue
 		}
 		member := field.readType()
-		id, _ := member.declaration.(*syntax.Identifier)
-		binding := &Binding{Name: id, Type: member.name, Kind: "extensionMember", Declaration: member.declaration, declaredIn: member.scope, member: member}
+		id, _ := member.sourceName().(*syntax.Identifier)
+		binding := &Binding{Name: id, Type: member.name, Kind: "extensionMember", Declaration: id, declaredIn: member.scope, member: member}
 		if method, ok := member.method.(*syntax.InterfaceMethod); ok {
 			binding.Declaration = method
 			binding.Type = typeName(method.ReturnType, "void")

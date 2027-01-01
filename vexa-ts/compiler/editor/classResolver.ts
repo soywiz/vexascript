@@ -144,12 +144,8 @@ export interface ResolveClassMemberContext {
   accessKind?: ClassMemberAccessKind;
 }
 
-interface ResolutionContext {
-  ast: Program;
-  options: ClassResolverOptions;
-  analysis?: Analysis;
+export interface ResolutionContext extends ResolveClassMemberContext {
   cache: ClassResolverCache;
-  accessKind?: ClassMemberAccessKind;
 }
 
 function createResolutionContext(context: ResolveClassMemberContext): ResolutionContext {
@@ -2113,7 +2109,7 @@ export async function resolveCallableSignatures(
       classResolution.classStatement, memberName, objectTypeName ?? undefined, memberContext
     );
     if (memberResolution?.kind === "method" && memberResolution.signature) {
-      return [memberResolution.signature];
+      return memberResolution.overloads ?? [memberResolution.signature];
     }
   }
 

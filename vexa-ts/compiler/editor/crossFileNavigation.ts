@@ -1,5 +1,6 @@
 import { FunctionType, ObjectType, UnionType, IntersectionType, isUnknownType } from "../analysis/types";
 import { Identifier, MemberExpression } from "compiler/syntax/ast";
+import { unwrapExportedDeclaration } from "compiler/syntax/traversal";
 import { bindingNameText } from "compiler/syntax/bindingPatterns";
 import { type AnalysisType } from "compiler/analysis/types";
 import type { Hover, Location } from "vscode-languageserver/node.js";
@@ -38,7 +39,7 @@ import { findAmbientNamespaceLocation } from "./crossFileContext";
 import { candidateCharacters, createDefinitionLocation, createHover, createTypedHoverContents, createTypescriptHoverContents } from "./navigation";
 import { extname } from "compiler/utils/path";
 import { resolveImportTargetFilePath } from "compiler/modulegraph/moduleResolution";
-import { readDocumentationInfoFromParameterLike } from "./documentation";
+import { readDocumentationInfoFromNamedNode } from "./documentation";
 import { resolveBaseConstructorCall, resolveConstructorCall, resolveNamedArgumentParameter } from "./callNavigation";
 import {
   resolveBaseMethodOverrides,
@@ -222,6 +223,21 @@ async function resolveJsonMemberDefinition(
     : null;
 }
 
+// Use the checked callee before walking the hierarchy by name.
+function selectedMethodDefinition(context: ResolveContext, member: MemberExpression): Location | null {
+  const { analysis, ast, externalDeclarationLocations } = context.session;
+  const method = analysis?.getSelectedCallResolution(member)?.overload.methodOrigin;
+  if (!method) return null;
+  const range = nodeRange(method.declaration.name);
+  if (!range) return null;
+  const external = externalDeclarationLocations?.get(method.owner);
+  if (external) return { uri: pathToUri(external.filePath), range };
+  if (ast?.body.some(statement => unwrapExportedDeclaration(statement) === method.owner)) {
+    return { uri: context.uri, range };
+  }
+  return null;
+}
+
 async function resolveMemberDefinitionAcrossFiles(context: ResolveContext): Promise<Location | null> {
   if (!context.session.ast || !context.session.analysis) {
     return null;
@@ -298,6 +314,9 @@ async function resolveMemberDefinitionAcrossFiles(context: ResolveContext): Prom
     const range = inlineFieldRange(context, memberExpression);
     if (range) return { uri: context.uri, range };
   }
+
+  const selected = selectedMethodDefinition(context, memberExpression);
+  if (selected) return selected;
 
   const declaredMemberDefinition = await resolveDeclaredMemberDefinitionAcrossFiles(
     context,
@@ -578,7 +597,7 @@ export async function resolveHoverWithLocalFallback(context: ResolveContext): Pr
       resolveDefinitionWithLocalFallback
     );
     if (namedArgument) {
-      const documentation = readDocumentationInfoFromParameterLike(namedArgument.declaration)?.text;
+      const documentation = readDocumentationInfoFromNamedNode(namedArgument.declaration)?.text;
       return {
         contents: createTypedHoverContents(
           `parameter ${bindingNameText(namedArgument.declaration.name)}`,

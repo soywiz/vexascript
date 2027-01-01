@@ -159,7 +159,7 @@ describe("layering", () => {
       "ambientDisplay", "assignVariableFixes", "classResolverMemberShapes", "classResolverTypeNames",
       "completionContext", "crossFileAmbientNavigation", "crossFileImplicitReceiver",
       "crossFileMemberDefinitionSources", "crossFileTypeDiagnostics",
-      "declarationResolver", "deprecatedDiagnostics", "importedDeclarations",
+      "declarationResolver", "importedDeclarations",
       "importedMemberCompletion", "memberCompletionAnalyzedReceiver", "memberCompletionBindingTypes",
       "memberCompletionObjectMembers", "memberCompletionPathTypes", "memberCompletionTargetPaths",
       "memberCompletionTypeMembers", "memberCompletionTypeNames", "memberDiagnostics",

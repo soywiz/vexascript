@@ -200,7 +200,7 @@ func (instance typeMember) projectClassMember(declaration syntax.Node, owner *sy
 		if annotation == nil && node.Initializer != nil {
 			if info := origin.classInfo(owner); info != nil {
 				if binding := info.Members[name.Name]; binding != nil && binding.Declaration == node {
-					return typeMember{name: binding.Type, scope: origin, declaration: name, declarationPath: origin.filePath()}, true
+					return typeMember{name: binding.Type, scope: origin, declaration: declaration, declarationPath: origin.filePath()}, true
 				}
 			}
 		}
@@ -222,7 +222,7 @@ func (instance typeMember) projectClassMember(declaration syntax.Node, owner *sy
 				}
 			}
 		default:
-			return typeMember{name: "function", scope: origin, method: node, methodOwner: owner, declaration: name}, true
+			return typeMember{name: "function", scope: origin, method: node, methodOwner: owner, declaration: declaration}, true
 		}
 	}
 	if name == nil || annotation == nil {
@@ -235,7 +235,7 @@ func (instance typeMember) projectClassMember(declaration syntax.Node, owner *sy
 	seen[key] = true
 	defer delete(seen, key)
 	member := origin.scopedArgument(annotation.Name, seen)
-	member.declaration = name
+	member.declaration = declaration
 	member.declarationPath = origin.filePath()
 	member.displayName = displayName
 	field, fieldMember := declaration.(*syntax.Field)

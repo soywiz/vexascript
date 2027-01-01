@@ -112,6 +112,7 @@ func (w Workspace) localHover(d *Document, p Position) *Hover {
 		documentation = readDocumentation(node.Comments)
 	case *syntax.PrimaryParameter:
 		text = binding.Name.Name + ": " + valueType
+		documentation = readDocumentationFromNamedNode(node)
 	default:
 		text = name + ": " + binding.HoverType(valueType)
 		if class, ok := node.(*syntax.Class); ok {

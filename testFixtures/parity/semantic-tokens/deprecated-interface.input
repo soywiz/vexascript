@@ -1,0 +1,10 @@
+declare interface Chart {
+  /** @deprecated Use a label */
+  render(x: number): void
+  render(x: string): void
+}
+declare function make(): Chart
+val chart = make()
+chart.render(1)
+chart.render("label")
+chart.render(2)

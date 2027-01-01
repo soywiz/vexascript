@@ -11,7 +11,7 @@ import {
   Program,
   Statement
 } from "compiler/syntax/ast";
-import { TokenCommentKind } from "compiler/lexer/tokenizer";
+import { type TokenComment, TokenCommentKind } from "compiler/lexer/tokenizer";
 import { nodeBuiltinSpecifierCandidates } from "compiler/modulegraph/nodeBuiltins";
 
 export interface DocumentationInfo {
@@ -37,8 +37,11 @@ export function readDocumentationFromIdentifier(identifier: Identifier): string 
   return readDocumentationInfoFromIdentifier(identifier)?.text;
 }
 
-export function readDocumentationInfoFromIdentifier(identifier: Identifier): DocumentationInfo | undefined {
-  const comments = identifier.firstToken?.leadingComments;
+function readDocumentationInfoFromIdentifier(identifier: Identifier): DocumentationInfo | undefined {
+  return documentationInfoFromText(readDocumentation(identifier.firstToken?.leadingComments));
+}
+
+function readDocumentation(comments: TokenComment[] | undefined): string | undefined {
   if (!comments || comments.length === 0) {
     return undefined;
   }
@@ -58,7 +61,7 @@ export function readDocumentationInfoFromIdentifier(identifier: Identifier): Doc
 
   const normalizedLineDocumentation = lineDocumentation.join("\n").trim();
   if (normalizedLineDocumentation.length > 0) {
-    return documentationInfoFromText(normalizedLineDocumentation);
+    return normalizedLineDocumentation;
   }
 
   for (let index = comments.length - 1; index >= 0; index -= 1) {
@@ -75,7 +78,7 @@ export function readDocumentationInfoFromIdentifier(identifier: Identifier): Doc
       .map((line) => line.replace(/^\s*\*\s?/, "").trimEnd());
     const normalized = lines.join("\n").trim();
     if (normalized.length > 0) {
-      return documentationInfoFromText(normalized);
+      return normalized;
     }
   }
 
@@ -84,7 +87,7 @@ export function readDocumentationInfoFromIdentifier(identifier: Identifier): Doc
 
 type NamedDocumentationNode = {
   firstToken?: Identifier["firstToken"];
-  name?: Identifier;
+  name?: FunctionParameter["name"];
 };
 
 export function readDocumentationFromNamedNode(node: NamedDocumentationNode): string | undefined {
@@ -92,41 +95,11 @@ export function readDocumentationFromNamedNode(node: NamedDocumentationNode): st
 }
 
 export function readDocumentationInfoFromNamedNode(node: NamedDocumentationNode): DocumentationInfo | undefined {
-  return readDocumentationInfoFromNodeFirstToken(node) ?? (node.name ? readDocumentationInfoFromIdentifier(node.name) : undefined);
-}
-
-export function readDocumentationFromFunctionParameter(parameter: FunctionParameter): string | undefined {
-  return readDocumentationInfoFromFunctionParameter(parameter)?.text;
-}
-
-export function readDocumentationInfoFromFunctionParameter(parameter: FunctionParameter): DocumentationInfo | undefined {
-  if (parameter.name instanceof Identifier) {
-    return readDocumentationInfoFromNamedNode({
-      firstToken: parameter.firstToken,
-      name: parameter.name
-    });
-  }
-  return readDocumentationInfoFromNodeFirstToken(parameter);
-}
-
-export function readDocumentationFromParameterLike(parameter: {
-  firstToken?: Identifier["firstToken"];
-  name: FunctionParameter["name"] | Identifier;
-}): string | undefined {
-  return readDocumentationInfoFromParameterLike(parameter)?.text;
-}
-
-export function readDocumentationInfoFromParameterLike(parameter: {
-  firstToken?: Identifier["firstToken"];
-  name: FunctionParameter["name"] | Identifier;
-}): DocumentationInfo | undefined {
-  if (parameter.name instanceof Identifier) {
-    return readDocumentationInfoFromNamedNode({
-      firstToken: parameter.firstToken,
-      name: parameter.name
-    });
-  }
-  return readDocumentationInfoFromNodeFirstToken(parameter);
+  const comments = node.firstToken?.leadingComments;
+  const text = readDocumentation(comments) ?? (node.name instanceof Identifier && node.name.firstToken !== node.firstToken
+    ? readDocumentation(node.name.firstToken?.leadingComments)
+    : undefined);
+  return documentationInfoFromText(text);
 }
 
 export function identifiersMatch(left: Identifier, right: Identifier): boolean {
@@ -153,47 +126,18 @@ export function identifiersMatch(left: Identifier, right: Identifier): boolean {
   return true;
 }
 
-function readDocumentationInfoFromNodeFirstToken(node: { firstToken?: Identifier["firstToken"] }): DocumentationInfo | undefined {
-  const firstToken = node.firstToken;
-  if (!firstToken) {
-    return undefined;
-  }
-  const identifier = new Identifier("");
-  identifier.firstToken = firstToken;
-  if (node.firstToken) identifier.lastToken = node.firstToken;
-  return readDocumentationInfoFromIdentifier(identifier);
-}
-
 function readDocumentationInfoFromStatement(
   statement: Statement,
   identifier: Identifier
 ): DocumentationInfo | undefined {
-  if (statement instanceof FunctionStatement && identifiersMatch((statement as FunctionStatement).name, identifier)) {
-    return readDocumentationInfoFromNodeFirstToken(statement) ?? readDocumentationInfoFromIdentifier((statement as FunctionStatement).name);
-  }
-
-  if (statement instanceof ClassStatement) {
-    const classStatement = statement as ClassStatement;
-    if (identifiersMatch(classStatement.name, identifier)) {
-      return readDocumentationInfoFromNodeFirstToken(classStatement) ?? readDocumentationInfoFromIdentifier(classStatement.name);
-    }
-    for (const member of classStatement.members) {
-      if (identifiersMatch(member.name, identifier)) {
-        return readDocumentationInfoFromNodeFirstToken(member) ?? readDocumentationInfoFromIdentifier(member.name);
+  if (statement instanceof FunctionStatement || statement instanceof ClassStatement || statement instanceof InterfaceStatement) {
+    if (identifiersMatch(statement.name, identifier)) return readDocumentationInfoFromNamedNode(statement);
+    if (!(statement instanceof FunctionStatement)) {
+      for (const member of statement.members) {
+        if (identifiersMatch(member.name, identifier)) return readDocumentationInfoFromNamedNode(member);
       }
     }
-  }
-
-  if (statement instanceof InterfaceStatement) {
-    const interfaceStatement = statement as InterfaceStatement;
-    if (identifiersMatch(interfaceStatement.name, identifier)) {
-      return readDocumentationInfoFromNodeFirstToken(interfaceStatement) ?? readDocumentationInfoFromIdentifier(interfaceStatement.name);
-    }
-    for (const member of interfaceStatement.members) {
-      if (identifiersMatch(member.name, identifier)) {
-        return readDocumentationInfoFromNodeFirstToken(member) ?? readDocumentationInfoFromIdentifier(member.name);
-      }
-    }
+    return undefined;
   }
 
   if (statement instanceof NamespaceStatement) {
@@ -210,34 +154,13 @@ function readDocumentationInfoFromStatement(
     return readDocumentationInfoFromStatement(namespaceStatement.body, identifier);
   }
 
-  if (statement instanceof ExportStatement) {
-    const exported = statement as ExportStatement;
-    if (exported.declaration) {
-      const declarationDocumentation = readDocumentationInfoFromStatement(exported.declaration, identifier);
-      if (declarationDocumentation) {
-        return declarationDocumentation;
-      }
-
-      if (exported.declaration instanceof FunctionStatement) {
-        const functionStatement = exported.declaration as FunctionStatement;
-        if (identifiersMatch(functionStatement.name, identifier)) {
-          return readDocumentationInfoFromNodeFirstToken(exported);
-        }
-      }
-
-      if (exported.declaration instanceof ClassStatement) {
-        const classStatement = exported.declaration as ClassStatement;
-        if (identifiersMatch(classStatement.name, identifier)) {
-          return readDocumentationInfoFromNodeFirstToken(exported);
-        }
-      }
-
-      if (exported.declaration instanceof InterfaceStatement) {
-        const interfaceStatement = exported.declaration as InterfaceStatement;
-        if (identifiersMatch(interfaceStatement.name, identifier)) {
-          return readDocumentationInfoFromNodeFirstToken(exported);
-        }
-      }
+  if (statement instanceof ExportStatement && statement.declaration) {
+    const declaration = statement.declaration;
+    const docs = readDocumentationInfoFromStatement(declaration, identifier);
+    if (docs) return docs;
+    if ((declaration instanceof FunctionStatement || declaration instanceof ClassStatement || declaration instanceof InterfaceStatement)
+        && identifiersMatch(declaration.name, identifier)) {
+      return readDocumentationInfoFromNamedNode(statement);
     }
   }
 

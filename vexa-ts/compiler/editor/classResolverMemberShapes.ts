@@ -4,7 +4,7 @@ import { bindingNameText } from "compiler/syntax/bindingPatterns";
 
 import type { Analysis } from "compiler/analysis/Analysis";
 import { substituteTypeNameText } from "compiler/analysis/typeNames";
-import { readDocumentationInfoFromNamedNode, readDocumentationInfoFromParameterLike } from "./documentation";
+import { readDocumentationInfoFromNamedNode } from "./documentation";
 import { formatFunctionTypeLabel } from "./functionTypeDisplay";
 import { typeNameFromAnalysisType } from "./classResolverTypeNames";
 import type {
@@ -90,7 +90,7 @@ export function resolveClassOwnMember(
         continue;
       }
       const typeName = substituteTypeNameText(parameter.typeAnnotation?.name ?? "unknown", substitutions);
-      const documentation = readDocumentationInfoFromParameterLike(parameter);
+      const documentation = readDocumentationInfoFromNamedNode(parameter);
       const result: ResolvedClassMember = {
         className: classStatement.name.name,
         memberName,
@@ -164,7 +164,7 @@ export function resolveClassOwnMember(
     }
 
     const resolved = resolvedMethod(classStatement.name.name, member, substitutions);
-    if (!classStatement.declared) return resolved.member;
+    if (!classStatement.declared && !member.missingBody) return resolved.member;
     if (!method) {
       method = resolved.member;
     } else {

@@ -44,7 +44,7 @@ func (r *Result) JSXElementDeclaration(tag string) JSXProperty {
 		if element := jsxElementType(field.member, make(map[string]bool)); element.Declaration != nil {
 			return element
 		}
-		identifier, _ := field.member.declaration.(*syntax.Identifier)
+		identifier, _ := field.member.sourceName().(*syntax.Identifier)
 		return JSXProperty{Name: tag, Type: field.member.name, Declaration: identifier, SourcePath: field.member.scope.filePath()}
 	}
 	return JSXProperty{}
@@ -180,7 +180,7 @@ func (r *Result) JSXAttributeDeclaration(element *syntax.JSX, name string) JSXPr
 	if element.Reference == nil {
 		if shape, known := r.jsxAttributeShape(element, nil); known {
 			if field, found := shape.field(name); found {
-				declaration, _ := field.member.declaration.(*syntax.Identifier)
+				declaration, _ := field.member.sourceName().(*syntax.Identifier)
 				label := field.member.boundName(make(map[typeMember]string))
 				if field.optional && !allowsMissingJSXProperty(field.member) {
 					label += " | undefined"

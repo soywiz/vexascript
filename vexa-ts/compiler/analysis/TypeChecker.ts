@@ -266,7 +266,7 @@ export class TypeChecker {
   readonly jsxIntrinsicElementInfoCache: Map<string, JsxIntrinsicElementInfo | null> = new Map();
   private readonly operatorResolutions: OperatorResolution[] = [];
   private readonly extensionPropertyResolutions: Map<MemberExpression, ExtensionPropertyResolution> = new Map();
-  private readonly selectedCallResolutions: SelectedCallResolution[] = [];
+  private readonly selectedCallResolutions = new Map<Node, SelectedCallResolution>();
   private readonly receiverLambdas: Map<Node, ReceiverLambdaInfo> = new Map();
   private readonly assertionCallEffects: WeakMap<CallExpression, { narrowings: Map<string, AnalysisType>; expressionNarrowings: Map<string, AnalysisType> }> = new WeakMap<CallExpression, { narrowings: Map<string, AnalysisType>; expressionNarrowings: Map<string, AnalysisType> }>();
   private readonly callTypePredicates = new WeakMap<CallExpression, { expression: Expr; type: AnalysisType }>();
@@ -787,7 +787,7 @@ export class TypeChecker {
       expressionTypes: this.expressionTypes,
       contextualObjectLiteralProperties: new Map(this.contextualObjectLiteralProperties),
       contextualObjectLiteralPropertyOwnerTypeNames: new Map(this.contextualObjectLiteralPropertyOwnerTypeNames),
-      selectedCallResolutions: [...this.selectedCallResolutions],
+      selectedCallResolutions: this.selectedCallResolutions,
       receiverLambdas: this.receiverLambdas,
       extensionMethodsByReceiver: this.extensionMethodsByReceiver,
       autoAwaitExpressions: this.autoAwaitExpressions,
@@ -3942,7 +3942,7 @@ export class TypeChecker {
               )
             : this.instantiateFunctionType(bestCallableType, explicitTypeArguments, finalInferenceArgumentTypes, expectedType);
           if (this.validateTypes && !this.diagnosticsOnly) {
-            this.selectedCallResolutions.push(new SelectedCallResolution(
+            this.selectedCallResolutions.set(call.callee, new SelectedCallResolution(
               call,
               call.callee,
               bestCallableType,
@@ -13334,7 +13334,7 @@ export class TypeChecker {
         addResolvedMemberType(
           members,
           methodMember.name.name,
-          this.specializeMethod(methodType, substitutions, methodMember, availableTypeParameterNames)
+          this.specializeMethod(methodType, substitutions, interfaceStatement, methodMember, availableTypeParameterNames)
         );
       }
     }
@@ -13530,7 +13530,7 @@ export class TypeChecker {
         addResolvedMemberType(
           members,
           methodMember.name.name,
-          this.specializeMethod(methodType, substitutions, methodMember, availableTypeParameterNames)
+          this.specializeMethod(methodType, substitutions, classStatement, methodMember, availableTypeParameterNames)
         );
       }
 
@@ -14442,6 +14442,7 @@ export class TypeChecker {
   private specializeMethod(
     method: FunctionType,
     substitutions: Map<string, AnalysisType>,
+    owner: ClassStatement | InterfaceStatement,
     declaration: ClassMethodMember | InterfaceMethodMember,
     typeParameters: readonly string[]
   ): AnalysisType {
@@ -14452,7 +14453,7 @@ export class TypeChecker {
     }
     const specialized = this.substituteTypeParameters(method, substitutions);
     if (specialized instanceof FunctionType) {
-      specialized.methodOrigin = { declaration, typeParameters };
+      specialized.methodOrigin = { owner, declaration, typeParameters };
     }
     return specialized;
   }

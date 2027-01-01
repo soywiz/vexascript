@@ -188,7 +188,7 @@ func matchesCallableArity(parameters []*syntax.Parameter, count int) bool {
 // Use the declaring class for both explicit and implicit receivers.
 func classOverloads(owner *syntax.Class, first *syntax.Method) iter.Seq[*syntax.Method] {
 	return func(yield func(*syntax.Method) bool) {
-		if owner == nil || !owner.Declared {
+		if owner == nil || !owner.Declared && !owner.TypeScript {
 			return
 		}
 		for _, sibling := range owner.Members {
@@ -202,26 +202,50 @@ func classOverloads(owner *syntax.Class, first *syntax.Method) iter.Seq[*syntax.
 	}
 }
 
-func (r *Result) projectedOverload(call *syntax.Call, first *syntax.Method, member typeMember, caller *scope) *syntax.Method {
-	for method := range classOverloads(member.methodOwner, first) {
-		if r.matchesAmbientOverload(call, method.TypeParameters, method.Parameters, caller, member.scope) {
-			return method
+func (member typeMember) overloads() iter.Seq[syntax.Node] {
+	return func(yield func(syntax.Node) bool) {
+		switch first := member.method.(type) {
+		case *syntax.Method:
+			owner, _ := member.methodOwner.(*syntax.Class)
+			for method := range classOverloads(owner, first) {
+				if !yield(method) {
+					return
+				}
+			}
+		case *syntax.InterfaceMethod:
+			owner, _ := member.methodOwner.(*syntax.Interface)
+			if owner == nil {
+				return
+			}
+			for _, node := range owner.Members {
+				method, ok := node.(*syntax.InterfaceMethod)
+				if ok && !method.Computed && method.Accessor == "" && method.Name.Name == first.Name.Name && method.CallSignature == first.CallSignature {
+					if !yield(method) {
+						return
+					}
+				}
+			}
 		}
 	}
-	return first
 }
 
-func (r *Result) overloadedReceiver(callee syntax.Node) (*Binding, *syntax.Method) {
-	id, ok := callee.(*syntax.Identifier)
-	if !ok {
-		return nil, nil
+// Check arguments only for actual overload groups, after argument analysis.
+func (r *Result) projectedOverload(call *syntax.Call, member typeMember, caller *scope) syntax.Node {
+	matches := func(method syntax.Node) bool {
+		signature := genericSignatureOf(method)
+		return r.matchesAmbientOverload(call, signature.typeParameters, signature.parameters, caller, member.scope)
 	}
-	binding := r.Bindings[id]
-	if binding == nil || !binding.overloaded || !binding.ImplicitReceiver() || binding.methodOwner == nil || !binding.methodOwner.Declared {
-		return nil, nil
+	var previous syntax.Node
+	for method := range member.overloads() {
+		if previous != nil && matches(previous) {
+			return previous
+		}
+		previous = method
 	}
-	method, _ := binding.Declaration.(*syntax.Method)
-	return binding, method
+	if previous != nil && previous != member.method && matches(previous) {
+		return previous
+	}
+	return member.method
 }
 
 func (binding *Binding) bindReceiverMethod(method *syntax.Method, receiver *Binding) {
@@ -232,26 +256,34 @@ func (binding *Binding) bindReceiverMethod(method *syntax.Method, receiver *Bind
 	}
 }
 
-// Keep the block's shared binding intact when adjacent calls select
-// different declarations. Navigation and hover read the use-site binding.
-func (r *Result) selectReceiverOverload(call *syntax.Call, caller *scope) *Binding {
-	binding, method := r.overloadedReceiver(call.Callee)
-	if method == nil {
-		return nil
+// Keep the shared binding intact when adjacent calls select different
+// declarations. All editor features read the selection from the callee.
+func (r *Result) selectMemberOverload(call *syntax.Call, caller *scope) (*Binding, bool) {
+	member, binding := r.getSelectedCallResolution(call.Callee)
+	if member.methodOwner == nil {
+		return nil, false
 	}
-	member := typeMember{methodOwner: binding.methodOwner, scope: binding.declaredIn}
-	selected := r.projectedOverload(call, method, member, caller)
-	if selected == method {
-		return binding
+	selected := r.projectedOverload(call, member, caller)
+	if selected == member.method {
+		return nil, false
+	}
+	if binding == nil {
+		member.method, member.declaration = selected, selected
+		r.typeMembers[call.Callee] = member
+		return nil, true
 	}
 	resolved := *binding
-	resolved.bindReceiverMethod(selected, caller.lookup("this"))
+	var receiver *Binding
+	if binding.ImplicitReceiver() {
+		receiver = caller.lookup("this")
+	}
+	resolved.bindReceiverMethod(selected.(*syntax.Method), receiver)
 	if lambda := r.ReceiverBindings[binding]; lambda != nil {
 		r.ReceiverBindings[&resolved] = lambda
 	}
-	r.Bindings[call.Callee.(*syntax.Identifier)] = &resolved
+	r.Bindings[calleeIdentifier(call.Callee)] = &resolved
 	r.Types[call.Callee] = resolved.Type
-	return &resolved
+	return &resolved, true
 }
 
 // An object literal needs context before its values have been checked. Until

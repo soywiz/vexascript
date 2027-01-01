@@ -142,7 +142,7 @@ func inheritedInterfaceFields(declaration *syntax.Interface, origin *scope, seen
 	var fields []typeField
 	names := make(map[string]bool)
 	for _, member := range declaration.Members {
-		if field, ok := interfaceField(member, origin); ok && !names[field.name] {
+		if field, ok := interfaceField(member, declaration, origin); ok && !names[field.name] {
 			names[field.name] = true
 			fields = append(fields, field)
 		}

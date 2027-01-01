@@ -7,6 +7,29 @@ import (
 	"github.com/soywiz/vexascript/vexa-go/compiler/syntax"
 )
 
+// Use the checked callee before walking the hierarchy by name.
+func (doc *Document) selectedMethodDefinition(access *syntax.Member) *Location {
+	if doc.Analysis == nil || access == nil || access.Computed {
+		return nil
+	}
+	property, ok := access.Property.(*syntax.Identifier)
+	if !ok {
+		return nil
+	}
+	name := methodName(doc.Analysis.MemberDeclaration(access))
+	if name == nil {
+		return nil
+	}
+	path, _ := doc.Analysis.MemberSource(access)
+	if binding := doc.Analysis.Bindings[property]; binding != nil {
+		path = binding.SourcePath()
+	}
+	if path == "" {
+		return nil
+	}
+	return &Location{URI(path), LSPRange(name)}
+}
+
 // The source side of a re-export has no binding in the forwarding file.
 func (w Workspace) reexportAt(doc *Document, pos Position, preserveAliases bool) (modulegraph.LocalExport, *syntax.Identifier) {
 	for from, spec := range doc.namedReexports(false) {

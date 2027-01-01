@@ -1,0 +1,9 @@
+declare class Chart {
+  /** @deprecated Use plot */
+  ///
+  old(): void
+  /** @deprecatedExample */
+  plot(): void
+}
+Chart().old()
+Chart().plot()
