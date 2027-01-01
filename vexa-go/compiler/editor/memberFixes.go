@@ -2,9 +2,12 @@ package editor
 
 import (
 	"fmt"
+	"path/filepath"
 	"strings"
 
+	"github.com/soywiz/vexascript/vexa-go/compiler/analysis"
 	"github.com/soywiz/vexascript/vexa-go/compiler/lexer"
+	"github.com/soywiz/vexascript/vexa-go/compiler/project"
 	"github.com/soywiz/vexascript/vexa-go/compiler/syntax"
 )
 
@@ -43,8 +46,14 @@ func (w Workspace) CreateMemberActions(document *Document, diagnostics []ActionD
 		if !found {
 			continue
 		}
-		inferred := document.inferMissingMemberType(diagnostic.Range, name)
-		declaration := "  " + name + ": " + inferred
+		inferred := document.inferMissingMember(diagnostic.Range, name)
+		kind := "member"
+		declaration := "  " + name + ": " + inferred.ValueType
+		if inferred.Method {
+			kind = "method"
+			keyword := project.FunctionDeclaration(filepath.Dir(owner.path))
+			declaration = "  " + methodStub(fmt.Sprintf("%s %s(%s): %s", keyword, name, inferred.Parameters, inferred.ValueType))
+		}
 		edit := insertionAt(last.Range.End, " {\n"+declaration+"\n}")
 		if last.Kind == lexer.Symbol && last.Value.String() == "}" {
 			text := "\n" + declaration
@@ -54,7 +63,7 @@ func (w Workspace) CreateMemberActions(document *Document, diagnostics []ActionD
 			edit = insertionAt(last.Range.Start, text)
 		}
 		seen[target] = true
-		title := fmt.Sprintf("Create member '%s' in class '%s'", name, className)
+		title := fmt.Sprintf("Create %s '%s' in class '%s'", kind, name, className)
 		actions = append(actions, file.quickFix(title, edit))
 	}
 	return actions
@@ -87,8 +96,8 @@ func (h *methodHierarchy) classHasMember(owner *methodType, name string) bool {
 	return false
 }
 
-func (d *Document) inferMissingMemberType(span Range, name string) string {
-	inferred := "unknown"
+func (d *Document) inferMissingMember(span Range, name string) analysis.MemberSignature {
+	inferred := analysis.MemberSignature{ValueType: "unknown"}
 	if d.Analysis == nil {
 		return inferred
 	}
@@ -110,15 +119,20 @@ func (d *Document) inferMissingMemberType(span Range, name string) string {
 		switch node := node.(type) {
 		case *syntax.Binary:
 			if node.Kind == syntax.AssignmentExpression && match(node.Left) {
-				inferred = valueType(node.Right)
+				inferred.ValueType = valueType(node.Right)
 			}
 		case *syntax.Call:
 			if match(node.Callee) {
 				parameters := make([]string, len(node.Args))
 				for index, argument := range node.Args {
-					parameters[index] = fmt.Sprintf("arg%d: %s", index+1, valueType(argument))
+					key := fmt.Sprintf("arg%d", index+1)
+					if named, ok := argument.(*syntax.NamedArgument); ok {
+						key, argument = named.Name.Name, named.Value
+					}
+					parameters[index] = key + ": " + valueType(argument)
 				}
-				inferred = "(" + strings.Join(parameters, ", ") + ") => unknown"
+				inferred.Method = true
+				inferred.Parameters = strings.Join(parameters, ", ")
 			}
 		}
 	})

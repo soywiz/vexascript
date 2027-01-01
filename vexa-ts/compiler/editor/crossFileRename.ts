@@ -103,6 +103,10 @@ export async function resolvePrepareRenameAcrossFiles(
   return key ? { range: key.range, placeholder: key.name } : null;
 }
 
+// Contextual VexaScript keywords such as `fun` can still be legal bindings.
+// A strict JavaScript module must also accept the emitted identifier.
+const reservedBindingName = /^(arguments|await|break|case|catch|class|const|continue|debugger|default|delete|do|else|enum|eval|export|extends|false|finally|for|function|if|implements|import|in|instanceof|interface|let|new|null|package|private|protected|public|return|static|super|switch|this|throw|true|try|typeof|var|void|while|with|yield)$/;
+
 export async function resolveRenameAcrossFiles(
   context: ResolveContext,
   newName: string
@@ -119,6 +123,15 @@ export async function resolveRenameAcrossFiles(
     return null;
   }
 
+  const analysis = context.session.analysis;
+  const target = analysis?.getSymbolAt(context.line, context.character)?.symbol;
+  if (analysis && target && !target.implicitReceiver && target.name !== newName &&
+      (target.kind === "variable" || target.kind === "parameter" || target.kind === "function")) {
+    if (reservedBindingName.test(newName)) throw new Error(`Invalid identifier ${JSON.stringify(newName)}`);
+    if (analysis.hasRenameConflict(target, newName)) {
+      throw new Error(`Identifier ${JSON.stringify(newName)} is already in scope`);
+    }
+  }
   const locations = await resolveReferencesAcrossFiles(context, true, true);
   return workspaceRenameEdit(locations, newName) ?? localRenameWorkspaceEdit(context, newName);
 }

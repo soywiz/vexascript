@@ -1,0 +1,4 @@
+func reuse(x: number): number {
+    const copy = x + 1
+    return copy + copy
+}

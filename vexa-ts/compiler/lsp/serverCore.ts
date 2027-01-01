@@ -494,7 +494,12 @@ export function startLspServer(options: LspServerOptions): void {
     if (!doc) {
       return [];
     }
-    const currentSession = analysisSessions.peekForDocument(doc);
+    // Background lightbulb requests stay cache-only. An explicit refactor
+    // must work immediately after opening the document or applying an edit.
+    const explicit = params.context.triggerKind === 1 ||
+      params.context.only?.some(kind => kind === "refactor" || kind.startsWith("refactor."));
+    const currentSession = analysisSessions.peekForDocument(doc) ??
+      (explicit ? await getAnalysisSessionForRequest("textDocument/codeAction", doc) : undefined);
     if (!currentSession) {
       timings.logTiming("textDocument/codeAction work cachedSessionMisses=1 analysisSessionRequests=0");
       return [];
@@ -504,6 +509,7 @@ export function startLspServer(options: LspServerOptions): void {
       params.range.start.character,
       params.range.end.line,
       params.range.end.character,
+      JSON.stringify(params.context.only ?? []),
       ...params.context.diagnostics.map((diagnostic) => [
         String(diagnostic.code ?? ""),
         diagnostic.message,
@@ -542,7 +548,10 @@ export function startLspServer(options: LspServerOptions): void {
       // Keep edits inline so selecting a quick fix applies it on the first
       // invocation. Some clients display unresolved actions but do not issue a
       // reliable resolve/apply round trip when the user selects one.
-      return actions;
+      const only = params.context.only;
+      return only?.length ? actions.filter(action => only.some(kind =>
+        !kind || action.kind === kind || action.kind?.startsWith(kind + ".")
+      )) : actions;
     });
     codeActions.set(key, promise);
     return promise;

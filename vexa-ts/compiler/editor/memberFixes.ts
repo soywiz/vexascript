@@ -1,4 +1,4 @@
-import { AssignmentExpression, CallExpression, Identifier, MemberExpression } from "compiler/syntax/ast";
+import { AssignmentExpression, CallExpression, Identifier, MemberExpression, NamedArgument } from "compiler/syntax/ast";
 import type { ClassStatement, Program } from "compiler/syntax/ast";
 import { TokenType } from "compiler/lexer/tokenizer";
 import { baseTypeName } from "compiler/analysis/typeNames";
@@ -7,6 +7,8 @@ import { walkAst } from "compiler/syntax/traversal";
 import type { Analysis } from "compiler/analysis/Analysis";
 import { type AnalysisType, typeToString } from "compiler/analysis/types";
 import type { CodeAction, Diagnostic } from "vscode-languageserver/node.js";
+import { DEFAULT_CANONICAL_SYNTAX, type CanonicalSyntax } from "compiler/project/canonicalSyntax";
+import { methodStub } from "./interfaceImplementationFixes";
 import { CodeActionKind } from "./codeActionKinds";
 import { pathToUri } from "./importFixes";
 import {
@@ -77,15 +79,15 @@ async function resolveClassTarget(params: {
   };
 }
 
-function newMemberText(classStatement: ClassStatement, memberName: string): string {
+function newMemberText(classStatement: ClassStatement, declaration: string): string {
   const last = classStatement.lastToken;
   if (last?.type === TokenType.SYMBOL && last.value === "}") {
     if (classStatement.members.length === 0) {
-      return `\n  ${memberName}: unknown\n`;
+      return `\n  ${declaration}\n`;
     }
-    return `\n  ${memberName}: unknown`;
+    return `\n  ${declaration}`;
   }
-  return ` {\n  ${memberName}: unknown\n}`;
+  return ` {\n  ${declaration}\n}`;
 }
 
 function isTypeNameUsable(typeName: string | null | undefined): typeName is string {
@@ -106,17 +108,15 @@ function normalizeInferredType(type: AnalysisType | undefined): string | null {
   return typeName;
 }
 
-function inferMissingMemberTypeFromDiagnostic(
+function inferMissingMemberFromDiagnostic(
   ast: Program,
   analysis: Analysis | null,
   diagnostic: Diagnostic,
   memberName: string
-): string | null {
-  if (!analysis) {
-    return null;
-  }
+): { type: string; parameters?: string } {
+  const inferred: { type: string; parameters?: string } = { type: "unknown" };
+  if (!analysis) return inferred;
   const expressionTypes = analysis.getExpressionTypes();
-  let inferred: string | null = null;
 
   const matchingProperty = (property: Identifier): boolean => {
     const propertyRange = nodeRange(property);
@@ -135,7 +135,7 @@ function inferMissingMemberTypeFromDiagnostic(
         const leftMember = assignment.left as MemberExpression;
         const property = leftMember.property as Identifier;
         if (matchingProperty(property)) {
-          inferred = normalizeInferredType(expressionTypes.get(assignment.right));
+          inferred.type = normalizeInferredType(expressionTypes.get(assignment.right)) ?? "unknown";
         }
       }
       return;
@@ -151,10 +151,11 @@ function inferMissingMemberTypeFromDiagnostic(
         const property = calleeMember.property as Identifier;
         if (matchingProperty(property)) {
           const parameters = call.args.map((argument, index) => {
-            const argType = normalizeInferredType(expressionTypes.get(argument)) ?? "unknown";
-            return `arg${index + 1}: ${argType}`;
+            const key = argument instanceof NamedArgument ? argument.name.name : "arg" + (index + 1);
+            const value = argument instanceof NamedArgument ? argument.value : argument;
+            return key + ": " + (normalizeInferredType(expressionTypes.get(value)) ?? "unknown");
           });
-          inferred = `(${parameters.join(", ")}) => unknown`;
+          inferred.parameters = parameters.join(", ");
         }
       }
     }
@@ -167,6 +168,7 @@ export async function createCreateMemberCodeActions(params: {
   uri: string;
   ast: Program | null;
   analysis?: Analysis | null;
+  canonicalSyntax?: CanonicalSyntax;
   diagnostics: Diagnostic[];
   sourceRoots: string[];
   getSessionForFilePath?: (filePath: string) => ClassResolverSessionLike | null | Promise<ClassResolverSessionLike | null>;
@@ -216,16 +218,13 @@ export async function createCreateMemberCodeActions(params: {
     if (!range) {
       continue;
     }
-    const inferredType = inferMissingMemberTypeFromDiagnostic(
-      ast,
-      params.analysis ?? null,
-      diagnostic,
-      memberName
-    );
-    const memberText = newMemberText(
-      classTarget.classStatement,
-      memberName
-    ).replace(": unknown", `: ${inferredType ?? "unknown"}`);
+    const inferred = inferMissingMemberFromDiagnostic(ast, params.analysis ?? null, diagnostic, memberName);
+    const keyword = (params.canonicalSyntax ?? DEFAULT_CANONICAL_SYNTAX).functionDeclaration;
+    const kind = inferred.parameters === undefined ? "member" : "method";
+    const declaration = inferred.parameters === undefined
+      ? `${memberName}: ${inferred.type}`
+      : methodStub(`${keyword} ${memberName}(${inferred.parameters}): ${inferred.type}`);
+    const memberText = newMemberText(classTarget.classStatement, declaration);
     const targetUri = pathToUri(classTarget.filePath);
     const key = `${targetUri}:${className}:${memberName}:${range.start.line}:${range.start.character}`;
     if (seen.has(key)) {
@@ -234,7 +233,7 @@ export async function createCreateMemberCodeActions(params: {
     seen.add(key);
 
     actions.push({
-      title: `Create member '${memberName}' in class '${className}'`,
+      title: `Create ${kind} '${memberName}' in class '${className}'`,
       kind: CodeActionKind.QuickFix,
       edit: {
         changes: {

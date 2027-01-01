@@ -294,11 +294,15 @@ function createMissingMemberText(classStatement: ClassStatement, memberName: str
   return `${prefix}  override ${memberName}: ${typeName}\n`;
 }
 
+export function methodStub(head: string): string {
+  return `${head} {\n    throw Error("Not implemented")\n  }`;
+}
+
 function createMissingMethodText(classStatement: ClassStatement, methodHead: string): string {
   const hasAnyMember =
     (classStatement.primaryConstructorParameters?.length ?? 0) > 0 || classStatement.members.length > 0;
   const prefix = hasAnyMember ? "" : "\n";
-  return `${prefix}  ${methodHead} {\n    throw Error("Not implemented")\n  }\n`;
+  return `${prefix}  ${methodStub(methodHead)}\n`;
 }
 
 function findOwnMethod(classStatement: ClassStatement, memberName: string): ClassMethodMember | null {

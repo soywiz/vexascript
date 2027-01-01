@@ -1,0 +1,4 @@
+func scale(x: number): number {
+    const answer = x * 2 + 1
+    return answer
+}

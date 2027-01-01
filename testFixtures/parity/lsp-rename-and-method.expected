@@ -1,0 +1,10 @@
+{"id":1,"result":{"serverInfo":{"name":"VexaScript","version":"@VERSION@"}}}
+{"id":2,"result":{"items":[],"kind":"full","resultId":"1"}}
+{"id":3,"error":{"code":-32603,"message":"Request textDocument/rename failed with message: Identifier \"answer\" is already in scope"}}
+{"id":4,"error":{"code":-32603,"message":"Request textDocument/rename failed with message: Identifier \"x\" is already in scope"}}
+{"id":5,"error":{"code":-32603,"message":"Request textDocument/rename failed with message: Invalid identifier \"class\""}}
+{"id":6,"result":{"changes":{"file://@WORK@/rename.vx":[{"range":{"start":{"line":1,"character":10},"end":{"line":1,"character":16}},"newText":"result"},{"range":{"start":{"line":2,"character":11},"end":{"line":2,"character":17}},"newText":"result"}]}}}
+{"id":7,"result":{"items":[{"range":{"start":{"line":2,"character":4},"end":{"line":2,"character":9}},"source":"vexa-sema","severity":1,"code":"MYL2004","message":"Property 'greet' does not exist on type 'Person'"}],"kind":"full","resultId":"1"}}
+{"id":8,"result":[{"title":"Create method 'greet' in class 'Person'","kind":"quickfix","edit":{"changes":{"file://@WORK@/method.vx":[{"range":{"start":{"line":0,"character":14},"end":{"line":0,"character":14}},"newText":"\n  func greet(arg1: string, arg2: number): unknown {\n    throw Error(\"Not implemented\")\n  }\n"}]}}}]}
+{"id":9,"result":[]}
+{"id":10,"result":null}

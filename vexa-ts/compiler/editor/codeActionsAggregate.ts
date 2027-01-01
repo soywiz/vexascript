@@ -3,6 +3,7 @@ import {
   type Diagnostic,
   type Range
 } from "vscode-languageserver/node.js";
+import { expressionRefactors } from "./refactorExpressions";
 import { CodeActionKind } from "./codeActionKinds";
 import type { Program } from "compiler/syntax/ast";
 import type { Analysis } from "compiler/analysis/Analysis";
@@ -67,7 +68,7 @@ export async function collectCodeActions(params: CollectCodeActionsParams): Prom
     ? { getSessionForFilePath: params.getSessionForFilePath }
     : {};
 
-  const actions: CodeAction[] = [];
+  const actions = expressionRefactors(uri, text, ast, analysis, range, params.canonicalSyntax);
   const hasDiagnostics = diagnostics.length > 0;
 
   actions.push(...createCharacterLiteralCodeActions({ uri, text, diagnostics }));
@@ -231,6 +232,7 @@ export async function collectCodeActions(params: CollectCodeActionsParams): Prom
 
     actions.push(
       ...await createCreateMemberCodeActions({
+        ...(params.canonicalSyntax ? { canonicalSyntax: params.canonicalSyntax } : {}),
         uri,
         ast,
         analysis,

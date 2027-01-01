@@ -294,6 +294,7 @@ func (s *server) request(request jsonrpc.Request) jsonrpc.Response {
 		Query        string
 		NewName      string
 		Context      struct {
+			Only               []string
 			IncludeDeclaration bool
 			Diagnostics        []editor.ActionDiagnostic
 			TriggerCharacter   string
@@ -355,7 +356,16 @@ func (s *server) request(request jsonrpc.Request) jsonrpc.Response {
 		actions = append(actions, s.workspace().CreateMemberActions(open.Document, params.Context.Diagnostics)...)
 		actions = append(actions, s.workspace().TypeActions(open.Document, params.Context.Diagnostics)...)
 		actions = append(actions, open.InterfaceMemberActions(params.Context.Diagnostics)...)
-		return request.Reply(append(actions, open.OverrideModifierActions(params.Context.Diagnostics)...))
+		actions = append(actions, open.OverrideModifierActions(params.Context.Diagnostics)...)
+		actions = append(actions, open.ExpressionRefactors(params.Range)...)
+		if len(params.Context.Only) > 0 {
+			actions = slices.DeleteFunc(actions, func(action editor.CodeAction) bool {
+				return !slices.ContainsFunc(params.Context.Only, func(kind string) bool {
+					return kind == "" || kind == action.Kind || strings.HasPrefix(action.Kind, kind+".")
+				})
+			})
+		}
+		return request.Reply(actions)
 	case "textDocument/prepareCallHierarchy":
 		return request.Reply(open.PrepareCallHierarchy(params.Position))
 	case "textDocument/codeLens":

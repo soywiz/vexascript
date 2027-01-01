@@ -1,0 +1,19 @@
+{"id":1,"result":{"serverInfo":{"name":"VexaScript","version":"@VERSION@"}}}
+{"id":2,"result":[{"title":"Extract to variable","kind":"refactor.extract.variable","edit":{"changes":{"file://@WORK@/expression-actions-0.vx":[{"range":{"start":{"line":1,"character":4},"end":{"line":1,"character":4}},"newText":"const extracted = x * 2\n    "},{"range":{"start":{"line":1,"character":19},"end":{"line":1,"character":24}},"newText":"extracted"}]}}},{"title":"Extract to function","kind":"refactor.extract.function","edit":{"changes":{"file://@WORK@/expression-actions-0.vx":[{"range":{"start":{"line":1,"character":4},"end":{"line":1,"character":4}},"newText":"func extracted() => x * 2\n    "},{"range":{"start":{"line":1,"character":19},"end":{"line":1,"character":24}},"newText":"extracted()"}]}}}]}
+{"id":3,"result":{"items":[],"kind":"full","resultId":"1"}}
+{"id":4,"result":[{"title":"Extract to function","kind":"refactor.extract.function","edit":{"changes":{"file://@WORK@/expression-actions-0.vx":[{"range":{"start":{"line":1,"character":4},"end":{"line":1,"character":4}},"newText":"func extracted() => x * 2\n    "},{"range":{"start":{"line":1,"character":19},"end":{"line":1,"character":24}},"newText":"extracted()"}]}}}]}
+{"id":5,"result":[]}
+{"id":6,"result":[]}
+{"id":7,"result":[]}
+{"id":8,"result":[{"title":"Inline variable","kind":"refactor.inline","edit":{"changes":{"file://@WORK@/expression-actions-0.vx":[{"range":{"start":{"line":1,"character":0},"end":{"line":2,"character":0}},"newText":""},{"range":{"start":{"line":2,"character":11},"end":{"line":2,"character":17}},"newText":"(x * 2 + 1)"}]}}}]}
+{"id":9,"result":{"items":[],"kind":"full","resultId":"1"}}
+{"id":10,"result":[{"title":"Extract to variable","kind":"refactor.extract.variable","edit":{"changes":{"file://@WORK@/expression-actions-1.vx":[{"range":{"start":{"line":1,"character":1},"end":{"line":1,"character":1}},"newText":"const extracted2 = extracted * 2\r\n\t"},{"range":{"start":{"line":1,"character":8},"end":{"line":1,"character":21}},"newText":"extracted2"}]}}},{"title":"Extract to function","kind":"refactor.extract.function","edit":{"changes":{"file://@WORK@/expression-actions-1.vx":[{"range":{"start":{"line":1,"character":1},"end":{"line":1,"character":1}},"newText":"func extracted2() => extracted * 2\r\n\t"},{"range":{"start":{"line":1,"character":8},"end":{"line":1,"character":21}},"newText":"extracted2()"}]}}}]}
+{"id":11,"result":{"items":[],"kind":"full","resultId":"1"}}
+{"id":12,"result":[]}
+{"id":13,"result":{"items":[],"kind":"full","resultId":"1"}}
+{"id":14,"result":[]}
+{"id":15,"result":{"items":[],"kind":"full","resultId":"1"}}
+{"id":16,"result":[]}
+{"id":17,"result":[{"title":"Extract to function","kind":"refactor.extract.function","edit":{"changes":{"file://@WORK@/grouped.vx":[{"range":{"start":{"line":1,"character":2},"end":{"line":1,"character":2}},"newText":"func extracted() => -(x * 2)\n  "},{"range":{"start":{"line":1,"character":9},"end":{"line":1,"character":17}},"newText":"extracted()"}]}}}]}
+{"id":18,"result":[]}
+{"id":19,"result":null}

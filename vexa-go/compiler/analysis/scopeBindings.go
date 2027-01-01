@@ -31,6 +31,26 @@ func (r *Result) lexicalScope(offset int) *scope {
 	return selected
 }
 
+// HasRenameConflict tests only scopes containing a competing declaration.
+// No second project index or full symbol table per reference is needed.
+func (r *Result) HasRenameConflict(target *Binding, newName string) bool {
+	for _, current := range r.scopedBindings {
+		competing := current.scope.names[newName]
+		if competing == nil || competing.Name == nil || competing.ImplicitReceiver() {
+			continue
+		}
+		if current.scope == target.declaredIn {
+			return true
+		}
+		for id, binding := range r.Bindings {
+			if binding != nil && binding.Name == target.Name && current.span.Start.Offset <= id.Range.Start.Offset && id.Range.Start.Offset < current.span.End.Offset {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 func (b *Binding) ImplicitReceiver() bool {
 	return b.Kind == "extensionMember" || b.Kind == "implicitExtension"
 }

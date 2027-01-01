@@ -1,5 +1,7 @@
 [
   {"name":"match-subject-collision","args":["ast","match-subject-collision.vx"]},
+  {"name": "lsp-expression-actions", "args": ["lsp", "--stdio"], "input": "lsp-expression-actions.input", "protocol": "lsp", "setup": []},
+  {"name": "lsp-rename-and-method", "args": ["lsp", "--stdio"], "input": "lsp-rename-and-method.input", "protocol": "lsp", "setup": []},
   {"name": "help", "args": [], "expected": "../../vexa-ts/cli/help.txt"},
   {"name": "ast help", "args": ["ast", "--help"], "expected": "../../shared/command-help/ast.txt"},
   {"name": "build help", "args": ["build", "--help"], "expected": "../../shared/command-help/build.txt"},

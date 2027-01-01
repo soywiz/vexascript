@@ -95,6 +95,7 @@ Start at `vexa-ts/` or `vexa-go/`. The directory names match throughout the two 
 | Type navigation | `vexa-ts/compiler/editor/typeNavigation.ts` | `vexa-go/compiler/editor/typeNavigation.go` |
 | JSX navigation | `vexa-ts/compiler/editor/jsxNavigation.ts` | `vexa-go/compiler/editor/jsxNavigation.go` |
 | JSX fixes | `vexa-ts/compiler/editor/jsxActions.ts` | `vexa-go/compiler/editor/jsxActions.go` |
+| Extract and inline expressions | `vexa-ts/compiler/editor/refactorExpressions.ts` | `vexa-go/compiler/editor/refactorExpressions.go` |
 | LSP requests | `vexa-ts/compiler/lsp/serverCore.ts` | `vexa-go/compiler/lsp/serverCore.go` |
 | Type annotation references | `vexa-ts/compiler/editor/typeReferences.ts` | `vexa-go/compiler/editor/typeReferences.go` |
 | Local diagnostics | `vexa-ts/compiler/editor/diagnostics.ts` | `vexa-go/compiler/editor/diagnostics.go` |

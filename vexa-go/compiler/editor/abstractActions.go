@@ -84,6 +84,10 @@ func (d *Document) classDeclarations() map[string]*syntax.Class {
 	return classes
 }
 
+func methodStub(head string) string {
+	return head + " {\n    throw Error(\"Not implemented\")\n  }"
+}
+
 func (d *Document) implementMissingMember(class *syntax.Class, member string, signature analysis.MemberSignature, source []uint16, keyword string) CodeAction {
 	offset := class.Range.End.Offset
 	if offset > 0 && source[offset-1] == '}' {
@@ -95,8 +99,8 @@ func (d *Document) implementMissingMember(class *syntax.Class, member string, si
 	}
 	text := fmt.Sprintf("%s  override %s: %s\n", prefix, member, signature.ValueType)
 	if signature.Method {
-		text = fmt.Sprintf("%s  override %s %s(%s): %s {\n    throw Error(\"Not implemented\")\n  }\n",
-			prefix, keyword, member, signature.Parameters, signature.ValueType)
+		head := fmt.Sprintf("override %s %s(%s): %s", keyword, member, signature.Parameters, signature.ValueType)
+		text = prefix + "  " + methodStub(head) + "\n"
 	}
 	insertion := sourceOffsetRange(source, offset, offset)
 	title := fmt.Sprintf("Implement missing member '%s' in class '%s'", member, class.Name.Name)

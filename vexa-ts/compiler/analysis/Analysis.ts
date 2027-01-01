@@ -675,6 +675,26 @@ export class Analysis {
     };
   }
 
+  // Test only scopes containing a competing declaration. No second project
+  // index or full symbol table per reference is needed for a local rename.
+  hasRenameConflict(target: AnalysisSymbol, newName: string): boolean {
+    const pending = [this.rootScope];
+    while (pending.length) {
+      const current = pending.pop()!;
+      pending.push(...current.children);
+      const competing = current.symbols.get(newName);
+      if (!competing || competing.declaredOffset < 0 || competing.implicitReceiver) continue;
+      const contains = (node: Node) => {
+        const pos = node.firstToken?.range.start;
+        return !!pos && this.nodeContainsPosition(current.node, pos.line, pos.column);
+      };
+      if (contains(target.node) || this.identifierResolutions.some(resolution =>
+        sameSymbolDeclaration(resolution.symbol, target) && contains(resolution.identifier)
+      )) return true;
+    }
+    return false;
+  }
+
   getRenameRangesAt(line: number, character: number): AnalysisRange[] {
     const at = this.getSymbolAt(line, character);
     if (!at) {
